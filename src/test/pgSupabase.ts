@@ -202,6 +202,9 @@ class Query implements PromiseLike<Result> {
   lt(c: string, v: unknown) {
     return this.cond(c, '<', v)
   }
+  ilike(c: string, v: unknown) {
+    return this.cond(c, 'ilike', v)
+  }
   is(c: string, v: null) {
     return this.cond(c, v === null ? 'is null' : 'is not null')
   }
@@ -363,6 +366,16 @@ export class TestClient {
       const err = e as { code?: string; message: string }
       return { data: null, error: { code: err.code ?? 'XX000', message: err.message }, status: 400 }
     }
+  }
+
+  /** Storage em memória: só guarda os caminhos. As regras reais do bucket são testadas no Raiz. */
+  readonly objects = new Set<string>()
+  readonly storage = {
+    from: () => ({
+      upload: async (path: string) => { this.objects.add(path); return { data: { path }, error: null } },
+      remove: async (paths: string[]) => { for (const p of paths) this.objects.delete(p); return { data: [], error: null } },
+      createSignedUrl: async (path: string) => ({ data: { signedUrl: `https://exemplo.test/${path}` }, error: null }),
+    }),
   }
 
   /** Sessão já aberta, para abrir o app inteiro com esta conta. */
