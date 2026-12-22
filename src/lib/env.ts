@@ -33,4 +33,6 @@ export function readSupabaseEnv(raw: { VITE_SUPABASE_URL?: string; VITE_SUPABASE
   return { status: 'ok', url: new URL(url).origin, key }
 }
 
+/** Aviso permanente na tela, para nunca confundir o banco de testes com o de verdade. */
+export const isTestDatabase = import.meta.env.VITE_AMBIENTE === 'testes'
 export const supabaseEnv = readSupabaseEnv(import.meta.env)

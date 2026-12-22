@@ -5,7 +5,9 @@
 ## Etapa 1 (21/12/2026)
 
 - **Definida:** repositório próprio (`tonyhento/LIFE`), visual do protótipo, círculos de porcentagem, hábitos em verde e, no celular, o círculo do dia primeiro.
-- **Provisória:** mesmo projeto Supabase, mesma conta e mesmo login (e-mail e senha) do Raiz, com cadastro fechado.
+- **Definida (21/12/2026):** mesmo banco e mesma conta do Raiz (login por e-mail e senha, cadastro fechado).
+- **Definida (21/12/2026):** um banco de produção antes de qualquer dado real. O `2027-dev` fica só para testes.
+- **Técnica:** `npm run dev` usa o banco de testes e `npm run build` usa o de produção, por arquivos separados. Os testes automáticos não usam nenhum dos dois.
 - **Provisória:** as tarefas são as do Raiz (`agenda_tasks`), com colunas novas e opcionais. Hábitos, água e preferências ficam em tabelas `life_*`.
 - **Técnica:** as migrações são aplicadas pelo Raiz, que guarda o histórico do banco. Dois repositórios fazendo `db push` no mesmo banco entrariam em conflito.
 - **Provisória:** um hábito com dia e horário aparece no dia e é o mesmo registro da tela Hábitos. *Pular* não conta como falha.
@@ -22,7 +24,8 @@
 |---|---|
 | Aplicar `20261222010000_life_base.sql` no 2027-dev | Depende de você (README) |
 | Publicação em https | Destino a definir. Sem ela, o LIFE não instala no celular |
-| Banco de desenvolvimento ou de produção | O 2027-dev é de testes. Decidir antes do uso diário |
+| Criar o `2027-prod` | Bloqueado pelo limite de 2 projetos gratuitos ativos (docs/BANCOS.md) |
+| Cópia de segurança | O plano gratuito não oferece backup para baixar. Definir antes de colocar dados financeiros reais |
 | Lembretes com o app fechado | O DIEM agenda no próprio celular; um site não consegue. Exige Web Push com servidor |
 | Trazer os dados do DIEM | Ele guarda tudo no celular e ainda não exporta |
 

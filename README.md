@@ -27,16 +27,16 @@ npm run dev        # http://localhost:5174
 
 Sem `.env.local`, aparece **Abrir demonstração local**: dá para usar tudo, com os dados só naquele navegador.
 
-### Ligar na sua conta
+### Ligar no banco
 
-1. **Aplicar a migração no banco** (uma vez). O histórico de migrações fica no repositório do Raiz, então aplique por lá:
-   1. Copie `supabase/migrations/20261222010000_life_base.sql` para `supabase/migrations/` do Raiz.
-   2. Na pasta do Raiz, rode `npx supabase db push`, com as mesmas opções que você já usa, e confira se só essa migração está na lista.
-2. **Copiar o `.env.local` do Raiz** para a pasta do LIFE. Os nomes e os valores são os mesmos.
-3. Reinicie o `npm run dev` e entre com o e-mail e a senha do Raiz.
-4. Para a recuperação de senha funcionar aqui, inclua `http://localhost:5174/nova-senha` em *Authentication > URL Configuration > Redirect URLs* no Supabase.
+São dois bancos, cada um com LIFE e Raiz dentro:
 
-A migração só acrescenta. `agenda_tasks` ganha colunas opcionais e quatro tabelas novas (`life_*`) são criadas, cada uma visível só para o dono.
+| Banco | Para quê | Arquivo |
+|---|---|---|
+| `2027-dev` | testes, só dados fictícios | `.env.development.local` |
+| `2027-prod` | seus dados reais | `.env.production.local` |
+
+O passo a passo está em [docs/BANCOS.md](docs/BANCOS.md). Com o banco de testes, a tela mostra **Banco de testes** ao lado da sincronização.
 
 ## Instalar no celular
 
@@ -75,6 +75,7 @@ src/
   auth/              conta (a mesma do Raiz)
 sw-plugin.ts         gera o service worker no build
 supabase/migrations  migração do LIFE
+docs/BANCOS.md       bancos de testes e de produção, passo a passo
 docs/DECISOES.md     decisões e pendências
 ```
 

@@ -8,5 +8,7 @@ export default defineConfig({
   // 5174: o Raiz usa a 5173, então os dois rodam ao mesmo tempo.
   server: { port: 5174, strictPort: true },
   preview: { port: 4174, strictPort: true },
-  test: { environment: 'jsdom', setupFiles: ['./src/test-setup.ts'], css: false },
+  test: { environment: 'jsdom', setupFiles: ['./src/test-setup.ts'], css: false,
+    // os testes nunca usam um banco real, mesmo com .env.local preenchido
+    env: { VITE_SUPABASE_URL: '', VITE_SUPABASE_PUBLISHABLE_KEY: '', VITE_AMBIENTE: '' } },
 })

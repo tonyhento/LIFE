@@ -1,5 +1,6 @@
 import { useLife } from '../data/LifeProvider'
 import type { SyncStatus } from '../data/store'
+import { isTestDatabase } from '../lib/env'
 import { Capture } from '../ui/Capture'
 
 const TEXT: Record<SyncStatus, string> = {
@@ -12,7 +13,7 @@ export function Header({ title, sub }: { title: string; sub?: string }) {
     <>
       <header className="head">
         <div><h1>{title}</h1>{sub && <p className="muted" style={{ marginTop: 6 }}>{sub}</p>}</div>
-        <button type="button" className="sync" data-s={status} onClick={() => void sync()} disabled={status === 'local'} title="Sincronizar agora"><i />{TEXT[status]}{wait}</button>
+        <button type="button" className="sync" data-s={status} onClick={() => void sync()} disabled={status === 'local'} title="Sincronizar agora"><i />{TEXT[status]}{wait}{isTestDatabase && <strong style={{ color: 'var(--sol)' }}>Banco de testes</strong>}</button>
       </header>
       {status === 'esquema' && (
         <div className="notice" role="alert"><p>O banco ainda não tem as tabelas do LIFE. Aplique a migração <code>20261222010000_life_base.sql</code> (veja o README). O que você anotar fica guardado aqui e sobe depois.</p></div>
