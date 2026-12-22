@@ -19,10 +19,9 @@ React 19 · TypeScript · Vite 8 · Supabase
 - **Áreas:** além das de fábrica, você cria as suas em *+ Nova área* (lista em Perfil).
 - **Leituras:** página atual, livros do ano e lista do que quer ler.
 - **Notas:** texto livre, salvo sozinho.
-- **Arquivos:** as mesmas pastas e arquivos do Raiz. Enviar, abrir, baixar, renomear, mover, favoritar, buscar e excluir. Até 50 MB por arquivo. Precisa de internet.
 - **Botão + do celular:** muda conforme a página (no Dinheiro, lança e troca de seção). Em *Anotação rápida*: `dentista amanhã 15h`, `água 500`, `li 12`, `dormi 7h30`, `mercado 45,90`. Mostra o resultado antes de salvar; dinheiro abre o formulário para conferir.
 - **Cópia de segurança:** em Perfil, baixa num arquivo tudo o que é seu no LIFE e no Raiz.
-- **Sem internet:** tudo continua funcionando, menos Dinheiro e Arquivos. O que mudar sobe sozinho quando a conexão volta.
+- **Sem internet:** tudo continua funcionando, menos Dinheiro. O que mudar sobe sozinho quando a conexão volta.
 
 ## Rodar no computador
 
@@ -61,7 +60,7 @@ Para ver no celular antes disso, sem instalar: `npm run dev -- --host` e abra o 
 | Comando | O que faz |
 |---|---|
 | `npm run dev` | Servidor de desenvolvimento |
-| `npm test` | Testes das regras, das telas, do uso sem internet e do acesso ao banco. Os de Dinheiro e Arquivos usam as migrações do Raiz e rodam quando a pasta `2027` está ao lado desta |
+| `npm test` | Testes das regras, das telas, do uso sem internet e do acesso ao banco. Os de Dinheiro usam as migrações do Raiz e rodam quando a pasta `2027` está ao lado desta |
 | `npm run db:verificar` | Aplica a migração num Postgres em memória e confere o isolamento entre contas |
 | `npm run build` | Gera `dist/`, com o service worker |
 | `node scripts/restaurar-copia.mjs` | Transforma a cópia baixada em SQL para recolocar os dados (docs/BANCOS.md) |
@@ -82,7 +81,7 @@ src/
     remote.ts        leitura e gravação no Supabase
     LifeProvider.tsx liga tudo às telas
   pages/             uma por área do menu, mais Perfil e login
-  raiz/              cópia do Financeiro e dos Arquivos do Raiz (não editar aqui)
+  raiz/              cópia do Financeiro do Raiz (não editar aqui)
   ui/                círculos, linhas, janelas e formulários
   auth/              conta (a mesma do Raiz)
 sw-plugin.ts         gera o service worker no build

@@ -208,23 +208,6 @@ textarea.input { padding: 12px 16px; line-height: 1.5; resize: vertical; }
 .areas a { min-height: 60px; justify-content: flex-start; gap: 12px; }
 .areas > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 
-/* arquivos */
-.filebar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 10px; }
-.filebar .input { background: var(--card); }
-.filebar .btn { min-height: 48px; }
-.dropzone[data-over] { outline: 2px dashed var(--sol); outline-offset: -6px; }
-.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; min-width: 0; color: var(--muted); overflow-wrap: anywhere; }
-.crumbs a { display: inline-block; padding: 10px 0; }
-.crumbs h2 { color: var(--text); }
-.folders { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; margin-top: 14px; }
-.folders li { position: relative; }
-.folders a { display: grid; gap: 4px; padding: 16px; border-radius: 16px; background: var(--raise); text-decoration: none; min-height: 116px; align-content: start; }
-.folders a:hover { background: var(--line); }
-.folders b { font-weight: 650; overflow-wrap: anywhere; margin-top: 6px; }
-.folders a span:first-child { justify-content: start; }
-.folders .icon { position: absolute; top: 6px; right: 6px; }
-.kind { flex: none; width: 40px; height: 40px; border-radius: 10px; display: grid; place-items: center; color: var(--ink); font-size: 12px; font-weight: 700; margin-right: 4px; }
-
 /* janelas */
 dialog { border: 0; padding: 0; color: var(--text); background: var(--card); border-radius: 24px; width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow-y: auto; overscroll-behavior: contain; }
 dialog::backdrop { background: rgb(6 10 13 / .66); }
@@ -255,9 +238,6 @@ dialog.focus { width: 100vw; height: 100dvh; max-width: none; max-height: none; 
   .moneytabs { display: none; }
   .phone { display: inline; }
   .finish { display: grid; }
-  .filebar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .filebar form { grid-column: 1 / -1; }
-  .folders { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .three .num { font-size: clamp(12.5px, 4.1vw, 16px); font-stretch: 100%; }
       .spend { grid-template-columns: 84px minmax(0, 1fr) 92px; }
   .table { font-size: 15px; }

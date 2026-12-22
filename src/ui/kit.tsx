@@ -8,7 +8,6 @@ const PALETTE = ['var(--lilas)', 'var(--mar)', 'var(--rosa)', 'var(--sol)', 'var
 /** Área criada por você ganha uma cor fixa, tirada do nome. */
 export const areaColor = (a: Area) => (Object.hasOwn(AREA_COLOR, a) ? AREA_COLOR[a] : PALETTE[[...a].reduce((n, c) => (n * 31 + c.codePointAt(0)!) % 997, 0) % PALETTE.length])
 const PATHS = {
-  arquivos: 'M3 6h7l2 2h9v11H3z',
   metas: 'M5 21V4h12l-2.5 4L17 12H5', dinheiro: 'M3 7h18v12H3zM3 7l12-4v4M16 13h2', saude: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z',
   leituras: 'M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14', notas: 'M6 3h9l4 4v14H6zM9 12h7M9 16h5', maisareas: 'M5 12h.01M12 12h.01M19 12h.01', menos: 'M5 12h14',
   inicio: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', hoje: 'M4 5h16v15H4zM8 12l3 3 5-6', habitos: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',

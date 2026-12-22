@@ -31,9 +31,7 @@
 - **Provisória:** a média das metas limita cada uma a 100%. O ritmo esperado é proporcional ao prazo. Em dezembro, uma meta nova vai até o fim do ano seguinte e já conta a partir de hoje.
 - **Provisória:** treinos sem carga nem descanso e refeições só para marcar, como no DIEM.
 - **Provisória:** na anotação rápida, só vira dinheiro o que tem centavos, "R$", "reais" ou um verbo claro (`recebi 200`). `estudar capítulo 3` continua tarefa.
-- **Definida (pedido do usuário, 22/12/2026):** Arquivos do Raiz também no LIFE. São as mesmas pastas, no mesmo armazenamento: o que muda em um aparece no outro. Sem migração.
-- **Provisória:** no LIFE, Arquivos não mostra a árvore lateral do Raiz; o caminho no topo leva de volta às pastas de cima. Precisa de internet e não guarda documentos no aparelho.
-- **Provisória:** excluir avisa quando o arquivo é material de Estudos, como no Raiz.
+- **Desfeita (pedido do usuário, 22/12/2026):** Arquivos saiu do LIFE e continua no Raiz, com tudo o que já foi enviado. Antes: Arquivos do Raiz também no LIFE. São as mesmas pastas, no mesmo armazenamento: o que muda em um aparece no outro. Sem migração.
 - **Pendente:** limite mensal de Lazer, revisão de domingo e lembretes não foram feitos nesta etapa.
 
 ## Etapa 3 (22/12/2026)

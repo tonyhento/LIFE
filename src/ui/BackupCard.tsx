@@ -35,7 +35,7 @@ export function BackupCard() {
     <section className="card">
       <h2>Cópia de segurança</h2>
       <p className="muted" style={{ margin: '6px 0 12px' }}>{client
-        ? 'Baixa num arquivo tudo o que é seu no LIFE e no Raiz, inclusive o Financeiro. Os documentos enviados em Arquivos não vão junto. O arquivo não tem senha: guarde num lugar seguro.'
+        ? 'Baixa num arquivo tudo o que é seu no LIFE e no Raiz, inclusive o Financeiro. Os documentos enviados em Arquivos, no Raiz, não vão junto. O arquivo não tem senha: guarde num lugar seguro.'
         : 'Baixa os dados desta demonstração.'}</p>
       {pending > 0 && client && <p className="muted" style={{ marginBottom: 12 }}>{pending === 1 ? 'Há 1 mudança' : `Há ${pending} mudanças`} que ainda não chegou ao banco e não entra na cópia.</p>}
       <button type="button" className="btn" disabled={busy} onClick={() => void run()}>{busy ? 'Gerando…' : 'Baixar cópia'}</button>

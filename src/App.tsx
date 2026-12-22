@@ -4,11 +4,9 @@ import { AuthProvider } from './auth/AuthProvider'
 import { useAuth } from './auth/context'
 import { dayItems } from './data/day'
 import { LifeProvider, useLife } from './data/LifeProvider'
-import { FilesProvider } from './data/FilesProvider'
 import { MoneyProvider } from './data/MoneyProvider'
 import { applyUpdate, usePwa } from './lib/pwa'
 import { Entrar, NovaSenha, RecuperarSenha } from './pages/Auth'
-import { Arquivos } from './pages/Arquivos'
 import { Dinheiro } from './pages/Dinheiro'
 import { Habitos } from './pages/Habitos'
 import { Hoje } from './pages/Hoje'
@@ -28,14 +26,13 @@ const NAV = [
   { to: '/metas', icon: 'metas', label: 'Metas' }, { to: '/dinheiro', icon: 'dinheiro', label: 'Dinheiro' },
   { to: '/habitos', icon: 'habitos', label: 'Hábitos' }, { to: '/saude', icon: 'saude', label: 'Saúde' },
   { to: '/leituras', icon: 'leituras', label: 'Leituras' }, { to: '/notas', icon: 'notas', label: 'Notas' },
-  { to: '/arquivos', icon: 'arquivos', label: 'Arquivos' },
 ] as const
 const PERFIL = { to: '/perfil', icon: 'perfil', label: 'Perfil' } as const
 type Item = (typeof NAV)[number] | typeof PERFIL
 /** No celular cabem três áreas embaixo; as outras ficam em Mais. */
 const TABS: readonly string[] = ['/', '/hoje', '/habitos']
 const MORE: readonly Item[] = [...NAV.filter((n) => !TABS.includes(n.to)), PERFIL]
-const COLOR: Record<string, string> = { '/metas': 'var(--rosa)', '/dinheiro': 'var(--mar)', '/saude': 'var(--agua)', '/leituras': 'var(--lilas)', '/notas': 'var(--sol)', '/arquivos': 'var(--verde)' }
+const COLOR: Record<string, string> = { '/metas': 'var(--rosa)', '/dinheiro': 'var(--mar)', '/saude': 'var(--agua)', '/leituras': 'var(--lilas)', '/notas': 'var(--sol)' }
 
 function Shell() {
   const { state, today, toast, dismiss, loaded, status } = useLife()
@@ -106,7 +103,7 @@ function Private() {
   if (status === 'carregando') return <div className="auth"><p className="muted" role="status">Abrindo…</p></div>
   if (!user) return <Navigate to={pathname === '/' ? '/entrar' : `/entrar?voltar=${encodeURIComponent(pathname)}`} replace />
   // a chave refaz tudo quando muda a conta: nada de uma aparece na outra
-  return <LifeProvider key={user.id}><MoneyProvider><FilesProvider><HealthProvider><Shell /></HealthProvider></FilesProvider></MoneyProvider></LifeProvider>
+  return <LifeProvider key={user.id}><MoneyProvider><HealthProvider><Shell /></HealthProvider></MoneyProvider></LifeProvider>
 }
 
 export function AppRoutes() {
@@ -124,7 +121,6 @@ export function AppRoutes() {
         <Route path="saude" element={<Saude />} />
         <Route path="leituras" element={<Leituras />} />
         <Route path="notas/:id?" element={<Notas />} />
-        <Route path="arquivos/*" element={<Arquivos />} />
         <Route path="perfil" element={<Perfil />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>
