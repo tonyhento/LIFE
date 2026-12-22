@@ -97,7 +97,7 @@ export class SupabaseRemote implements Remote {
     // o mesmo vale para metas de treino, água e sono
     const since = [addDays(today, -62), ...goals.filter((g) => ['treinos', 'agua', 'sono'].includes(g.source)).map((g) => g.startsOn)].sort()[0]
     const logsSince = [since, yearStart, ...goals.filter((g) => g.source === 'habito').map((g) => g.startsOn)].sort()[0]
-    const [tasks, habits, logs, water, settings, workouts, workoutLogs, days, books, notes, runs] = await Promise.all([
+    const [tasks, habits, logs, water, settings, workouts, workoutLogs, days, books, notes, runs, times] = await Promise.all([
       this.all((a, b) => this.db.from('agenda_tasks')
         .select('id,title,notes,due_on,due_time,duration_minutes,area,done_at,focus_minutes,postponed,health,health_amount,workout_id,created_at')
         .or(`done_at.is.null,due_on.gte.${since}`).order('created_at').order('id').range(a, b)),
@@ -113,6 +113,9 @@ export class SupabaseRemote implements Remote {
       list('books'),
       list('notes'),
       list('runs'),
+      // banco ainda sem esta tabela: o resto sincroniza e valem os horários padrão
+      this.all((a, b) => this.db.from('life_habit_times').select('habit_id,day,start_time').gte('day', since).order('day').order('habit_id').range(a, b))
+        .catch((e: unknown) => { if (e instanceof RemoteError && e.kind === 'esquema') return [] as Row[]; throw e }),
     ])
     check(settings)
     const cfg = settings.data as unknown as Row | null
@@ -120,6 +123,7 @@ export class SupabaseRemote implements Remote {
       tasks: tasks.map(toTask),
       habits: habits.map(toHabit),
       logs: Object.fromEntries(logs.map((l) => [logKey(l.habit_id, l.logged_on), l.status])),
+      times: Object.fromEntries(times.map((x) => [logKey(x.habit_id, x.day), hm(x.start_time)!])),
       water: Object.fromEntries(water.map((w) => [w.day, w.ml])),
       settings: cfg
         ? { wake: hm(cfg.wake_time)!, sleep: hm(cfg.sleep_time)!, water: cfg.water_goal_ml, sleepGoal: cfg.sleep_goal_minutes, meals: cfg.meals, books: cfg.books_goal, areas: cfg.areas }
@@ -155,6 +159,10 @@ export class SupabaseRemote implements Remote {
         return check(c.status
           ? await db.from('life_habit_logs').upsert({ habit_id: c.habitId, logged_on: c.day, status: c.status }, { onConflict: 'habit_id,logged_on' })
           : await db.from('life_habit_logs').delete().eq('habit_id', c.habitId).eq('logged_on', c.day))
+      case 'time':
+        return check(c.time
+          ? await db.from('life_habit_times').upsert({ habit_id: c.habitId, day: c.day, start_time: c.time }, { onConflict: 'habit_id,day' })
+          : await db.from('life_habit_times').delete().eq('habit_id', c.habitId).eq('day', c.day))
       case 'water':
         return check(await db.from('life_water').upsert({ day: c.day, ml: c.ml }, { onConflict: 'owner_id,day' }))
       case 'settings':

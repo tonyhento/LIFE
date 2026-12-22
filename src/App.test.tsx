@@ -27,7 +27,7 @@ it('sem conta vai para Entrar', async () => {
 it('anotar cria a tarefa, concluir e desfazer', async () => {
   const u = open('/hoje')
   await u.type(screen.getByRole('textbox', { name: 'Nova tarefa' }), 'dentista 15h{Enter}')
-  expect(screen.getByText('0 de 1 feitas', { exact: false })).toBeInTheDocument(); expect(screen.getByText('1 faltando')).toBeInTheDocument(); expect(screen.getByRole('button', { name: 'Editar: 15:00, Dentista' })).toBeInTheDocument()
+  expect(screen.getByText('0 de 1 feitas', { exact: false })).toBeInTheDocument(); expect(screen.getByText('1 faltando')).toBeInTheDocument(); expect(screen.getByRole('button', { name: 'Mudar horário: 15:00, Dentista' })).toBeInTheDocument()
   await u.click(screen.getByRole('checkbox', { name: 'Concluir: Dentista' }))
   expect(screen.getByRole('checkbox', { name: 'Reabrir: Dentista' })).toBeChecked()
   await u.click(screen.getByRole('button', { name: 'Desfazer' }))
@@ -195,4 +195,13 @@ it('Treinar como hábito: marcar em Hábitos, Hoje ou Saúde vale em todos', asy
   await go('Hábitos'); expect(screen.getByRole('checkbox', { name: 'Treinar, hoje' })).not.toBeChecked()
   await go('Hoje'); await u.click(screen.getByRole('checkbox', { name: 'Concluir: Academia' })); expect(screen.getByRole('checkbox', { name: 'Reabrir: Treinar' })).toBeChecked()
   await go('Saúde'); expect(screen.getByRole('checkbox', { name: 'Stiff 3x10' })).toBeChecked(); expect(screen.getByText('1/7')).toBeInTheDocument()
+})
+it('horário só de hoje: o padrão do hábito não muda', async () => {
+  const u = open('/habitos')
+  await u.click(screen.getByRole('button', { name: 'Novo hábito' })); await u.type(screen.getByLabelText('Nome'), 'Treinar'); for (const d of ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']) await u.click(screen.getByRole('button', { name: d }))
+  await u.type(screen.getByLabelText('Horário'), '19:00'); await u.click(screen.getByRole('button', { name: 'Salvar' })); await u.click(screen.getAllByRole('link', { name: 'Hoje' })[0])
+  await u.click(screen.getByRole('button', { name: 'Mudar horário: Treinar, 19:00' })); expect(screen.getByText('Vale só para hoje. Nos outros dias continua às 19:00.')).toBeInTheDocument()
+  const t = screen.getByLabelText('Horário de hoje'); await u.clear(t); await u.type(t, '17:30'); await u.click(screen.getByRole('button', { name: 'Salvar' })); expect(screen.getByRole('button', { name: 'Mudar horário: 17:30, Treinar' })).toBeInTheDocument()
+  await u.click(screen.getByRole('button', { name: 'Próximo dia' })); expect(screen.getByRole('button', { name: 'Mudar horário: 19:00, Treinar' })).toBeInTheDocument(); await u.click(screen.getByRole('button', { name: 'Voltar para hoje' }))
+  await u.click(screen.getByRole('button', { name: 'Mudar horário: 17:30, Treinar' })); await u.click(screen.getByRole('button', { name: 'Voltar para 19:00' })); expect(screen.getByRole('button', { name: 'Mudar horário: 19:00, Treinar' })).toBeInTheDocument()
 })

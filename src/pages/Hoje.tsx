@@ -54,7 +54,7 @@ export function Hoje() {
             <h2 className="dothead">Tarefas</h2>
             {items.length === 0
               ? <p className="muted" style={{ marginTop: 8 }}>Nada marcado para {relativeDay(day, today).toLowerCase()}.</p>
-              : <ul style={{ marginTop: 6 }}>{items.map((i) => <ItemRow key={i.key} item={i} day={day} onFocus={dialogs.focus} onTrain={dialogs.train} onEdit={dialogs.edit} />)}</ul>}
+              : <ul style={{ marginTop: 6 }}>{items.map((i) => <ItemRow key={i.key} item={i} day={day} onFocus={dialogs.focus} onTrain={dialogs.train} onTime={dialogs.time} onEdit={dialogs.edit} />)}</ul>}
             <QuickTask day={day} onForm={() => dialogs.task(null, day)} />
           </section>
           {late.length > 0 && (
@@ -73,7 +73,7 @@ export function Hoje() {
           {timed.length > 0
             ? <ul>{timed.map((i) => (
               <li className="row" data-s={i.status} key={i.key}>
-                <button type="button" className="slot" onClick={() => dialogs.edit(i)} aria-label={`Editar: ${i.time}, ${i.title}`}><i style={{ background: areaColor(i.area) }} /><b>{i.time}</b><span>{i.title}</span></button>
+                <button type="button" className="slot" onClick={() => dialogs.time(i, day)} aria-label={`Mudar horário: ${i.time}, ${i.title}`}><i style={{ background: areaColor(i.area) }} /><b>{i.time}</b><span>{i.title}</span></button>
               </li>
             ))}</ul>
             : <p className="muted">As tarefas com horário aparecem aqui em ordem.</p>}

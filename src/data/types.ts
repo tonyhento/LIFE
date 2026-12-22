@@ -137,6 +137,8 @@ export interface LifeState {
   habits: Habit[]
   /** "<hábito>|<dia>" -> situação */
   logs: Record<string, LogStatus>
+  /** hábito|dia -> horário só daquele dia */
+  times: Record<string, string>
   /** dia -> ml */
   water: Record<string, number>
   settings: Settings
@@ -150,13 +152,14 @@ export interface LifeState {
   runs: Run[]
 }
 export const EMPTY: LifeState = {
-  tasks: [], habits: [], logs: {}, water: {}, settings: DEFAULT_SETTINGS, goals: [], workouts: [], workoutLogs: {}, days: {}, books: [], notes: [], runs: [],
+  tasks: [], habits: [], logs: {}, times: {}, water: {}, settings: DEFAULT_SETTINGS, goals: [], workouts: [], workoutLogs: {}, days: {}, books: [], notes: [], runs: [],
 }
 export const NO_DAY: DayLog = { sleep: null, meals: [] }
 
 /** Uma mudança. Todas podem ser repetidas sem duplicar nada (o id nasce no aparelho). */
 export type Change =
   | { t: 'task.add'; task: Task }
+  | { t: 'time'; habitId: string; day: string; time: string | null }
   | { t: 'task.set'; id: string; patch: Partial<Omit<Task, 'id' | 'createdAt'>> }
   | { t: 'task.del'; id: string }
   | { t: 'habit.add'; habit: Habit }

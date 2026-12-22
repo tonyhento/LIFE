@@ -5,7 +5,7 @@ import { classify, RemoteError } from './remote'
 export const BACKUP_TABLES: Record<string, string[]> = {
   profiles: ['id'],
   agenda_tasks: ['id'],
-  life_habits: ['id'], life_habit_logs: ['habit_id', 'logged_on'], life_water: ['day'], life_settings: ['owner_id'],
+  life_habits: ['id'], life_habit_logs: ['habit_id', 'logged_on'], life_habit_times: ['habit_id', 'day'], life_water: ['day'], life_settings: ['owner_id'],
   life_goals: ['id'], life_days: ['day'], life_workouts: ['id'], life_workout_logs: ['workout_id', 'logged_on'], life_runs: ['id'], life_books: ['id'], life_notes: ['id'],
   fin_accounts: ['id'], fin_cards: ['id'], fin_piggy_banks: ['id'], fin_investments: ['id'], fin_investment_values: ['id'],
   fin_recurrences: ['id'], fin_recurrence_overrides: ['id'], fin_card_purchases: ['id'], fin_installments: ['id'], fin_transactions: ['id'],

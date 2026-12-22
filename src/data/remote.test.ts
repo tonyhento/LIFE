@@ -92,7 +92,7 @@ it('tudo que a tela muda chega ao banco igual, e a outra conta não vê nada', a
     { t: 'add', list: 'goals', item: goal }, { t: 'add', list: 'goals', item: goal }, { t: 'set', list: 'goals', id: goal.id, patch: { target: 160.5, nextStep: 'Treinar perna' } },
     { t: 'add', list: 'workouts', item: workout }, { t: 'set', list: 'workouts', id: workout.id, patch: { exercises: ['Remada, curvada', 'Puxada "alta"'] } },
     { t: 'task.set', id: task.id, patch: { area: 'Família', health: 'treino', workoutId: workout.id } }, { t: 'task.add', task: newTask({ title: 'Água', dueOn: day, area: 'treino', health: 'agua', amount: 500 }) }, { t: 'habit.set', id: habit.id, patch: { area: 'Igreja', health: 'corrida' } },
-    { t: 'add', list: 'runs', item: run }, { t: 'add', list: 'runs', item: run }, { t: 'set', list: 'runs', id: run.id, patch: { meters: 2500, seconds: 1500 } },
+    { t: 'time', habitId: habit.id, day, time: '18:00' }, { t: 'time', habitId: habit.id, day, time: '16:30' }, { t: 'add', list: 'runs', item: run }, { t: 'add', list: 'runs', item: run }, { t: 'set', list: 'runs', id: run.id, patch: { meters: 2500, seconds: 1500 } },
     { t: 'add', list: 'goals', item: newGoal({ title: 'Correr 5 km', area: 'Família', source: 'corrida', target: 5, startsOn: '2026-06-01', dueOn: '2027-12-31' }) },
     { t: 'wlog', workoutId: workout.id, day, log: { done: ['Remada, curvada'], completed: false } }, { t: 'wlog', workoutId: workout.id, day: '2027-01-04', log: { done: [], completed: true } }, { t: 'wlog', workoutId: workout.id, day: '2027-01-04', log: null },
     { t: 'day', day, patch: { sleep: 450 } }, { t: 'day', day, patch: { meals: ['Almoço'] } },
@@ -120,6 +120,7 @@ it('tudo que a tela muda chega ao banco igual, e a outra conta não vê nada', a
   const after = await a.pull(day)
   expect(after.tasks[0].title).toBe('Dentista novo'); expect(after.notes[0].body).toBe('linha 1\nlinha 2'); expect(after.goals).toHaveLength(2)
 
+  expect(after.times).toEqual({ [`${habit.id}|${day}`]: '16:30' })
   expect(after.runs).toEqual([{ ...run, meters: 2500, seconds: 1500 }])
   // excluir o treino solta a tarefa
   await a.push({ t: 'del', list: 'workouts', id: workout.id }); expect((await a.pull(day)).tasks.find((t) => t.id === task.id)).toMatchObject({ health: 'treino', workoutId: null })
@@ -143,4 +144,12 @@ it('a cópia traz só os dados da conta e avisa o que o banco não tem', async (
   expect(copy.ausentes).toContain('fin_accounts')
   expect(copy.tabelas).not.toHaveProperty('fin_accounts')
   expect((await exportAccount(client(B), 'b@exemplo.com')).tabelas.life_water).toEqual([])
+})
+
+// Último: renomeia a tabela, como num banco que ainda não recebeu a migração.
+it('sem a tabela de horários do dia, o resto continua sincronizando', async () => {
+  await db.exec('reset role; alter table public.life_habit_times rename to life_habit_times_x')
+  const a = new SupabaseRemote(client(A)); const pulled = await a.pull('2027-01-05'); expect(pulled.times).toEqual({}); expect(pulled.workouts.length).toBeGreaterThan(0)
+  await expect(a.push({ t: 'time', habitId: crypto.randomUUID(), day: '2027-01-05', time: '10:00' })).rejects.toMatchObject({ kind: 'esquema' })
+  await db.exec('reset role; alter table public.life_habit_times_x rename to life_habit_times')
 })

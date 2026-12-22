@@ -8,8 +8,8 @@ import { useHealth } from './Health'
 import { areaColor, Check, Dialog, Icon } from './kit'
 
 /** Linha do dia: o quadrado conclui, o nome abre o cronômetro (estudo), os exercícios (treino) ou a edição, e os três pontos mostram o resto. */
-export function ItemRow({ item, day, onFocus, onTrain, onEdit, compact }: {
-  item: DayItem; day: string; onFocus(i: DayItem): void; onTrain(i: DayItem, day: string): void; onEdit(i: DayItem): void; compact?: boolean
+export function ItemRow({ item, day, onFocus, onTrain, onTime, onEdit, compact }: {
+  item: DayItem; day: string; onFocus(i: DayItem): void; onTrain(i: DayItem, day: string): void; onTime(i: DayItem, day: string): void; onEdit(i: DayItem): void; compact?: boolean
 }) {
   const { act, today, now } = useLife()
   const health = useHealth()
@@ -47,7 +47,7 @@ export function ItemRow({ item, day, onFocus, onTrain, onEdit, compact }: {
         <span>{item.title}</span>
         {(when || note) && <small>{when && <b>{when}</b>}{when && note && ' · '}{note}</small>}
       </button>
-      {item.time && <span className="when">{item.time}</span>}
+      {item.time && <button type="button" className="when" onClick={() => onTime(item, day)} aria-label={`Mudar horário: ${item.title}, ${item.time}`}>{item.time}</button>}
       <span className="tag">{areaLabel(item.area)}</span>
       {!compact && <button type="button" className="icon" aria-haspopup="dialog" onClick={() => setMenu(true)} aria-label={`Opções de ${item.title}`}><Icon name="maisareas" stroke={3} /></button>}
       {menu && (
@@ -58,6 +58,7 @@ export function ItemRow({ item, day, onFocus, onTrain, onEdit, compact }: {
             <div className="stack" style={{ gap: 8 }}>
               {opens !== 'editar' && <button type="button" className="btn pri" onClick={pick(open)}>{opens === 'foco' ? 'Fazer com foco' : 'Ver exercícios'}</button>}
               {!done && !future && <button type="button" className="btn" onClick={pick(later)}>{source.kind === 'task' ? 'Passar para amanhã' : status === 'pulado' ? 'Voltar para o dia' : 'Pular'}</button>}
+              <button type="button" className="btn" onClick={pick(() => onTime(item, day))}>{item.time ? 'Mudar horário' : 'Definir horário'}</button>
               <button type="button" className="btn" onClick={pick(() => onEdit(item))}>Editar</button>
             </div>
           </div>

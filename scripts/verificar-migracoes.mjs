@@ -129,6 +129,18 @@ await as('authenticated', B, async () => {
   check('B não cria corrida em nome de A', !!(await fails(`insert into public.life_runs (owner_id, day, meters) values ('${A}', '2027-01-05', 1)`)))
   check('B não liga tarefa ao treino de A', !!(await fails(`insert into public.agenda_tasks (title, health, workout_id) values ('x', 'treino', '${W}')`)))
 })
+// --- Etapa 4: horário só do dia
+const H4 = '44444444-4444-4444-8444-444444444444'
+await as('authenticated', A, async () => {
+  await db.query(`insert into public.life_habits (id, name, area) values ('${H4}', 'Treinar', 'treino')`)
+  for (const t of ['17:00', '16:30']) await db.query(`insert into public.life_habit_times (habit_id, day, start_time) values ('${H4}', '2027-01-05', '${t}') on conflict (habit_id, day) do update set habit_id = excluded.habit_id, day = excluded.day, start_time = excluded.start_time`)
+  check('horário do dia troca sem duplicar', (await rows(`select 1 from public.life_habit_times where start_time = '16:30'`)).length === 1)
+})
+await as('authenticated', B, async () => {
+  check('B não vê horários de A', (await rows('select 1 from public.life_habit_times')).length === 0)
+  check('B não muda horário do hábito de A', !!(await fails(`insert into public.life_habit_times (habit_id, day, start_time) values ('${H4}', '2027-01-06', '10:00')`)))
+})
+await as('anon', null, async () => check('visitante não lê life_habit_times', !!(await fails('select 1 from public.life_habit_times'))))
 await as('anon', null, async () => check('visitante não lê life_runs', !!(await fails('select 1 from public.life_runs'))))
 
 // --- Cópia de segurança: toda tabela de conta está na lista, e restaurar devolve os mesmos dados

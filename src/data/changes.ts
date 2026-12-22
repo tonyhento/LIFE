@@ -24,6 +24,7 @@ export function apply(s: LifeState, c: Change): LifeState {
         ...s,
         habits: s.habits.filter((h) => h.id !== c.id),
         logs: without(s.logs, c.id),
+        times: without(s.times, c.id),
         goals: unlink(s.goals, c.id),
         workouts: unlink(s.workouts, c.id),
       }
@@ -32,6 +33,12 @@ export function apply(s: LifeState, c: Change): LifeState {
       if (c.status) logs[logKey(c.habitId, c.day)] = c.status
       else delete logs[logKey(c.habitId, c.day)]
       return { ...s, logs }
+    }
+    case 'time': {
+      const times = { ...s.times }
+      if (c.time) times[logKey(c.habitId, c.day)] = c.time
+      else delete times[logKey(c.habitId, c.day)]
+      return { ...s, times }
     }
     case 'water':
       return { ...s, water: { ...s.water, [c.day]: c.ml } }
@@ -83,12 +90,15 @@ export function undo(before: LifeState, c: Change): Change[] {
       return [
         { t: 'habit.add', habit: h },
         ...logs.map(([k, status]): Change => ({ t: 'log', habitId: c.id, day: k.split('|')[1], status })),
+        ...Object.entries(before.times).filter(([k]) => k.startsWith(c.id + '|')).map(([k, time]): Change => ({ t: 'time', habitId: c.id, day: k.split('|')[1], time })),
         ...before.goals.filter((g) => g.habitId === c.id).map((g): Change => ({ t: 'set', list: 'goals', id: g.id, patch: { habitId: c.id } })),
         ...before.workouts.filter((w) => w.habitId === c.id).map((w): Change => ({ t: 'set', list: 'workouts', id: w.id, patch: { habitId: c.id } })),
       ]
     }
     case 'log':
       return [{ ...c, status: before.logs[logKey(c.habitId, c.day)] ?? null }]
+    case 'time':
+      return [{ ...c, time: before.times[logKey(c.habitId, c.day)] ?? null }]
     case 'water':
       return [{ ...c, ml: before.water[c.day] ?? 0 }]
     case 'settings':

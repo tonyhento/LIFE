@@ -55,12 +55,13 @@
 - **Definida (pedido do usuário):** Saúde em duas colunas iguais, sem os quatro círculos do topo; os quadros de cada linha têm a mesma altura.
 - **Definida (pedido do usuário):** treino é um registro só. Hábito de treino, exercícios em Saúde, tarefa de academia e Início marcam e desmarcam juntos no mesmo dia.
 - **Provisória:** dia sem treino montado marca só o hábito e a tarefa. Se o treino do dia está ligado a um hábito de corrida, marcar pede km e tempo.
+- **Definida (pedido do usuário):** dá para mudar o horário de um hábito só num dia (`life_habit_times`); o padrão não muda. Tocar no horário abre a troca. Sem a migração, o resto sincroniza normalmente.
 
 ## Pendências
 
 | Tema | Situação |
 |---|---|
-| Aplicar `20261222180000_life_saude.sql` no 2027-dev | Copiada para o Raiz. Falta rodar o `db push` (docs/BANCOS.md). As duas anteriores já estão aplicadas |
+| Aplicar `20261222210000_life_horario_do_dia.sql` no 2027-dev | Copiada para o Raiz. Falta rodar o `db push` (docs/BANCOS.md). As três anteriores já estão aplicadas |
 | Publicação em https | Destino a definir. Sem ela, o LIFE não instala no celular |
 | Criar o `2027-prod` | Bloqueado pelo limite de 2 projetos gratuitos ativos (docs/BANCOS.md) |
 | Lembretes com o app fechado | O DIEM agenda no próprio celular; um site não consegue. Exige Web Push com servidor |

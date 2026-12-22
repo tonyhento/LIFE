@@ -25,7 +25,7 @@ export const taskItem = (t: Task): DayItem => ({
 })
 export const habitItem = (s: LifeState, h: Habit, day: string): DayItem => ({
   key: h.id, source: { kind: 'habit', habit: h }, title: h.name, area: h.area,
-  time: h.time, duration: h.duration, status: s.logs[logKey(h.id, day)] ?? 'aberto', health: h.health ?? null,
+  time: s.times[logKey(h.id, day)] ?? h.time, duration: h.duration, status: s.logs[logKey(h.id, day)] ?? 'aberto', health: h.health ?? null,
 })
 
 export function dayItems(s: LifeState, day: string): DayItem[] {
