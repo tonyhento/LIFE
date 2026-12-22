@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { markExercises } from '../data/actions'
+import { markExercises, workoutFor } from '../data/actions'
 import { activeWorkouts, workoutLog, workoutOf } from '../data/areas'
 import { taskItem, type DayItem } from '../data/day'
 import { useLife } from '../data/LifeProvider'
@@ -18,8 +18,7 @@ export function TrainingDialog({ item: opened, day, onClose }: { item: DayItem; 
   const task = src.kind === 'task' ? state.tasks.find((t) => t.id === src.task.id) : undefined
   const item = task ? taskItem(task) : opened
   const list = activeWorkouts(state)
-  const own = task ? list.find((w) => w.id === task.workoutId) : src.kind === 'habit' ? list.find((w) => w.habitId === src.habit.id) : undefined
-  const w = list.find((x) => x.id === picked) ?? own ?? workoutOf(state, day)
+  const w = list.find((x) => x.id === picked) ?? workoutFor(state, item, day) ?? workoutOf(state, day)
   const done = w ? workoutLog(state, w, day)?.done ?? [] : []
   const count = w ? w.exercises.filter((e) => done.includes(e)).length : 0
   const all = !!w && count === w.exercises.length

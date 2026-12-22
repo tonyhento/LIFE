@@ -53,6 +53,8 @@
 - **Definida (pedido do usuário):** o cronômetro abre só na área Estudo. Treino (tipo Treino ou nome como "Academia") abre os exercícios do dia; marcar todos conclui a tarefa.
 - **Provisória:** nas outras áreas, tocar no nome abre a edição.
 - **Definida (pedido do usuário):** Saúde em duas colunas iguais, sem os quatro círculos do topo; os quadros de cada linha têm a mesma altura.
+- **Definida (pedido do usuário):** treino é um registro só. Hábito de treino, exercícios em Saúde, tarefa de academia e Início marcam e desmarcam juntos no mesmo dia.
+- **Provisória:** dia sem treino montado marca só o hábito e a tarefa. Se o treino do dia está ligado a um hábito de corrida, marcar pede km e tempo.
 
 ## Pendências
 

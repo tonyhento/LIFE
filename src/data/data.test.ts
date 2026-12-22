@@ -315,5 +315,24 @@ describe('saúde ligada às tarefas e às metas', () => {
     for (const [t, name, series] of [['Agachamento 4x6-8', 'Agachamento', '4x6-8'], ['Mesa Flexora 3x12', 'Mesa Flexora', '3x12'], ['Prancha 30s', 'Prancha', '30s'], ['Prancha 30seg', 'Prancha', '30seg'], ['Caminhada na esteira 20min', 'Caminhada na esteira', '20min'],
       ['Prancha - 3 x 30 seg', 'Prancha', '3 x 30 seg'], ['Supino 4X12/10/8/6', 'Supino', '4X12/10/8/6'], ['Barra 3x falha', 'Barra', '3x falha'], ['Leg 45', 'Leg 45', ''], ['Leg press 45 3x12', 'Leg press 45', '3x12'], ['3x12', '3x12', ''], ['Rosca direta', 'Rosca direta', '']]) expect(splitExercise(t)).toEqual({ name, series })
   })
+  it('treino: um registro só, em qualquer combinação', () => {
+    const gym = habit({ id: 'g', name: 'Treinar', health: 'treino', days: [] }); const a = newWorkout({ id: 'a', name: 'Perna', exercises: ['x', 'y'], days: [2] }); const b = newWorkout({ id: 'b', name: 'Costas', exercises: ['z'], days: [1] })
+    const s0 = state({ habits: [gym], workouts: [b, a], tasks: [task({ title: 'Academia', area: 'treino', health: 'treino' })] }) // D é terça
+    const on = run(s0, completion(s0, habitItem(s0, gym, D), D, true))
+    expect(on.workoutLogs).toEqual({ [`a|${D}`]: { done: ['x', 'y'], completed: true } }); expect(on.tasks[0]).toMatchObject({ workoutId: 'a' }); expect(on.tasks[0].doneAt).toBeTruthy()
+    expect(goalView(on, goal({ source: 'treinos' }), D, null).value).toBe(1); expect(trainingWeek(on, D).done).toBe(1)
+    const off = run(on, completion(on, habitItem(on, gym, D), D, false)); expect(off).toMatchObject({ workoutLogs: {}, logs: {} }); expect(off.tasks[0].doneAt).toBeNull()
+    // dois treinos no dia: desfazer um não desmarca o hábito
+    const two = run(on, markExercises(on, b, D, ['z'])); const one = run(two, markExercises(two, b, D, [])); expect(one.logs[logKey('g', D)]).toBe('feito'); expect(one.tasks[0].doneAt).toBeTruthy()
+    expect(run(one, markExercises(one, a, D, ['x'])).logs).toEqual({})
+    // dia sem treino montado: vale o hábito
+    expect(run(s0, completion(s0, habitItem(s0, gym, '2027-01-07'), '2027-01-07', true))).toMatchObject({ workoutLogs: {}, logs: { 'g|2027-01-07': 'feito' } })
+  })
+  it('corrida ligada a um treino montado marca o treino e o hábito de treinar', () => {
+    const gym = habit({ id: 'g', health: 'treino', days: [] }); const c = habit({ id: 'c', name: 'Corrida', health: 'corrida', days: [2] }); const w = newWorkout({ id: 'w', name: 'Corrida', exercises: ['5 km'], days: [2], habitId: 'c' })
+    const s0 = state({ habits: [gym, c], workouts: [w] }); const s = run(s0, logRun(s0, { day: D, meters: 5000, seconds: null }))
+    expect(s.workoutLogs[`w|${D}`]?.completed).toBe(true); expect(s.logs).toEqual({ [logKey('c', D)]: 'feito', [logKey('g', D)]: 'feito' })
+    const off = run(s, completion(s, habitItem(s, c, D), D, false)); expect(off).toMatchObject({ workoutLogs: {}, logs: {}, runs: [] })
+  })
   it('área nova não repete as que já existem', () => { expect(findArea(' saúde ', [])).toBe('treino'); expect(findArea('igreja', ['Igreja'])).toBe('Igreja'); expect(findArea('Família', ['Igreja'])).toBeUndefined() })
 })

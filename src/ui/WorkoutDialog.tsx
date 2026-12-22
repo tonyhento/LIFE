@@ -13,7 +13,8 @@ export function WorkoutDialog({ workout, onClose }: { workout: Workout | null; o
   const [habitId, setHabit] = useState(workout?.habitId ?? '')
   const [error, setError] = useState('')
   const [confirm, setConfirm] = useState(false)
-  const habits = state.habits.filter((h) => h.kind === 'habito' && !h.archived)
+  const gym = state.habits.filter((h) => h.health === 'treino' && !h.archived)
+  const habits = state.habits.filter((h) => h.kind === 'habito' && !h.archived && (h.health !== 'treino' || h.id === workout?.habitId))
   function save(e: FormEvent) {
     e.preventDefault()
     const exercises = [...new Set(text.split('\n').map((x) => x.trim().slice(0, 80)).filter(Boolean))]
@@ -34,7 +35,8 @@ export function WorkoutDialog({ workout, onClose }: { workout: Workout | null; o
         <label className="field">Exercícios, um por linha<textarea className="input" rows={6} value={text} onChange={(e) => setText(e.target.value)} placeholder={'Puxada alta\nRemada curvada\nRosca direta'} /></label>
         <div className="field"><span aria-hidden="true">Dias (opcional)</span>
           <div className="pills" role="group" aria-label="Dias">{DAYS.map(([d, l]) => <button key={d} type="button" className="pill" aria-pressed={days.includes(d)} onClick={() => setDays(days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort())}>{l}</button>)}</div></div>
-        {habits.length > 0 && <div><Tiles label="Ao concluir, marcar o hábito" options={[{ value: '', label: 'Nenhum' }, ...habits.map((h) => ({ value: h.id, label: h.name }))]} value={habitId} onChange={setHabit} /></div>}
+        {gym.length > 0 && <p className="muted">Concluir este treino já marca: {gym.map((h) => h.name).join(', ')}.</p>}
+        {habits.length > 0 && <div><Tiles label={gym.length ? 'Marcar também outro hábito' : 'Ao concluir, marcar o hábito'} options={[{ value: '', label: 'Nenhum' }, ...habits.map((h) => ({ value: h.id, label: h.name }))]} value={habitId} onChange={setHabit} /></div>}
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn pri">Salvar</button>
         {workout && (

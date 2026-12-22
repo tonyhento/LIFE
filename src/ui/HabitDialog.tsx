@@ -1,19 +1,28 @@
 import { useState, type FormEvent } from 'react'
+import { guessHealth } from '../data/capture'
+import { trainedDays } from '../data/day'
 import { useLife } from '../data/LifeProvider'
 import { newHabit } from '../data/make'
-import { HEALTH_AREA, type Area, type Habit } from '../data/types'
-import { formatMinutes } from '../lib/dates'
+import { HEALTH_AREA, logKey, type Area, type Habit } from '../data/types'
+import { addDays, formatMinutes } from '../lib/dates'
 import { AreaPicker } from './AreaPicker'
 import { Dialog, DURATIONS, Pills } from './kit'
 
+type Mark = 'so' | 'treino' | 'corrida'
 export const DAYS = [[1, 'Seg'], [2, 'Ter'], [3, 'Qua'], [4, 'Qui'], [5, 'Sex'], [6, 'Sáb'], [0, 'Dom']] as const
 
 export function HabitDialog({ habit, onClose }: { habit: Habit | null; onClose(): void }) {
   const { act, today, state } = useLife()
   const [kind, setKind] = useState<Habit['kind']>(habit?.kind ?? 'habito')
   const [name, setName] = useState(habit?.name ?? '')
-  const [area, setArea] = useState<Area>(habit?.area ?? 'pessoal')
-  const [runs, setRuns] = useState(habit?.health === 'corrida')
+  // enquanto você não escolher, a área e o "ao marcar" seguem o nome ("Treinar" já cai em Saúde, treino)
+  const [pickedArea, setArea] = useState<Area | null>(habit?.area ?? null)
+  const [pickedMark, setMark] = useState<Mark | null>(habit ? (habit.health === 'treino' || habit.health === 'corrida' ? habit.health : 'so') : null)
+  const guess = guessHealth(name).health
+  const guessed: Mark = guess === 'treino' || guess === 'corrida' ? guess : 'so'
+  const area = pickedArea ?? (guessed === 'so' ? 'pessoal' : HEALTH_AREA)
+  const mark = pickedMark ?? guessed
+  const health = area === HEALTH_AREA && mark !== 'so' ? mark : null
   const [days, setDays] = useState<number[]>(habit?.days ?? [])
   const [time, setTime] = useState(habit?.time ?? '')
   const [duration, setDuration] = useState(habit?.duration ? String(habit.duration) : '')
@@ -30,11 +39,16 @@ export function HabitDialog({ habit, onClose }: { habit: Habit | null; onClose()
     if (kind === 'rotina' && !days.length) return setError('Escolha em quais dias a rotina acontece.')
     if (time && !days.length) return setError('Para ter horário, escolha os dias da semana.')
     const fields = {
-      kind, name: name.trim(), area, health: kind === 'habito' && area === HEALTH_AREA && runs ? 'corrida' as const : null, days, goal: days.length || 7,
+      kind, name: name.trim(), area, health, days, goal: days.length || 7,
       time: days.length && time ? time : null, duration: days.length && duration ? Number(duration) : null,
     }
-    if (habit) act('Salvo', { t: 'habit.set', id: habit.id, patch: fields })
-    else act(kind === 'rotina' ? 'Rotina criada' : 'Hábito criado', { t: 'habit.add', habit: newHabit({ ...fields, startsOn: today, position: state.habits.length }) })
+    const id = habit?.id ?? crypto.randomUUID()
+    // passou a ser treino: os dias da semana em que você já treinou aparecem marcados
+    const trained = health === 'treino' && habit?.health !== 'treino' ? trainedDays(state) : new Set<string>()
+    const past = Array.from({ length: 7 }, (_, i) => addDays(today, -i)).filter((d) => trained.has(d) && state.logs[logKey(id, d)] !== 'feito')
+      .map((day) => ({ t: 'log' as const, habitId: id, day, status: 'feito' as const }))
+    if (habit) act('Salvo', { t: 'habit.set', id, patch: fields }, ...past)
+    else act(kind === 'rotina' ? 'Rotina criada' : 'Hábito criado', { t: 'habit.add', habit: newHabit({ ...fields, id, startsOn: today, position: state.habits.length }) }, ...past)
     onClose()
   }
   const title = habit ? 'Editar' : 'Novo hábito ou rotina'
@@ -46,9 +60,10 @@ export function HabitDialog({ habit, onClose }: { habit: Habit | null; onClose()
         <p className="muted">{kind === 'habito' ? 'Você marca quando faz. Ex.: treinar, ler, estudar.' : 'Só ocupa espaço no seu dia. Ex.: trabalho, faculdade.'}</p>
         <label className="field">Nome<input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus={!habit} /></label>
         <AreaPicker value={area} onChange={setArea} />
-        {kind === 'habito' && area === HEALTH_AREA && (
-          <Pills label="Ao marcar" options={[{ value: 'nao', label: 'Só marcar' }, { value: 'sim', label: 'Anotar km e tempo' }]} value={runs ? 'sim' : 'nao'} onChange={(v) => setRuns(v === 'sim')} />
-        )}
+        {area === HEALTH_AREA && <>
+          <Pills<Mark> label="Ao marcar" options={[{ value: 'so', label: 'Só marcar' }, { value: 'treino', label: 'Treino da academia' }, { value: 'corrida', label: 'Anotar km e tempo' }]} value={mark} onChange={(v) => { setArea(HEALTH_AREA); setMark(v) }} />
+          {mark === 'treino' && <p className="muted">Ligado aos exercícios: marcar em Hábitos, no Início, em Hoje ou em Saúde marca em todos.</p>}
+        </>}
         <div className="field">
           <span aria-hidden="true">Dias da semana{kind === 'habito' && ' (opcional)'}</span>
           <div className="pills" role="group" aria-label="Dias da semana">

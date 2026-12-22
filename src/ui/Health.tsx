@@ -1,10 +1,10 @@
 import { createContext, use, useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { completion, logRun } from '../data/actions'
+import { completion, logRun, workoutFor } from '../data/actions'
 import { activeGoals, dayLog, formatKm, formatPace, formatTime, goalView } from '../data/areas'
 import { apply } from '../data/changes'
-import type { DayItem } from '../data/day'
+import { habitItem, isTraining, type DayItem } from '../data/day'
 import { useLife } from '../data/LifeProvider'
-import type { Change, LifeState, Run } from '../data/types'
+import { logKey, type Change, type LifeState, type Run } from '../data/types'
 import { readNumber } from '../lib/number'
 import { Dialog } from './kit'
 
@@ -38,9 +38,15 @@ export function HealthProvider({ children }: { children: ReactNode }) {
       // ainda não chegou o dia: o que se faz agora conta para hoje
       const when = day > today ? today : day
       if (done && item.health === 'corrida') return setOpen({ k: 'run', day: when, item })
+      if (done && isTraining(item)) {
+        // o treino do dia é uma corrida (treino ligado ao hábito de corrida): pede km e tempo, e salvar marca os dois
+        const link = workoutFor(state, item, when)?.habitId
+        const runHabit = state.habits.find((h) => h.id === link && h.health === 'corrida' && state.logs[logKey(h.id, when)] !== 'feito')
+        if (runHabit) return setOpen({ k: 'run', day: when, item: habitItem(state, runHabit, when) })
+      }
       if (done && item.health === 'sono' && item.source.kind === 'task') return setOpen({ k: 'sleep', day: when, item })
       const amount = item.health === 'agua' && item.source.kind === 'task' ? item.source.task.amount ?? 250 : 0
-      act(done && amount ? `Feita: +${amount} ml de água` : text === undefined ? (done ? 'Feita' : 'Reaberta') : text, ...completion(state, item, item.health || item.source.kind === 'habit' ? when : day, done))
+      act(done && amount ? `Feita: +${amount} ml de água` : text === undefined ? (done ? 'Feita' : 'Reaberta') : text, ...completion(state, item, item.health || isTraining(item) || item.source.kind === 'habit' ? when : day, done))
     },
     run: (run) => setOpen({ k: 'run', day: run?.day ?? today, run }),
   }), [state, today, act])

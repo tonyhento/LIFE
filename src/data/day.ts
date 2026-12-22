@@ -13,9 +13,9 @@ export interface DayItem {
   status: 'aberto' | 'feito' | 'pulado'
   health: Health | null
 }
-/** Treino na área Saúde: marcado como Treino, ou com nome de treino ("Academia"). */
-export const isTraining = (i: Pick<DayItem, 'area' | 'health' | 'title'>) =>
-  i.area === HEALTH_AREA && (i.health === 'treino' || (!i.health && guessHealth(i.title).health === 'treino'))
+/** Treino na área Saúde: marcado como Treino ou, nas tarefas, com nome de treino ("Academia"). */
+export const isTraining = (i: Pick<DayItem, 'area' | 'health' | 'title' | 'source'>) =>
+  i.health === 'treino' || (!i.health && i.area === HEALTH_AREA && i.source.kind === 'task' && guessHealth(i.title).health === 'treino')
 /** O que o toque no nome abre: estudo, o cronômetro; treino, os exercícios; o resto, a edição. */
 export const itemOpens = (i: DayItem, day: string, today: string): 'foco' | 'treino' | 'editar' =>
   isTraining(i) && day <= today ? 'treino' : i.area === 'estudo' && day === today && i.status === 'aberto' ? 'foco' : 'editar'
@@ -73,4 +73,14 @@ export function moment(i: DayItem, nowMin: number): 'agora' | 'atrasado' | null 
   const start = minutesOf(i.time)
   const end = start + (i.duration ?? 30)
   return nowMin >= start && nowMin < end ? 'agora' : nowMin >= end ? 'atrasado' : null
+}
+
+/** Dias em que houve treino, venha o registro do treino montado, da tarefa ou do hábito. */
+export function trainedDays(s: LifeState): Set<string> {
+  const habits = new Set(s.habits.filter((h) => isTraining(habitItem(s, h, ''))).map((h) => h.id))
+  return new Set([
+    ...Object.entries(s.workoutLogs).filter(([, l]) => l.completed).map(([k]) => k.split('|')[1]),
+    ...s.tasks.filter((t) => t.doneAt && t.dueOn && isTraining(taskItem(t))).map((t) => t.dueOn!),
+    ...Object.entries(s.logs).filter(([k, v]) => v === 'feito' && habits.has(k.split('|')[0])).map(([k]) => k.split('|')[1]),
+  ])
 }

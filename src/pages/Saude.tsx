@@ -97,7 +97,7 @@ function Training({ open }: { open(o: { w: Workout | null }): void }) {
   function toggle(x: Workout, exercise: string) {
     const before = workoutLog(state, x, today)?.done ?? []
     const done = before.includes(exercise) ? before.filter((e) => e !== exercise) : [...before, exercise]
-    act(x.exercises.every((e) => done.includes(e)) ? (x.habitId ? 'Treino concluído. Hábito marcado' : 'Treino concluído') : null, ...markExercises(state, x, today, done))
+    act(x.exercises.every((e) => done.includes(e)) ? 'Treino concluído' : null, ...markExercises(state, x, today, done))
   }
   return (
     <>

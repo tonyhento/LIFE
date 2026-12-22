@@ -1,4 +1,5 @@
 import { addDays, weekDays, weekday } from '../lib/dates'
+import { trainedDays } from './day'
 import { logKey, NO_DAY, type Book, type Goal, type GoalSource, type LifeState, type Run, type Workout } from './types'
 
 /* ---------- Metas ---------- */
@@ -30,11 +31,8 @@ export function goalValue(s: LifeState, g: Goal, savedCents: number | null): num
       return Math.max(0, ...runsOf(s, g).map((r) => r.meters)) / 1000
     case 'km':
       return runsOf(s, g).reduce((a, r) => a + r.meters, 0) / 1000
-    case 'treinos': // dias diferentes: o treino montado e a tarefa do mesmo dia contam uma vez
-      return new Set([
-        ...Object.entries(s.workoutLogs).filter(([, l]) => l.completed).map(([k]) => k.split('|')[1]),
-        ...s.tasks.filter((t) => t.health === 'treino' && t.doneAt && t.dueOn).map((t) => t.dueOn!),
-      ].filter((d) => inGoal(g, d))).size
+    case 'treinos': // dias diferentes: treino montado, tarefa e hábito do mesmo dia contam uma vez
+      return [...trainedDays(s)].filter((d) => inGoal(g, d)).length
     case 'agua':
       return Object.entries(s.water).filter(([d, ml]) => inGoal(g, d) && ml >= s.settings.water).length
     case 'sono':
@@ -91,8 +89,8 @@ export function splitExercise(text: string): { name: string; series: string } {
 }
 /** Treinos concluídos na semana e quantos estavam previstos. */
 export function trainingWeek(s: LifeState, day: string) {
-  const week = weekDays(day)
-  const done = Object.entries(s.workoutLogs).filter(([k, l]) => l.completed && week.includes(k.split('|')[1])).length
+  const trained = trainedDays(s)
+  const done = weekDays(day).filter((d) => trained.has(d)).length
   const ws = activeWorkouts(s)
   return { done, planned: ws.reduce((a, w) => a + w.days.length, 0) || ws.length }
 }
