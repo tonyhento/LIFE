@@ -37,7 +37,7 @@ export function Hoje() {
 
   return (
     <>
-      <Header title={relativeDay(day, today)} capture={false} sub={[p.total > 0 && `${p.done} de ${p.total} feitas`, Math.abs(offset) <= 1 && (p.total ? date[0].toLowerCase() + date.slice(1) : date)].filter(Boolean).join(' · ')} />
+      <Header title={relativeDay(day, today)} sub={[p.total > 0 && `${p.done} de ${p.total} feitas`, Math.abs(offset) <= 1 && (p.total ? date[0].toLowerCase() + date.slice(1) : date)].filter(Boolean).join(' · ')} />
       <div className="cardhead">
         <div className="actions" style={{ gap: 4 }}>
           <button type="button" className="icon" onClick={() => setOffset(offset - 1)} aria-label="Dia anterior"><Icon name="antes" /></button>

@@ -11,7 +11,7 @@ import { runToast } from './Health'
 import { LAUNCH, type LaunchStart } from './LaunchDialog'
 
 /** Campo único: entende uma linha e mostra para onde ela vai ANTES de salvar. */
-export function Capture({ onDone, sheet }: { onDone?(): void; sheet?: boolean }) {
+export function Capture({ onDone }: { onDone(): void }) {
   const life = useLife()
   const [text, setText] = useState('')
   const navigate = useNavigate()
@@ -43,10 +43,10 @@ export function Capture({ onDone, sheet }: { onDone?(): void; sheet?: boolean })
       })
     }
     setText('')
-    onDone?.()
+    onDone()
   }
   const preview = !got
-    ? sheet ? 'Escreva do seu jeito. O LIFE descobre a área.' : ''
+    ? 'Escreva do seu jeito. O LIFE descobre a área.'
     : got.kind === 'water'
       ? `Saúde: +${got.ml} ml de água hoje`
       : got.kind === 'sleep' ? `Saúde: ${formatMinutes(got.minutes)} de sono na última noite`
@@ -55,18 +55,16 @@ export function Capture({ onDone, sheet }: { onDone?(): void; sheet?: boolean })
       : got.kind === 'money' ? `Dinheiro: ${LAUNCH[got.launch].toLowerCase()} de R$ ${got.value}. Abre para conferir`
       : [got.title, relativeDay(got.day, life.today), got.time && `às ${got.time}`, got.duration && formatMinutes(got.duration), areaLabel(got.area)].filter(Boolean).join(' · ')
   return (
-    <form className={sheet ? 'capture' : 'capture desk'} onSubmit={submit}>
+    <form className="capture" onSubmit={submit}>
       <div>
-        <input className="input" aria-label="Anotar" value={text} onChange={(e) => setText(e.target.value)} autoFocus={sheet} enterKeyHint="done"
-          placeholder={sheet ? 'dentista amanhã 15h' : 'Anote qualquer coisa: dentista amanhã 15h, mercado 45,90, água, li 12'} maxLength={200} autoComplete="off" />
+        <input className="input" aria-label="Anotar" value={text} onChange={(e) => setText(e.target.value)} autoFocus enterKeyHint="done"
+          placeholder="dentista amanhã 15h" maxLength={200} autoComplete="off" />
         <button className="btn pri" disabled={!got}>Anotar</button>
       </div>
-      {(sheet || got) && <p className="muted" aria-live="polite" style={{ minHeight: 20 }}>{preview}</p>}
-      {sheet && (
-        <div className="pills">
-          {['água', 'treino 18h30', 'corrida 2km 20min', 'mercado 45,90', 'li 12', 'dormi 7h30'].map((s) => <button key={s} type="button" className="pill" onClick={() => setText(s)}>{s}</button>)}
-        </div>
-      )}
+      <p className="muted" aria-live="polite" style={{ minHeight: 20 }}>{preview}</p>
+      <div className="pills">
+        {['água', 'treino 18h30', 'corrida 2km 20min', 'mercado 45,90', 'li 12', 'dormi 7h30'].map((s) => <button key={s} type="button" className="pill" onClick={() => setText(s)}>{s}</button>)}
+      </div>
     </form>
   )
 }

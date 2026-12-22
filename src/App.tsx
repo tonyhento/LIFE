@@ -77,7 +77,7 @@ function Shell() {
       )}
       {adding && (
         <Dialog label="Anotar" onClose={() => setAdding(false)}>
-          <div className="sheet"><div className="cardhead"><h2>O que aconteceu?</h2><button type="button" className="btn quiet" onClick={() => setAdding(false)}>Fechar</button></div><Capture sheet onDone={() => setAdding(false)} /></div>
+          <div className="sheet"><div className="cardhead"><h2>O que aconteceu?</h2><button type="button" className="btn quiet" onClick={() => setAdding(false)}>Fechar</button></div><Capture onDone={() => setAdding(false)} /></div>
         </Dialog>
       )}
       <div aria-live="polite">{toast && <div className="toast" key={toast.id}><span>{toast.text}</span>{toast.undo ? <button type="button" onClick={toast.undo}>Desfazer</button> : <button type="button" onClick={dismiss}>Ok</button>}</div>}</div>

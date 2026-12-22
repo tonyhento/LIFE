@@ -104,7 +104,7 @@ it('saúde: treino concluído marca o hábito; sono e refeições ficam salvos',
 it('leituras: páginas pela anotação e conclusão do livro', async () => {
   const u = open('/leituras')
   await u.click(screen.getByRole('button', { name: 'Livro' })); await u.type(screen.getByLabelText('Título'), 'Dom Casmurro'); await u.type(screen.getByLabelText('Total de páginas'), '30'); await u.click(screen.getByRole('button', { name: 'Salvar' }))
-  await u.type(screen.getByRole('textbox', { name: 'Anotar' }), 'li 12{Enter}'); expect(screen.getByText('página 12 de 30')).toBeInTheDocument()
+  await u.click(screen.getByRole('button', { name: 'Anotar' })); await u.type(screen.getByRole('textbox', { name: 'Anotar' }), 'li 12{Enter}'); expect(screen.getByText('página 12 de 30')).toBeInTheDocument()
   await u.click(screen.getByRole('button', { name: 'Mais 10 páginas em Dom Casmurro' })); await u.click(screen.getByRole('button', { name: 'Mais 10 páginas em Dom Casmurro' }))
   expect(screen.getByText('1 de 12 no ano')).toBeInTheDocument()
 })
@@ -144,7 +144,7 @@ it('correr 5 km: a meta se preenche pelo nome e anda quando a corrida é anotada
   await u.click(screen.getByRole('button', { name: 'Nova meta' })); await u.type(screen.getByLabelText('Meta'), 'Correr 5km')
   expect(screen.getByLabelText('Quero chegar em (km)')).toHaveValue('5'); expect(screen.queryByLabelText('De quê')).toBeNull(); expect(screen.getByRole('radio', { name: 'Saúde' })).toBeChecked()
   await u.click(screen.getByRole('button', { name: 'Salvar' }))
-  await u.type(screen.getByRole('textbox', { name: 'Anotar' }), 'corrida 2km - 20min'); expect(screen.getByText('Saúde: corrida de 2 km em 20 min, feita hoje')).toBeInTheDocument(); await u.keyboard('{Enter}')
+  await u.click(screen.getByRole('button', { name: 'Anotar' })); await u.type(screen.getByRole('textbox', { name: 'Anotar' }), 'corrida 2km - 20min'); expect(screen.getByText('Saúde: corrida de 2 km em 20 min, feita hoje')).toBeInTheDocument(); await u.keyboard('{Enter}')
   expect(screen.getByText('2 km em 20 min. Correr 5km: 40%')).toBeInTheDocument()
   await u.click(screen.getByRole('button', { name: 'Correr 5km, Saúde, 40%' })); expect(screen.getByText('2 de 5 km')).toBeInTheDocument(); expect(screen.getByText(/10:00 por km/)).toBeInTheDocument()
   await u.click(screen.getByRole('button', { name: 'Anotar corrida' })); const d = within(screen.getByRole('dialog', { name: 'Anotar corrida' }))

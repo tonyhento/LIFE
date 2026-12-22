@@ -35,13 +35,13 @@ export function Dinheiro() {
 
   if (!money) {
     return (
-      <><Header title="Dinheiro" capture={false} />
+      <><Header title="Dinheiro" />
         <section className="card"><h2>O Dinheiro usa o Financeiro do Raiz</h2><p className="muted" style={{ marginTop: 6 }}>Entre com a sua conta para ver saldos e lançar. A demonstração não tem banco de dados.</p></section></>
     )
   }
   return (
     <>
-      <Header title="Dinheiro" capture={false} sub={tab === 'reservas' ? 'Posição de hoje' : tab === 'projecao' ? 'Próximos seis meses' : `${cap(monthName(month)).split(' de ')[0]} de ${month.slice(0, 4)}`} />
+      <Header title="Dinheiro" sub={tab === 'reservas' ? 'Posição de hoje' : tab === 'projecao' ? 'Próximos seis meses' : `${cap(monthName(month)).split(' de ')[0]} de ${month.slice(0, 4)}`} />
       <div className="moneytabs">
         <nav aria-label="Seções do Dinheiro">
           {(Object.keys(TABS) as Tab[]).map((t) => <NavLink key={t} end className="pill" to={t ? `/dinheiro/${t}` : '/dinheiro'}>{TABS[t]}</NavLink>)}
