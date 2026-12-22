@@ -116,7 +116,7 @@ function Training({ open }: { open(o: { w: Workout | null }): void }) {
           <Ring ratio={week.planned ? week.done / week.planned : 0} color="var(--verde)" size={104} font={22} />
           <div><p className="num" style={{ fontSize: 28 }}>{week.done}/{week.planned}</p><p className="muted">treinos na semana</p></div>
         </div>
-        <div style={{ margin: '0 -8px' }}>{list.map((x) => (
+        <div style={{ marginInline: -8 }}>{list.map((x) => (
           <button key={x.id} type="button" className="nav" aria-current={x.id === w?.id ? 'page' : undefined} onClick={() => setPicked(x.id)}><span>{x.name}</span>
             <span style={{ fontSize: 13 }}>{workoutLog(state, x, today)?.completed ? 'feito hoje' : [1, 2, 3, 4, 5, 6, 0].filter((d) => x.days.includes(d)).map((d) => SHORT[d]).join(', ')}</span></button>
         ))}</div>
