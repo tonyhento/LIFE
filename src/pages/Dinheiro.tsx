@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { NavLink, useLocation, useNavigate, useParams } from 'react-router'
 import { useLife } from '../data/LifeProvider'
-import { CATEGORY_COLOR, loadMonth, monthTotals, nextMonths, savedCents, toPay, type MonthData } from '../data/money'
+import { CATEGORY_COLOR, loadMonth, monthTotals, nextMonths, type MonthData } from '../data/money'
 import { moneyError, useMoney, useMoneyData } from '../data/MoneyProvider'
 import { TX_LABEL, txSign, type Purchase, type Transaction } from '../data/moneyTypes'
 import { addDays, monthName, shortDate } from '../lib/dates'
@@ -83,14 +83,8 @@ export function Totals({ t }: { t: ReturnType<typeof monthTotals> }) {
 function Resumo({ data }: { data: MonthData }) {
   const { today } = useLife()
   const t = monthTotals(data, today)
-  const pay = toPay(data, today)
-  const available = data.balances.filter((b) => !b.archived).reduce((a, b) => a + b.availableCents, 0)
-  const piggies = data.piggies.filter((p) => !p.archived)
-  const saved = savedCents(piggies)
-  const goal = piggies.reduce((a, p) => a + (p.goalCents ?? 0), 0)
   const recent = useRows(data).filter((r) => r.date <= today).slice(0, 6)
   return (
-    <>
       <div className="moneyhome">
         <section className="card">
           <h2 className="dothead">Para onde foi o dinheiro</h2>
@@ -110,20 +104,6 @@ function Resumo({ data }: { data: MonthData }) {
             ))}</ul>}
         </section>
       </div>
-      <div className="moneyrest">
-        <section className="card"><h2>Disponível hoje</h2><p className="num" style={{ fontSize: 24, marginTop: 6 }}>{formatCents(available)}</p><p className="muted">nas suas contas, fora o que está guardado</p></section>
-        <section className="card">
-          <h2>A pagar</h2>
-          {pay.invoices.length + pay.expenses.length === 0 ? <p className="muted" style={{ marginTop: 6 }}>Nada em aberto neste mês.</p> : (
-            <ul style={{ marginTop: 6 }}>
-              {pay.invoices.map((i) => <li className="row" key={i.cardId + i.month}><span className="grow">Fatura {i.cardName}<small>{isOverdue(i, today) ? <b style={{ color: 'var(--erro)' }}>venceu {shortDate(i.dueDate)}</b> : `vence ${shortDate(i.dueDate)}`}{i.paidCents > 0 && ' · paga em parte'}</small></span><span className="num" style={{ fontSize: 15 }}>{formatCents(i.openCents)}</span></li>)}
-              {pay.expenses.map((e) => <li className="row" key={e.id}><span className="grow">{e.description || 'Despesa'}<small>{e.status === 'pendente' ? 'pendente' : 'agendado'}, {shortDate(e.occurredOn)}</small></span><span className="num" style={{ fontSize: 15 }}>{formatCents(e.amountCents)}</span></li>)}
-            </ul>
-          )}
-        </section>
-        {piggies.length > 0 && <section className="card"><h2>Guardado</h2><p className="num" style={{ fontSize: 24, marginTop: 6 }}>{formatCents(saved)}</p>{goal > 0 && <p className="muted">de {formatCents(goal)} somando os cofrinhos</p>}</section>}
-      </div>
-    </>
   )
 }
 

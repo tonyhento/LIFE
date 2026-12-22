@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { addMonths, lastDayOfMonth, monthKey, monthStart } from '../raiz/financeiro/domain/dates'
-import { byDueDate, type Account, type AccountBalance, type Card, type Invoice, type InvestmentPosition, type PiggyBalance, type ProjectionMonth, type Purchase, type Transaction } from './moneyTypes'
+import { type Account, type AccountBalance, type Card, type Invoice, type InvestmentPosition, type PiggyBalance, type ProjectionMonth, type Purchase, type Transaction } from './moneyTypes'
 import { FinanceError, type FinanceService, type NewPurchase, type NewTransaction } from '../raiz/financeiro/service'
 
 /** Categorias sugeridas nos lançamentos. No banco a categoria é texto livre, como no Raiz. */
@@ -74,13 +74,6 @@ export async function loadTotals(s: FinanceService, db: SupabaseClient, today: s
   return monthTotals({ transactions, installments }, today)
 }
 
-/** O que falta pagar até o fim do mês escolhido: faturas em aberto e despesas agendadas ou pendentes. */
-export function toPay(d: MonthData, today: string) {
-  const invoices = d.invoices.filter((i) => i.openCents > 0 && i.month <= monthStart(d.month)).sort(byDueDate)
-  const expenses = d.transactions.filter((t) => t.kind === 'despesa' && (t.status === 'pendente' || t.occurredOn > today))
-    .sort((a, b) => a.occurredOn.localeCompare(b.occurredOn))
-  return { invoices, expenses }
-}
 export const savedCents = (p: PiggyBalance[]) => p.filter((x) => !x.archived).reduce((a, x) => a + x.balanceCents, 0)
 
 /** Meses da projeção a partir do próximo. */
