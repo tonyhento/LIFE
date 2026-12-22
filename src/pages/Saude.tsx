@@ -4,6 +4,7 @@ import { markExercises } from '../data/actions'
 import { useLife } from '../data/LifeProvider'
 import type { Workout } from '../data/types'
 import { formatMinutes, monthName, shortDate } from '../lib/dates'
+import { ExerciseName } from '../ui/ExerciseName'
 import { useHealth } from '../ui/Health'
 import { Nights } from '../ui/Nights'
 import { Check, Icon, Ring } from '../ui/kit'
@@ -109,7 +110,7 @@ function Training({ open }: { open(o: { w: Workout | null }): void }) {
           <div className="cardhead"><h2>{w.name}</h2><button type="button" className="btn quiet" aria-label={`Editar ${w.name}`} onClick={() => open({ w })}>Editar</button></div>
           <ul style={{ marginTop: 6 }}>{w.exercises.map((e) => {
             const on = workoutLog(state, w, today)?.done.includes(e) ?? false
-            return <li className="row" data-s={on ? 'feito' : undefined} key={e}><Check on={on} label={e} onToggle={() => toggle(w, e)} /><span className="grow"><span>{e}</span></span></li>
+            return <li className="row" data-s={on ? 'feito' : undefined} key={e}><Check on={on} label={e} onToggle={() => toggle(w, e)} /><ExerciseName text={e} /></li>
           })}</ul>
         </section>
       )}

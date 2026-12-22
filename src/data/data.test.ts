@@ -5,7 +5,7 @@ import { completion, logRun, markExercises } from './actions'
 import { dayItems, habitItem, itemOpens, taskItem, moment, progress, slices } from './day'
 import { classify, columns, RemoteError, type Remote } from './remote'
 import { LifeStore } from './store'
-import { activeGoals, expected, goalsAverage, goalView, trainingWeek, turnPages } from './areas'
+import { activeGoals, expected, goalsAverage, goalView, trainingWeek, turnPages, splitExercise } from './areas'
 import { newBook, newGoal, newRun, newWorkout } from './make'
 import { DEFAULT_SETTINGS, EMPTY, findArea, logKey, type Change, type Habit, type LifeState, type Task } from './types'
 import { addDays, dayOfYear, weekStart } from '../lib/dates'
@@ -310,6 +310,10 @@ describe('saúde ligada às tarefas e às metas', () => {
     const w = newWorkout({ id: 'w', name: 'Costas', exercises: ['Remada'], habitId: null }); const s0 = state({ workouts: [w], tasks: [t] })
     const s = run(s0, markExercises(s0, w, D, ['Remada'])); expect(s.tasks[0]).toMatchObject({ health: 'treino', workoutId: 'w' }); expect(s.tasks[0].doneAt).toBeTruthy()
     expect(run(s, markExercises(s, w, D, [])).tasks[0].doneAt).toBeNull()
+  })
+  it('série no fim do exercício vai para o lado; o resto fica no nome', () => {
+    for (const [t, name, series] of [['Agachamento 4x6-8', 'Agachamento', '4x6-8'], ['Mesa Flexora 3x12', 'Mesa Flexora', '3x12'], ['Prancha 30s', 'Prancha', '30s'], ['Prancha 30seg', 'Prancha', '30seg'], ['Caminhada na esteira 20min', 'Caminhada na esteira', '20min'],
+      ['Prancha - 3 x 30 seg', 'Prancha', '3 x 30 seg'], ['Supino 4X12/10/8/6', 'Supino', '4X12/10/8/6'], ['Barra 3x falha', 'Barra', '3x falha'], ['Leg 45', 'Leg 45', ''], ['Leg press 45 3x12', 'Leg press 45', '3x12'], ['3x12', '3x12', ''], ['Rosca direta', 'Rosca direta', '']]) expect(splitExercise(t)).toEqual({ name, series })
   })
   it('área nova não repete as que já existem', () => { expect(findArea(' saúde ', [])).toBe('treino'); expect(findArea('igreja', ['Igreja'])).toBe('Igreja'); expect(findArea('Família', ['Igreja'])).toBeUndefined() })
 })

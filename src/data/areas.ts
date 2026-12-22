@@ -81,6 +81,14 @@ export const dayLog = (s: LifeState, day: string) => s.days[day] ?? NO_DAY
 export const activeWorkouts = (s: LifeState) => s.workouts.filter((w) => !w.archived).sort((a, b) => a.position - b.position || a.name.localeCompare(b.name))
 export const workoutLog = (s: LifeState, w: Workout, day: string) => s.workoutLogs[logKey(w.id, day)]
 export const workoutOf = (s: LifeState, day: string) => activeWorkouts(s).find((w) => w.days.includes(weekday(day))) ?? activeWorkouts(s)[0] ?? null
+const REPS = String.raw`\d+(?:\s*(?:-|–|a|/)\s*\d+)*`
+const UNIT_END = String.raw`(?:s|segs?|segundos?|min|mins|minutos?|h|horas?|reps?)\.?`
+const SERIES = new RegExp(String.raw`^(.*?\S)(?:\s*[-–:,]\s*|\s+)(\d+\s*[x×]\s*(?:${REPS}(?:\s*${UNIT_END})?|falha|m[áa]x\.?)|${REPS}\s*${UNIT_END})$`, 'i')
+/** "Agachamento 4x6-8" -> nome e série; sem série no fim, fica tudo no nome. Só muda a exibição. */
+export function splitExercise(text: string): { name: string; series: string } {
+  const m = SERIES.exec(text.trim())
+  return m ? { name: m[1], series: m[2] } : { name: text.trim(), series: '' }
+}
 /** Treinos concluídos na semana e quantos estavam previstos. */
 export function trainingWeek(s: LifeState, day: string) {
   const week = weekDays(day)

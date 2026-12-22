@@ -4,6 +4,7 @@ import { activeWorkouts, workoutLog, workoutOf } from '../data/areas'
 import { taskItem, type DayItem } from '../data/day'
 import { useLife } from '../data/LifeProvider'
 import type { Workout } from '../data/types'
+import { ExerciseName } from './ExerciseName'
 import { Bar, Check, Dialog, Icon, Tiles } from './kit'
 import { WorkoutDialog } from './WorkoutDialog'
 
@@ -40,7 +41,7 @@ export function TrainingDialog({ item: opened, day, onClose }: { item: DayItem; 
               <div style={{ margin: '10px 0 6px' }}><Bar ratio={count / w.exercises.length} color="var(--verde)" /></div>
               <ul>{w.exercises.map((e) => {
                 const on = done.includes(e)
-                return <li className="row" data-s={on ? 'feito' : undefined} key={e}><Check on={on} label={e} onToggle={() => mark(w, on ? done.filter((x) => x !== e) : [...done, e])} /><span className="grow"><span>{e}</span></span></li>
+                return <li className="row" data-s={on ? 'feito' : undefined} key={e}><Check on={on} label={e} onToggle={() => mark(w, on ? done.filter((x) => x !== e) : [...done, e])} /><ExerciseName text={e} /></li>
               })}</ul>
             </div>
             {all ? <button type="button" className="btn pri" onClick={onClose}>Pronto</button> : <button type="button" className="btn pri" onClick={() => { mark(w, w.exercises); onClose() }}>Marcar todos e concluir</button>}
