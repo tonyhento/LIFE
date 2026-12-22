@@ -1,5 +1,4 @@
 import { useLife } from '../data/LifeProvider'
-import { Ring } from './kit'
 
 export const liters = (ml: number) => `${(ml / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} L`
 
@@ -25,11 +24,10 @@ export function Water() {
   const goal = state.settings.water
   return (
     <section className="card">
-      <div className="cardhead">
-        <div><h2>Água</h2><p className="muted"><span className="num" style={{ fontSize: 22, color: 'var(--text)' }}>{ml.toLocaleString('pt-BR')} ml</span> de {goal.toLocaleString('pt-BR')}</p></div>
-        <Ring ratio={ml / goal} color="var(--agua)" size={64} font={14} />
-      </div>
+      <h2 className="dothead">Água de hoje</h2>
+      <p className="muted" style={{ marginTop: 10 }}><span className="num" style={{ fontSize: 30, color: 'var(--text)' }}>{ml.toLocaleString('pt-BR')}</span> ml de {goal.toLocaleString('pt-BR')}</p>
       <Cups />
+      <p className="muted" style={{ marginTop: 12 }}>Toque no copo para marcar</p>
     </section>
   )
 }

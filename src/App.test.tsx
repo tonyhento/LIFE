@@ -96,9 +96,9 @@ it('saúde: treino concluído marca o hábito; sono e refeições ficam salvos',
   const d = within(screen.getByRole('dialog'))
   await u.type(d.getByLabelText('Nome'), 'Costas'); await u.type(d.getByLabelText(/Exercícios/), 'Remada{Enter}Puxada'); await u.click(d.getByRole('radio', { name: 'Treinar' })); await u.click(d.getByRole('button', { name: 'Salvar' }))
   await u.click(screen.getByRole('checkbox', { name: 'Remada' })); await u.click(screen.getByRole('checkbox', { name: 'Puxada' }))
-  expect(screen.getByText('Treino concluído. Hábito marcado')).toBeInTheDocument(); expect(screen.getByText('1 de 1 na semana')).toBeInTheDocument()
-  await u.click(screen.getByRole('button', { name: 'Anotar sono' })); await u.click(screen.getByRole('button', { name: '15 minutos a menos' })); expect(screen.getByText('7h45 de 8h')).toBeInTheDocument()
-  await u.click(screen.getByRole('checkbox', { name: 'Almoço' })); expect(screen.getByText('1 de 4 hoje')).toBeInTheDocument()
+  expect(screen.getByText('Treino concluído. Hábito marcado')).toBeInTheDocument(); expect(screen.getByText('1/1')).toBeInTheDocument()
+  await u.click(screen.getByRole('button', { name: 'Anotar sono' })); await u.click(screen.getByRole('button', { name: '15 minutos a menos' })); expect(screen.getByText('média 7h45')).toBeInTheDocument()
+  await u.click(screen.getByRole('checkbox', { name: 'Almoço' })); expect(screen.getByText('1 de 4')).toBeInTheDocument()
   await u.click(screen.getAllByRole('link', { name: 'Hábitos' })[0]); expect(screen.getByText('1/1')).toBeInTheDocument()
 })
 it('leituras: páginas pela anotação e conclusão do livro', async () => {
@@ -136,7 +136,7 @@ it('tarefa de saúde: água soma, corrida pergunta e sono anota', async () => {
   await u.click(screen.getByRole('checkbox', { name: 'Concluir: Correr' })); expect(screen.getByLabelText('Quantos km')).toHaveValue('3'); await u.click(screen.getByRole('button', { name: 'Cancelar' })); expect(screen.getByRole('checkbox', { name: 'Concluir: Correr' })).not.toBeChecked()
   await u.click(screen.getByRole('checkbox', { name: 'Concluir: Correr' })); await u.type(screen.getByLabelText('Minutos'), '20'); await u.click(screen.getByRole('button', { name: 'Salvar' })); expect(screen.getByRole('checkbox', { name: 'Reabrir: Correr' })).toBeChecked()
   await u.click(screen.getByRole('checkbox', { name: 'Concluir: Anotar o sono' })); const h = screen.getByLabelText('Horas'); await u.clear(h); await u.type(h, '7'); await u.click(screen.getByRole('button', { name: 'Salvar' }))
-  await u.click(screen.getAllByRole('link', { name: 'Saúde' })[0]); expect(screen.getByText('0,5 L de 2 L')).toBeInTheDocument(); expect(screen.getByText('3 km em 20 min')).toBeInTheDocument(); expect(screen.getByText('7h de 8h')).toBeInTheDocument()
+  await u.click(screen.getAllByRole('link', { name: 'Saúde' })[0]); expect(screen.getByText('500')).toBeInTheDocument(); expect(screen.getByText('3 km em 20 min')).toBeInTheDocument(); expect(screen.getByText('média 7h')).toBeInTheDocument()
 })
 it('área nova: criada na tarefa, aparece nas metas', async () => {
   const u = open('/hoje')
@@ -157,7 +157,7 @@ it('o botão + muda conforme a página', async () => {
   const plus = () => u.click(screen.getByRole('button', { name: 'Adicionar nesta página' }))
   const go = (name: string) => u.click(screen.getAllByRole('link', { name })[0])
   await plus(); expect(screen.getByRole('textbox', { name: 'Anotar' })).toBeInTheDocument(); await u.click(screen.getByRole('button', { name: 'Fechar' }))
-  await go('Saúde'); await plus(); await u.click(screen.getByRole('button', { name: '+250 ml de água' })); expect(screen.getByText('0,25 L de 2 L')).toBeInTheDocument()
+  await go('Saúde'); await plus(); await u.click(screen.getByRole('button', { name: '+250 ml de água' })); expect(screen.getByText('250')).toBeInTheDocument()
   for (const [page, action, title] of [['Hoje', 'Nova tarefa', 'Nova tarefa'], ['Metas', 'Nova meta', 'Nova meta'], ['Hábitos', 'Novo hábito', 'Novo hábito ou rotina']]) {
     await go(page); await plus(); await u.click(within(screen.getByRole('dialog', { name: page })).getByRole('button', { name: action }))
     expect(screen.queryByRole('dialog', { name: page })).toBeNull(); expect(screen.getByRole('dialog', { name: title })).toBeInTheDocument(); await u.click(screen.getByRole('button', { name: 'Cancelar' }))
