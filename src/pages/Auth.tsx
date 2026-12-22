@@ -1,0 +1,92 @@
+import { useState, type FormEvent, type ReactNode } from 'react'
+import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
+import { useAuth, type Result } from '../auth/context'
+import { passwordProblem } from '../auth/errors'
+import { safeRedirect } from '../lib/redirect'
+import { Logo } from '../ui/kit'
+
+const Page = ({ title, children }: { title: string; children: ReactNode }) => (
+  <div className="auth"><main><Logo /><h1>{title}</h1>{children}</main></div>
+)
+function useSubmit() {
+  const [error, setError] = useState('')
+  const [busy, setBusy] = useState(false)
+  const run = async (problem: string | null, action: () => Promise<Result>, done: () => void) => {
+    setError(problem ?? '')
+    if (problem) return
+    setBusy(true)
+    const r = await action()
+    setBusy(false)
+    if (r.ok) done(); else setError(r.error)
+  }
+  return { busy, run, alert: error ? <p className="error" role="alert">{error}</p> : null }
+}
+
+export function Entrar() {
+  const auth = useAuth()
+  const [params] = useSearchParams()
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const { busy, run, alert } = useSubmit()
+  if (auth.status === 'dentro') return <Navigate to={safeRedirect(params.get('voltar'))} replace />
+  return (
+    <Page title="Entrar">
+      {auth.configError && <p className="error" role="alert">{auth.configError}</p>}
+      {auth.mode !== 'supabase' && !auth.configError && (
+        <div className="notice"><p>Supabase não configurado. Copie os valores do <code>.env.local</code> do Raiz (veja o README).</p>
+          {auth.mode === 'demo' && <button type="button" className="btn pri" onClick={auth.enterDemo}>Abrir demonstração local</button>}</div>
+      )}
+      <form noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); void run(!email.trim() || !password ? 'Informe e-mail e senha.' : null, () => auth.signIn(email, password), () => {}) }}>
+        <fieldset disabled={busy || auth.mode !== 'supabase'}>
+          <label className="field">E-mail<input className="input" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>
+          <label className="field">Senha<input className="input" type="password" autoComplete="current-password" value={password} onChange={(e) => setPassword(e.target.value)} /></label>
+          {alert}
+          <button className="btn pri">{busy ? 'Entrando…' : 'Entrar'}</button>
+        </fieldset>
+      </form>
+      <p className="muted"><Link to="/recuperar-senha">Esqueci minha senha</Link>. Use a mesma conta do Raiz.</p>
+    </Page>
+  )
+}
+
+export function RecuperarSenha() {
+  const { requestReset } = useAuth()
+  const [email, setEmail] = useState('')
+  const [sent, setSent] = useState(false)
+  const { busy, run, alert } = useSubmit()
+  return (
+    <Page title="Recuperar senha">
+      {sent
+        ? <p role="status">Se existir uma conta com esse e-mail, enviamos um link para criar uma nova senha. Abra o link neste mesmo navegador.</p>
+        : (
+          <form noValidate onSubmit={(e) => { e.preventDefault(); void run(/^\S+@\S+\.\S+$/.test(email.trim()) ? null : 'Informe um e-mail válido.', () => requestReset(email), () => setSent(true)) }}>
+            <fieldset disabled={busy}><label className="field">E-mail<input className="input" type="email" autoComplete="username" value={email} onChange={(e) => setEmail(e.target.value)} /></label>{alert}<button className="btn pri">Enviar link</button></fieldset>
+          </form>
+        )}
+      <p className="muted"><Link to="/entrar">Voltar</Link></p>
+    </Page>
+  )
+}
+
+export function NovaSenha() {
+  const { status, updatePassword } = useAuth()
+  const navigate = useNavigate()
+  const [a, setA] = useState('')
+  const [b, setB] = useState('')
+  const { busy, run, alert } = useSubmit()
+  return (
+    <Page title="Criar nova senha">
+      {status === 'carregando' && <p className="muted" role="status">Validando o link…</p>}
+      {status === 'fora' && <><p className="error" role="alert">Link inválido ou expirado. Peça um novo e abra neste mesmo navegador.</p><p className="muted"><Link to="/recuperar-senha">Pedir novo link</Link></p></>}
+      {status === 'dentro' && (
+        <form noValidate onSubmit={(e) => { e.preventDefault(); void run(passwordProblem(a) ?? (a === b ? null : 'As senhas não conferem.'), () => updatePassword(a), () => navigate('/', { replace: true })) }}>
+          <fieldset disabled={busy}>
+            <label className="field">Nova senha<input className="input" type="password" autoComplete="new-password" value={a} onChange={(e) => setA(e.target.value)} /></label>
+            <label className="field">Repita a senha<input className="input" type="password" autoComplete="new-password" value={b} onChange={(e) => setB(e.target.value)} /></label>
+            {alert}<button className="btn pri">Salvar</button>
+          </fieldset>
+        </form>
+      )}
+    </Page>
+  )
+}

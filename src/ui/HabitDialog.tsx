@@ -1,0 +1,77 @@
+import { useState, type FormEvent } from 'react'
+import { useLife } from '../data/LifeProvider'
+import { newHabit } from '../data/make'
+import type { Area, Habit } from '../data/types'
+import { formatMinutes } from '../lib/dates'
+import { AreaPills, Dialog, DURATIONS, Pills } from './kit'
+
+const DAYS = [[1, 'Seg'], [2, 'Ter'], [3, 'Qua'], [4, 'Qui'], [5, 'Sex'], [6, 'Sáb'], [0, 'Dom']] as const
+
+export function HabitDialog({ habit, onClose }: { habit: Habit | null; onClose(): void }) {
+  const { act, today, state } = useLife()
+  const [kind, setKind] = useState<Habit['kind']>(habit?.kind ?? 'habito')
+  const [name, setName] = useState(habit?.name ?? '')
+  const [area, setArea] = useState<Area>(habit?.area ?? 'pessoal')
+  const [days, setDays] = useState<number[]>(habit?.days ?? [])
+  const [goal, setGoal] = useState(habit?.goal ?? 7)
+  const [time, setTime] = useState(habit?.time ?? '')
+  const [duration, setDuration] = useState(habit?.duration ? String(habit.duration) : '')
+  const [confirm, setConfirm] = useState(false)
+  const [error, setError] = useState('')
+
+  function toggle(d: number) {
+    const next = days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort()
+    setDays(next)
+    if (next.length) setGoal(next.length) // a meta acompanha os dias; ainda dá para ajustar
+  }
+  function save(e: FormEvent) {
+    e.preventDefault()
+    if (!name.trim()) return setError('Dê um nome.')
+    if (kind === 'rotina' && !days.length) return setError('Escolha em quais dias a rotina acontece.')
+    if (time && !days.length) return setError('Para ter horário, escolha os dias da semana.')
+    const fields = {
+      kind, name: name.trim(), area, days, goal: kind === 'rotina' ? days.length : goal,
+      time: days.length && time ? time : null, duration: days.length && duration ? Number(duration) : null,
+    }
+    if (habit) act('Salvo', { t: 'habit.set', id: habit.id, patch: fields })
+    else act(kind === 'rotina' ? 'Rotina criada' : 'Hábito criado', { t: 'habit.add', habit: newHabit({ ...fields, startsOn: today, position: state.habits.length }) })
+    onClose()
+  }
+  const title = habit ? 'Editar' : 'Novo hábito ou rotina'
+  return (
+    <Dialog label={title} onClose={onClose}>
+      <form className="sheet" onSubmit={save}>
+        <div className="cardhead"><h2>{title}</h2><button type="button" className="btn quiet" onClick={onClose}>Cancelar</button></div>
+        <Pills<Habit['kind']> label="Tipo" options={[{ value: 'habito', label: 'Hábito' }, { value: 'rotina', label: 'Rotina' }]} value={kind} onChange={setKind} />
+        <p className="muted">{kind === 'habito' ? 'Conta nos círculos. Ex.: treinar, ler, estudar.' : 'Só ocupa espaço no seu dia. Ex.: trabalho, faculdade.'}</p>
+        <label className="field">Nome<input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus={!habit} /></label>
+        <AreaPills value={area} onChange={setArea} />
+        <div className="field">
+          <span aria-hidden="true">Dias da semana{kind === 'habito' && ' (opcional)'}</span>
+          <div className="pills" role="group" aria-label="Dias da semana">
+            {DAYS.map(([d, l]) => <button key={d} type="button" className="pill" aria-pressed={days.includes(d)} onClick={() => toggle(d)}>{l}</button>)}
+          </div>
+        </div>
+        {days.length > 0 && (
+          <div className="two">
+            <label className="field">Horário<input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
+            <label className="field">Duração
+              <select className="input" value={duration} onChange={(e) => setDuration(e.target.value)}>
+                <option value="">Sem duração</option>
+                {[...new Set([...(duration ? [Number(duration)] : []), ...DURATIONS])].sort((a, b) => a - b).map((d) => <option key={d} value={d}>{formatMinutes(d)}</option>)}
+              </select>
+            </label>
+          </div>
+        )}
+        {kind === 'habito' && <Pills<number> label="Meta por semana" options={[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: `${n}x` }))} value={goal} onChange={setGoal} />}
+        {error && <p className="error" role="alert">{error}</p>}
+        <div className="actions">
+          <button className="btn pri">Salvar</button>
+          {habit && <button type="button" className="btn" onClick={() => { act(habit.archived ? 'De volta à lista' : 'Arquivado', { t: 'habit.set', id: habit.id, patch: { archived: !habit.archived } }); onClose() }}>{habit.archived ? 'Reativar' : 'Arquivar'}</button>}
+          {habit && <button type="button" className="btn danger" onClick={() => { if (!confirm) return setConfirm(true); act('Excluído', { t: 'habit.del', id: habit.id }); onClose() }}>{confirm ? 'Confirmar exclusão' : 'Excluir'}</button>}
+        </div>
+        {confirm && <p className="muted" role="alert">Excluir apaga também todo o histórico. Arquivar guarda.</p>}
+      </form>
+    </Dialog>
+  )
+}

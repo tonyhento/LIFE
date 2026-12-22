@@ -1,0 +1,16 @@
+node_modules
+dist
+*.local
+*.log
+.DS_Store
+.idea
+.vscode/*
+coverage
+
+# Variáveis de ambiente (nunca versionar)
+.env
+.env.*
+!.env.example
+
+supabase/.temp
+supabase/.branches

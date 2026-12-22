@@ -1,0 +1,85 @@
+import { useEffect, useState } from 'react'
+import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useSearchParams } from 'react-router'
+import { AuthProvider } from './auth/AuthProvider'
+import { useAuth } from './auth/context'
+import { dayItems } from './data/day'
+import { LifeProvider, useLife } from './data/LifeProvider'
+import { applyUpdate, usePwa } from './lib/pwa'
+import { Entrar, NovaSenha, RecuperarSenha } from './pages/Auth'
+import { Habitos } from './pages/Habitos'
+import { Hoje } from './pages/Hoje'
+import { Inicio } from './pages/Inicio'
+import { Perfil } from './pages/Perfil'
+import { Capture } from './ui/Capture'
+import { Dialog, Icon, Logo } from './ui/kit'
+
+const NAV = [
+  { to: '/', icon: 'inicio', label: 'Início' }, { to: '/hoje', icon: 'hoje', label: 'Hoje' },
+  { to: '/habitos', icon: 'habitos', label: 'Hábitos' }, { to: '/perfil', icon: 'perfil', label: 'Perfil' },
+] as const
+
+function Shell() {
+  const { state, today, toast, dismiss, loaded, status } = useLife()
+  const { hasUpdate } = usePwa()
+  const [params, setParams] = useSearchParams()
+  const [adding, setAdding] = useState(() => params.get('anotar') === '1')
+  const { pathname } = useLocation()
+  useEffect(() => { window.scrollTo(0, 0) }, [pathname])
+  useEffect(() => { if (params.has('anotar')) setParams({}, { replace: true }) }, [params, setParams])
+  const open = dayItems(state, today).filter((i) => i.status === 'aberto').length
+  const tab = (n: (typeof NAV)[number]) => <NavLink key={n.to} to={n.to} end className="tab"><Icon name={n.icon} size={24} />{n.label}</NavLink>
+  return (
+    <div className="shell">
+      <aside className="side">
+        <Logo />
+        <nav aria-label="Principal" className="stack" style={{ gap: 2 }}>
+          {NAV.map((n) => <NavLink key={n.to} to={n.to} end className="nav"><Icon name={n.icon} /><span>{n.label}</span>{n.to === '/hoje' && open > 0 && <span className="num" style={{ fontSize: 13 }} aria-label={`${open} em aberto`}>{open}</span>}</NavLink>)}
+        </nav>
+      </aside>
+      <main className="main">
+        <div className="wrap">
+          {hasUpdate && <div className="notice" role="status"><p>Há uma versão nova do LIFE.</p><button type="button" className="btn pri" onClick={applyUpdate}>Atualizar</button></div>}
+          {!loaded && status === 'sincronizando' ? <p className="muted" role="status">Buscando seus dados…</p> : <Outlet />}
+        </div>
+      </main>
+      <nav className="tabs" aria-label="Principal">
+        {tab(NAV[0])}{tab(NAV[1])}
+        <button type="button" className="tab add" aria-label="Anotar" onClick={() => setAdding(true)}><Icon name="mais" size={26} stroke={2.6} /></button>
+        {tab(NAV[2])}{tab(NAV[3])}
+      </nav>
+      {adding && (
+        <Dialog label="Anotar" onClose={() => setAdding(false)}>
+          <div className="sheet"><div className="cardhead"><h2>O que você precisa fazer?</h2><button type="button" className="btn quiet" onClick={() => setAdding(false)}>Fechar</button></div><Capture sheet onDone={() => setAdding(false)} /></div>
+        </Dialog>
+      )}
+      <div aria-live="polite">{toast && <div className="toast" key={toast.id}><span>{toast.text}</span>{toast.undo ? <button type="button" onClick={toast.undo}>Desfazer</button> : <button type="button" onClick={dismiss}>Ok</button>}</div>}</div>
+    </div>
+  )
+}
+
+function Private() {
+  const { status, user } = useAuth()
+  const { pathname } = useLocation()
+  if (status === 'carregando') return <div className="auth"><p className="muted" role="status">Abrindo…</p></div>
+  if (!user) return <Navigate to={pathname === '/' ? '/entrar' : `/entrar?voltar=${encodeURIComponent(pathname)}`} replace />
+  // a chave refaz tudo quando muda a conta: nada de uma aparece na outra
+  return <LifeProvider key={user.id}><Shell /></LifeProvider>
+}
+
+export function AppRoutes() {
+  return (
+    <Routes>
+      <Route path="/entrar" element={<Entrar />} />
+      <Route path="/recuperar-senha" element={<RecuperarSenha />} />
+      <Route path="/nova-senha" element={<NovaSenha />} />
+      <Route element={<Private />}>
+        <Route index element={<Inicio />} />
+        <Route path="hoje" element={<Hoje />} />
+        <Route path="habitos" element={<Habitos />} />
+        <Route path="perfil" element={<Perfil />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  )
+}
+export const App = () => <AuthProvider><AppRoutes /></AuthProvider>
