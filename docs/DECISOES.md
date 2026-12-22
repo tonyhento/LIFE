@@ -16,16 +16,16 @@
 - **Provisória:** se dois aparelhos mudarem o mesmo campo sem internet, vale o que chegar ao banco por último.
 - **Provisória:** *Sair* encerra só neste aparelho. No Raiz, *Sair* encerra em todos, inclusive no LIFE.
 - **Técnica:** o service worker guarda só arquivos do app, nunca dados da conta. A versão nova entra quando você toca em *Atualizar*.
+- **Definida (21/12/2026):** cópia de segurança em Perfil, com LIFE e Raiz juntos. Se uma parte falhar, nada é baixado. Toda tabela nova com dono precisa entrar na lista; o `db:verificar` acusa se faltar.
 - **Técnica:** o app guarda os últimos 62 dias no aparelho; o histórico completo fica no banco.
 
 ## Pendências
 
 | Tema | Situação |
 |---|---|
-| Aplicar `20261222010000_life_base.sql` no 2027-dev | Depende de você (README) |
+| Aplicar `20261222010000_life_base.sql` no 2027-dev | Copiada para o Raiz. Falta rodar o `db push` (docs/BANCOS.md) |
 | Publicação em https | Destino a definir. Sem ela, o LIFE não instala no celular |
 | Criar o `2027-prod` | Bloqueado pelo limite de 2 projetos gratuitos ativos (docs/BANCOS.md) |
-| Cópia de segurança | O plano gratuito não oferece backup para baixar. Definir antes de colocar dados financeiros reais |
 | Lembretes com o app fechado | O DIEM agenda no próprio celular; um site não consegue. Exige Web Push com servidor |
 | Trazer os dados do DIEM | Ele guarda tudo no celular e ainda não exporta |
 

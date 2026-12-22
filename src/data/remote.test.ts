@@ -4,6 +4,7 @@ import { PGlite } from '@electric-sql/pglite'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { readFileSync } from 'node:fs'
 import { beforeAll, expect, it } from 'vitest'
+import { exportAccount } from './backup'
 import { apply } from './changes'
 import { newHabit, newTask } from './make'
 import { SupabaseRemote } from './remote'
@@ -64,7 +65,7 @@ beforeAll(async () => {
   await db.exec(`create role anon nologin; create role authenticated nologin; create schema auth;
     grant usage on schema public, auth to anon, authenticated;
     alter default privileges in schema public grant all on tables to anon, authenticated;
-    create table auth.users (id uuid primary key);
+    create table auth.users (id uuid primary key); create table public.profiles (id uuid primary key, display_name text);
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant execute on function auth.uid() to anon, authenticated;`)
   await db.exec(readFileSync('scripts/base-raiz.sql', 'utf8'))
@@ -104,4 +105,15 @@ it('tudo que a tela muda chega ao banco igual, e a outra conta não vê nada', a
 })
 it('valor fora da regra é recusado, não fica tentando para sempre', async () => {
   await expect(new SupabaseRemote(client(A)).push({ t: 'water', day: '2027-01-05', ml: 99999 })).rejects.toMatchObject({ kind: 'recusada' })
+})
+
+it('a cópia traz só os dados da conta e avisa o que o banco não tem', async () => {
+  await db.exec(`insert into public.profiles values ('${A}', 'Ana')`)
+  const a = client(A)
+  await new SupabaseRemote(a).push({ t: 'water', day: '2027-01-09', ml: 500 })
+  const copy = await exportAccount(a, 'ana@exemplo.com')
+  expect(copy.tabelas.life_water).toContainEqual(expect.objectContaining({ day: '2027-01-09', ml: 500 }))
+  expect(copy.ausentes).toContain('fin_accounts')
+  expect(copy.tabelas).not.toHaveProperty('fin_accounts')
+  expect((await exportAccount(client(B), 'b@exemplo.com')).tabelas.life_water).toEqual([])
 })

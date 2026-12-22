@@ -6,6 +6,7 @@
 import { PGlite } from '@electric-sql/pglite'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { toSql } from './restaurar-copia.mjs'
 
 const here = import.meta.dirname
 const db = new PGlite()
@@ -90,7 +91,42 @@ await as('authenticated', B, async () => {
 await as('anon', null, async () => {
   for (const t of ['life_habits', 'life_habit_logs', 'life_water', 'life_settings']) check(`visitante não lê ${t}`, !!(await fails(`select * from public.${t}`)))
 })
-await as('authenticated', A, async () => {
+// --- Cópia de segurança: toda tabela de conta está na lista, e restaurar devolve os mesmos dados
+const source = readFileSync(join(here, '..', 'src', 'data', 'backup.ts'), 'utf8')
+const owned = (await rows(`select distinct table_name t from information_schema.columns where table_schema = 'public' and column_name = 'owner_id' order by 1`)).map((r) => r.t)
+const missing = owned.filter((t) => !new RegExp(`\\b${t}: \\[`).test(source))
+check('a cópia inclui todas as tabelas com dono', missing.length === 0, missing.join(', ') || `${owned.length} tabelas`)
+if (raiz) await as('authenticated', A, async () => {
+  const acc = (await rows(`insert into public.fin_accounts (name, bank, initial_balance_cents, reference_date) values ('Conta d''água; --', 'Banco', 100000, '2026-12-31') returning id`))[0].id
+  const card = (await rows(`insert into public.fin_cards (name, bank, limit_cents, closing_day, due_day, account_id) values ('Cartão', 'Banco', 200000, 8, 16, '${acc}') returning id`))[0].id
+  await db.query(`insert into public.fin_transactions (kind, account_id, amount_cents, occurred_on, description) values ('despesa', '${acc}', 4590, '2027-01-03', 'Mercado')`)
+  await db.query(`select public.fin_register_card_purchase(p_card_id => '${card}', p_description => 'Fone', p_installments_total => 3, p_total_cents => 10000, p_purchase_date => '2027-01-04')`)
+})
+const tables = [...owned.filter((t) => !['files', 'study_materials'].includes(t)), 'profiles']
+const dump = async (uid) => {
+  const out = {}
+  await as('authenticated', uid, async () => {
+    for (const t of tables) if ((await rows(`select to_regclass('public.${t}') r`))[0].r) out[t] = (await rows(`select to_jsonb(x) j from public.${t} x order by x::text`)).map((r) => r.j)
+  })
+  return out
+}
+const before = await dump(A)
+const C = '55555555-5555-5555-5555-555555555555'
+const sql = toSql({ formato: 'life-copia', versao: 1, geradoEm: 'teste', tabelas: before }, C)
+await db.exec(`delete from auth.users where id = '${A}'; insert into auth.users (id, email) values ('${C}', 'c@exemplo.com')`)
+await db.exec(sql)
+const same = (o) => JSON.stringify(Object.entries(o).filter(([t]) => t !== 'profiles').map(([t, r]) => [t, r.map((x) => JSON.stringify({ ...x, owner_id: '' })).sort()]))
+const after = await dump(C)
+check('restaurar em outra conta devolve os mesmos dados', same(before) === same(after), `${Object.values(before).flat().length} linhas`)
+await db.exec(sql)
+check('restaurar de novo não duplica', same(await dump(C)) === same(after))
+if (raiz) await as('authenticated', C, async () => {
+  const [b] = await rows(`select saldo_bruto_cents v from public.fin_account_balances('2027-01-05')`)
+  const inv = await rows(`select sum(open_cents)::int v from public.fin_invoices('2027-01-01', '2027-12-01')`)
+  check('saldo e faturas batem depois de restaurar', Number(b.v) === 95410 && inv[0].v === 10000, `saldo ${b.v}, faturas ${inv[0].v}`)
+})
+
+await as('authenticated', C, async () => {
   await db.query(`delete from public.life_habits where id = '${H}'`)
   check('excluir hábito apaga os registros dele', (await rows('select 1 from public.life_habit_logs')).length === 0)
   if (raiz) {
@@ -98,7 +134,7 @@ await as('authenticated', A, async () => {
     check('Agenda do Raiz mostra a tarefa criada no LIFE', items.some((i) => i.title === 'Dentista'))
   }
 })
-await db.exec(`delete from auth.users where id = '${A}'`)
+await db.exec(`delete from auth.users where id = '${C}'`)
 check('excluir a conta apaga tudo dela', (await rows(`select 1 from public.life_water`)).length === 0)
 console.log(failures ? `\n${failures} falha(s)` : '\nTudo certo')
 process.exit(failures ? 1 : 0)

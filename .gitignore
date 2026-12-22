@@ -14,3 +14,5 @@ coverage
 
 supabase/.temp
 supabase/.branches
+restaurar*.sql
+life-copia-*.json

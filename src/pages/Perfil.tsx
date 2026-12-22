@@ -4,6 +4,7 @@ import { useLife } from '../data/LifeProvider'
 import type { Settings } from '../data/types'
 import { install, isInstalled, usePwa } from '../lib/pwa'
 import { applyTheme, savedTheme } from '../lib/theme'
+import { BackupCard } from '../ui/BackupCard'
 import { Pills } from '../ui/kit'
 import { Header } from './Header'
 
@@ -43,6 +44,7 @@ export function Perfil() {
               : canInstall ? <button type="button" className="btn pri" style={{ marginTop: 12 }} onClick={() => void install()}>Instalar o LIFE</button>
                 : <p className="muted" style={{ marginTop: 6 }}>Para instalar no celular, abra pelo endereço https no Chrome e escolha “Adicionar à tela inicial” no menu.</p>}
           </section>
+          <BackupCard />
           <section className="card">
             <h2>Conta</h2>
             <p className="muted" style={{ margin: '6px 0 12px' }}>{mode === 'demo' ? 'Os dados da demonstração ficam só neste navegador.' : 'A mesma conta do Raiz. Sair apaga os dados deste aparelho; eles continuam no banco.'}</p>

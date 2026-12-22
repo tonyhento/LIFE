@@ -14,6 +14,7 @@ React 19 · TypeScript · Vite 8 · Supabase
 - **Foco:** toque no nome da tarefa. 15, 25, 50 minutos ou o tempo que você digitar.
 - **Hábitos e rotinas:** meta por semana, dias, horário e duração. A rotina (ex.: Trabalho) ocupa o dia sem contar nos círculos.
 - **Anotar:** `dentista amanhã 15h`, `serviço 8h às 12h`, `água 500`. Mostra o resultado antes de salvar.
+- **Cópia de segurança:** em Perfil, baixa num arquivo tudo o que é seu no LIFE e no Raiz.
 - **Sem internet:** tudo continua funcionando. O que mudar sobe sozinho quando a conexão volta.
 
 ## Rodar no computador
@@ -56,6 +57,7 @@ Para ver no celular antes disso, sem instalar: `npm run dev -- --host` e abra o 
 | `npm test` | Testes das regras, das telas, do uso sem internet e do acesso ao banco |
 | `npm run db:verificar` | Aplica a migração num Postgres em memória e confere o isolamento entre contas |
 | `npm run build` | Gera `dist/`, com o service worker |
+| `node scripts/restaurar-copia.mjs` | Transforma a cópia baixada em SQL para recolocar os dados (docs/BANCOS.md) |
 | `npm run check` | Tudo acima, mais o lint |
 
 ## Onde fica cada coisa

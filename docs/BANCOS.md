@@ -44,4 +44,18 @@ Não rode `supabase:validar` do Raiz na produção: ele cria e apaga dados de te
 ## Cuidados do plano gratuito
 
 - Projeto com pouco uso por 7 dias pode ser pausado. O uso diário evita isso na produção; o de testes pode precisar ser reativado.
-- Não há backup para baixar pelo painel. Antes de colocar os dados financeiros reais, precisamos de uma cópia de segurança própria.
+- Não há backup para baixar pelo painel. Use a cópia do LIFE, abaixo.
+
+## Cópia de segurança
+
+**Fazer:** LIFE > Perfil > *Baixar cópia*. Sai um arquivo `life-copia-DATA.json` com tarefas, hábitos, Financeiro, Estudos e a lista de Arquivos. Os documentos em si (PDF, fotos) não vão junto. O arquivo não tem senha: guarde num lugar seguro. Sugestão: uma vez por mês, depois do fechamento financeiro.
+
+**Restaurar** (num banco que já tenha as migrações):
+1. Crie a conta em *Authentication > Users* e copie o ID dela.
+2. Na pasta do LIFE:
+   ```powershell
+   node scripts/restaurar-copia.mjs life-copia-2027-01-31.json ID_DA_CONTA | Set-Content restaurar.sql -Encoding utf8
+   ```
+3. No projeto de **destino**, abra o *SQL Editor*, cole o conteúdo de `restaurar.sql` e rode.
+
+A restauração só acrescenta: não apaga nem altera o que já existe, e rodar duas vezes não duplica. Ela não recoloca os arquivos enviados nem os vínculos deles com Estudos.
