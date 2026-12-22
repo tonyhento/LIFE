@@ -5,7 +5,7 @@ import type { Area, Habit } from '../data/types'
 import { formatMinutes } from '../lib/dates'
 import { AreaPills, Dialog, DURATIONS, Pills } from './kit'
 
-const DAYS = [[1, 'Seg'], [2, 'Ter'], [3, 'Qua'], [4, 'Qui'], [5, 'Sex'], [6, 'Sáb'], [0, 'Dom']] as const
+export const DAYS = [[1, 'Seg'], [2, 'Ter'], [3, 'Qua'], [4, 'Qui'], [5, 'Sex'], [6, 'Sáb'], [0, 'Dom']] as const
 
 export function HabitDialog({ habit, onClose }: { habit: Habit | null; onClose(): void }) {
   const { act, today, state } = useLife()

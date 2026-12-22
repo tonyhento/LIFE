@@ -1,8 +1,12 @@
 import { addDays, timeOf, weekday } from '../lib/dates'
+import { parseMoney } from '../raiz/financeiro/domain/money'
 import type { Area } from './types'
 
 export type Captured =
   | { kind: 'water'; ml: number }
+  | { kind: 'sleep'; minutes: number }
+  | { kind: 'pages'; n: number }
+  | { kind: 'money'; launch: 'despesa' | 'receita' | 'compra' | 'fatura' | 'guardar' | 'resgatar' | 'transferencia'; value: string; text: string; category: string }
   | { kind: 'task'; title: string; day: string; time: string | null; duration: number | null; area: Area }
 
 const WORDS: [Area, RegExp][] = [
@@ -26,12 +30,40 @@ export function guessArea(text: string): Area {
   return WORDS.find(([, re]) => re.test(t))?.[0] ?? 'pessoal'
 }
 
+const SPEND: [string, RegExp][] = [
+  ['Lazer', /\b(cinema|bar|lazer|lanche|pizza|show|jogo)\b/], ['Mercado', /\b(mercado|padaria|feira|a[cç]ougue)\b/],
+  ['Transporte', /\b(gasolina|uber|[oô]nibus|moto|combust[ií]vel|estacionamento)\b/], ['Saúde', /(farm[aá]cia|rem[eé]dio|academia|dentista|consulta)/],
+  ['Estudos', /\b(curso|livro|faculdade|p[oó]s)\b/], ['Casa', /\b(aluguel|luz|internet|g[aá]s|condom[ií]nio)\b/],
+]
+/**
+ * Dinheiro só quando há certeza: centavos, "R$", "reais" ou um verbo claro.
+ * "estudar capítulo 3" continua sendo tarefa. Nunca grava direto: abre o formulário.
+ */
+function money(q: string): Captured | null {
+  const m = q.match(/^(.*?)\s*(R\$\s*)?((?:\d{1,3}(?:\.\d{3})+|\d+)(?:[.,]\d{1,2})?)\s*(reais)?$/i)
+  if (!m || !m[1].trim() || /[\d/:.,-]$/.test(m[1]) || !parseMoney(m[3])) return null
+  const w = m[1].toLowerCase().trim()
+  const verb = /^(recebi|sal[aá]rio|dep[oó]sito|guardar|guardei|poupar|resgatar|resgatei|transferi|transferir|gastei|comprei|paguei)(?![\p{L}])/u.exec(w)?.[1]
+  if (!verb && !m[2] && !m[4] && !/[.,]\d{1,2}$/.test(m[3])) return null
+  const credit = /\s*(?:no |na )?(cart[aã]o|cr[eé]dito)(?: de cr[eé]dito)?(?![\p{L}])/iu
+  const launch = /fatura/.test(w) ? 'fatura' : /^(guard|poup)/.test(w) ? 'guardar' : /^resgat/.test(w) ? 'resgatar' : /^transf/.test(w) ? 'transferencia'
+    : /^(recebi|sal|dep)/.test(w) ? 'receita' : credit.test(w) ? 'compra' : 'despesa'
+  const text = m[1].replace(credit, '').replace(/^(gastei|comprei|paguei|recebi)\s*/i, '').replace(/^(com|no|na|em|de)\s+/i, '').replace(/\s+(por|de)$/i, '').trim()
+  return { kind: 'money', launch, value: m[3], text: text && text[0].toUpperCase() + text.slice(1), category: SPEND.find(([, re]) => re.test(w))?.[0] ?? 'Outros' }
+}
+
 /** Entende uma linha: "dentista amanhã 15h", "serviço 8h às 12h", "água 500". */
 export function capture(text: string, today: string): Captured | null {
   let rest = text.trim().replace(/\s+/g, ' ')
   if (!rest) return null
   const water = rest.match(/^[aá]gua(?:\s+(\d{2,4})(?:\s*ml)?)?$/i)
   if (water) return { kind: 'water', ml: Number(water[1] ?? 250) }
+  const slept = rest.match(/^dormi\s+(\d{1,2})(?:\s*h(?:oras?)?\s*([0-5]\d)?|:([0-5]\d))?$/i)
+  if (slept && Number(slept[1]) <= 16) return { kind: 'sleep', minutes: Number(slept[1]) * 60 + Number(slept[2] ?? slept[3] ?? 0) }
+  const pages = rest.match(/^li\s+(\d{1,4})(?:\s*p[aá]g(?:inas?)?\.?)?$/i)
+  if (pages && Number(pages[1]) > 0) return { kind: 'pages', n: Number(pages[1]) }
+  const cash = money(rest)
+  if (cash) return cash
 
   const take = (re: RegExp) => {
     const m = rest.match(re)

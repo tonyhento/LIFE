@@ -19,11 +19,24 @@
 - **Definida (21/12/2026):** cópia de segurança em Perfil, com LIFE e Raiz juntos. Se uma parte falhar, nada é baixado. Toda tabela nova com dono precisa entrar na lista; o `db:verificar` acusa se faltar.
 - **Técnica:** o app guarda os últimos 62 dias no aparelho; o histórico completo fica no banco.
 
+## Etapa 2 (22/12/2026)
+
+- **Definida (pedido do usuário):** o site tem as mesmas áreas do protótipo: Metas, Dinheiro, Saúde, Leituras e Notas.
+- **Definida:** no celular, as opções do Dinheiro ficam em grade, do mesmo tamanho, como no protótipo.
+- **Técnica:** o Dinheiro usa o mesmo serviço e as mesmas funções do banco do Raiz (cópia em `src/raiz`). Mudou a regra lá, copie de novo.
+- **Provisória:** o Dinheiro precisa de internet e não guarda cópia no aparelho. Lançar sem conexão poderia gravar um pagamento sobre um saldo que já mudou.
+- **Provisória:** transferência, compra, fatura, guardar e resgatar pedem uma conferência. Despesa e receita gravam direto, como no Raiz.
+- **Provisória:** cadastros (contas, cartões, cofrinhos, contas fixas, investimentos) continuam só no Raiz.
+- **Provisória:** a média das metas limita cada uma a 100%. O ritmo esperado é proporcional ao prazo. Em dezembro, uma meta nova já nasce para o ano seguinte.
+- **Provisória:** treinos sem carga nem descanso e refeições só para marcar, como no DIEM.
+- **Provisória:** na anotação rápida, só vira dinheiro o que tem centavos, "R$", "reais" ou um verbo claro (`recebi 200`). `estudar capítulo 3` continua tarefa.
+- **Pendente:** limite mensal de Lazer, revisão de domingo e lembretes não foram feitos nesta etapa.
+
 ## Pendências
 
 | Tema | Situação |
 |---|---|
-| Aplicar `20261222010000_life_base.sql` no 2027-dev | Copiada para o Raiz. Falta rodar o `db push` (docs/BANCOS.md) |
+| Aplicar `20261222010000_life_base.sql` e `20261222150000_life_areas.sql` no 2027-dev | Copiadas para o Raiz. Falta rodar o `db push` (docs/BANCOS.md) |
 | Publicação em https | Destino a definir. Sem ela, o LIFE não instala no celular |
 | Criar o `2027-prod` | Bloqueado pelo limite de 2 projetos gratuitos ativos (docs/BANCOS.md) |
 | Lembretes com o app fechado | O DIEM agenda no próprio celular; um site não consegue. Exige Web Push com servidor |
@@ -31,7 +44,5 @@
 
 ## Próximas etapas
 
-2. Metas com ritmo, treinos montados, refeições e revisão de domingo
-3. Dinheiro completo, pelas mesmas funções do Raiz
-4. Leituras e notas
-5. Lembretes por Web Push e montagem do dia com IA
+3. Revisão de domingo e limite mensal de Lazer
+4. Lembretes por Web Push e montagem do dia com IA

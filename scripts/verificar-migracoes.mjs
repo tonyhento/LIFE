@@ -91,6 +91,29 @@ await as('authenticated', B, async () => {
 await as('anon', null, async () => {
   for (const t of ['life_habits', 'life_habit_logs', 'life_water', 'life_settings']) check(`visitante não lê ${t}`, !!(await fails(`select * from public.${t}`)))
 })
+// --- Etapa 2: metas, saúde, leituras e notas
+const W = '66666666-6666-6666-6666-666666666666'
+const NEW = ['life_goals', 'life_days', 'life_workouts', 'life_workout_logs', 'life_books', 'life_notes']
+await as('authenticated', A, async () => {
+  const goal = (extra = '') => `insert into public.life_goals (title, target, starts_on, due_on${extra ? ', ' + extra.split('=')[0] : ''}) values ('Meta', 160, '2027-01-01', '2027-12-31'${extra ? ', ' + extra.split('=')[1] : ''})`
+  await db.query(goal(`habit_id='${H}'`)); await db.query(`insert into public.life_workouts (id, name, exercises, habit_id) values ('${W}', 'Costas', '{Remada,Puxada}', '${H}')`)
+  await db.query(`insert into public.life_workout_logs (workout_id, logged_on, done) values ('${W}', '2027-01-05', '{Remada}')`)
+  await db.query(`insert into public.life_days (day, sleep_minutes, meals) values ('2027-01-05', 450, '{Almoço}')`)
+  await db.query(`insert into public.life_books (title, pages, page) values ('Dom Casmurro', 200, 10)`); await db.query(`insert into public.life_notes (title, body) values ('Ideias', 'água; ''aspas''')`)
+  check('meta com prazo invertido recusada', !!(await fails(`insert into public.life_goals (title, target, starts_on, due_on) values ('x', 1, '2027-02-01', '2027-01-01')`)))
+  check('página além do total recusada', !!(await fails(`update public.life_books set page = 201`)))
+  check('livro lido exige a data', !!(await fails(`update public.life_books set status = 'lido'`)))
+  check('a conta não troca o dono de um registro', !!(await fails(`update public.life_notes set owner_id = '${B}'`)))
+})
+await as('authenticated', B, async () => {
+  for (const t of NEW) check(`B não vê ${t} de A`, (await rows(`select 1 from public.${t}`)).length === 0)
+  check('B não liga meta ao hábito de A', !!(await fails(`insert into public.life_goals (title, target, starts_on, due_on, habit_id) values ('x', 1, '2027-01-01', '2027-02-01', '${H}')`)))
+  check('B não registra no treino de A', !!(await fails(`insert into public.life_workout_logs (workout_id, logged_on) values ('${W}', '2027-01-06')`)))
+  await db.query(`update public.life_notes set body = 'invadido'`); await db.query('delete from public.life_goals')
+})
+await as('authenticated', A, async () => check('mudanças de B não afetam A', (await rows(`select 1 from public.life_notes where body like 'água%'`)).length === 1 && (await rows('select 1 from public.life_goals')).length === 1))
+await as('anon', null, async () => { for (const t of NEW) check(`visitante não lê ${t}`, !!(await fails(`select 1 from public.${t}`))) })
+
 // --- Cópia de segurança: toda tabela de conta está na lista, e restaurar devolve os mesmos dados
 const source = readFileSync(join(here, '..', 'src', 'data', 'backup.ts'), 'utf8')
 const owned = (await rows(`select distinct table_name t from information_schema.columns where table_schema = 'public' and column_name = 'owner_id' order by 1`)).map((r) => r.t)
@@ -129,6 +152,7 @@ if (raiz) await as('authenticated', C, async () => {
 await as('authenticated', C, async () => {
   await db.query(`delete from public.life_habits where id = '${H}'`)
   check('excluir hábito apaga os registros dele', (await rows('select 1 from public.life_habit_logs')).length === 0)
+  check('meta e treino ligados ao hábito continuam, sem o vínculo', (await rows('select habit_id from public.life_goals union all select habit_id from public.life_workouts')).every((r) => r.habit_id === null))
   if (raiz) {
     const items = await rows(`select * from public.agenda_items('2027-01-04', '2027-01-06', '2027-01-05')`)
     check('Agenda do Raiz mostra a tarefa criada no LIFE', items.some((i) => i.title === 'Dentista'))

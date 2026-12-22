@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { addDays } from '../lib/dates'
-import { AREAS, DEFAULT_SETTINGS, logKey, type Change, type Habit, type LifeState, type Task } from './types'
+import { AREAS, DEFAULT_SETTINGS, logKey, type Book, type Change, type Goal, type Habit, type LifeState, type ListName, type Note, type Task, type Workout } from './types'
 
 /** `rede`: tentar de novo depois. `esquema`: falta a migração. `recusada`: o banco não aceita a mudança. */
 export type FailKind = 'rede' | 'esquema' | 'recusada'
@@ -53,6 +53,19 @@ const HABIT_COLS = {
   kind: 'kind', name: 'name', area: 'area', goal: 'weekly_goal', days: 'weekdays', time: 'start_time',
   duration: 'duration_minutes', startsOn: 'starts_on', archived: 'archived', position: 'position',
 } as const
+const LISTS: Record<ListName, { table: string; cols: Record<string, string> }> = {
+  goals: { table: 'life_goals', cols: {
+    title: 'title', area: 'area', source: 'source', habitId: 'habit_id', unit: 'unit', target: 'target', progress: 'progress',
+    startsOn: 'starts_on', dueOn: 'due_on', nextStep: 'next_step', archived: 'archived', position: 'position' } },
+  workouts: { table: 'life_workouts', cols: { name: 'name', exercises: 'exercises', days: 'weekdays', habitId: 'habit_id', archived: 'archived', position: 'position' } },
+  books: { table: 'life_books', cols: { title: 'title', author: 'author', pages: 'pages', page: 'page', status: 'status', finishedOn: 'finished_on' } },
+  notes: { table: 'life_notes', cols: { title: 'title', body: 'body' } },
+}
+const SETTINGS_COLS = { wake: 'wake_time', sleep: 'sleep_time', water: 'water_goal_ml', sleepGoal: 'sleep_goal_minutes', meals: 'meals', books: 'books_goal' }
+/** Linha do banco -> objeto da tela, pelo mesmo mapa usado para gravar. */
+function fromRow<T>(cols: Record<string, string>, r: Row): T {
+  return Object.fromEntries([['id', r.id], ...Object.entries(cols).map(([k, c]) => [k, r[c]])]) as T
+}
 export function columns(map: Record<string, string>, o: object): Row {
   return Object.fromEntries(Object.entries(o).filter(([k, v]) => map[k] && v !== undefined).map(([k, v]) => [map[k], v]))
 }
@@ -76,24 +89,43 @@ export class SupabaseRemote implements Remote {
 
   async pull(today: string): Promise<LifeState> {
     const since = addDays(today, -62)
-    const [tasks, habits, logs, water, settings] = await Promise.all([
+    const yearStart = `${today.slice(0, 4)}-01-01`
+    const list = (l: ListName) => this.all((a, b) => this.db.from(LISTS[l].table).select('*').order('created_at').order('id').range(a, b))
+    // metas ligadas a hábitos contam desde o começo delas, não só os últimos dois meses
+    const goals = (await list('goals')).map((r): Goal => ({ ...fromRow<Goal>(LISTS.goals.cols, r), target: Number(r.target), progress: Number(r.progress) }))
+    const logsSince = [since, yearStart, ...goals.filter((g) => g.source === 'habito').map((g) => g.startsOn)].sort()[0]
+    const [tasks, habits, logs, water, settings, workouts, workoutLogs, days, books, notes] = await Promise.all([
       this.all((a, b) => this.db.from('agenda_tasks')
         .select('id,title,notes,due_on,due_time,duration_minutes,area,done_at,focus_minutes,postponed,created_at')
         .or(`done_at.is.null,due_on.gte.${since}`).order('created_at').order('id').range(a, b)),
       this.all((a, b) => this.db.from('life_habits').select('*').order('created_at').order('id').range(a, b)),
-      this.all((a, b) => this.db.from('life_habit_logs').select('habit_id,logged_on,status').gte('logged_on', since)
+      this.all((a, b) => this.db.from('life_habit_logs').select('habit_id,logged_on,status').gte('logged_on', logsSince)
         .order('logged_on').order('habit_id').range(a, b)),
       this.all((a, b) => this.db.from('life_water').select('day,ml').gte('day', since).order('day').range(a, b)),
-      this.db.from('life_settings').select('wake_time,sleep_time,water_goal_ml').maybeSingle(),
+      this.db.from('life_settings').select(Object.values(SETTINGS_COLS).join(',')).maybeSingle(),
+      list('workouts'),
+      this.all((a, b) => this.db.from('life_workout_logs').select('workout_id,logged_on,done,completed').gte('logged_on', since)
+        .order('logged_on').order('workout_id').range(a, b)),
+      this.all((a, b) => this.db.from('life_days').select('day,sleep_minutes,meals').gte('day', since).order('day').range(a, b)),
+      list('books'),
+      list('notes'),
     ])
     check(settings)
-    const cfg = settings.data as Row | null
+    const cfg = settings.data as unknown as Row | null
     return {
       tasks: tasks.map(toTask),
       habits: habits.map(toHabit),
       logs: Object.fromEntries(logs.map((l) => [logKey(l.habit_id, l.logged_on), l.status])),
       water: Object.fromEntries(water.map((w) => [w.day, w.ml])),
-      settings: cfg ? { wake: hm(cfg.wake_time)!, sleep: hm(cfg.sleep_time)!, water: cfg.water_goal_ml } : DEFAULT_SETTINGS,
+      settings: cfg
+        ? { wake: hm(cfg.wake_time)!, sleep: hm(cfg.sleep_time)!, water: cfg.water_goal_ml, sleepGoal: cfg.sleep_goal_minutes, meals: cfg.meals, books: cfg.books_goal }
+        : DEFAULT_SETTINGS,
+      goals,
+      workouts: workouts.map((r) => fromRow<Workout>(LISTS.workouts.cols, r)),
+      workoutLogs: Object.fromEntries(workoutLogs.map((l) => [logKey(l.workout_id, l.logged_on), { done: l.done, completed: l.completed }])),
+      days: Object.fromEntries(days.map((d) => [d.day, { sleep: d.sleep_minutes, meals: d.meals }])),
+      books: books.map((r) => fromRow<Book>(LISTS.books.cols, r)),
+      notes: notes.map((r): Note => ({ ...fromRow<Note>(LISTS.notes.cols, r), updatedAt: r.updated_at })),
     }
   }
 
@@ -122,7 +154,21 @@ export class SupabaseRemote implements Remote {
         return check(await db.from('life_water').upsert({ day: c.day, ml: c.ml }, { onConflict: 'owner_id,day' }))
       case 'settings':
         return check(await db.from('life_settings').upsert(
-          { wake_time: c.settings.wake, sleep_time: c.settings.sleep, water_goal_ml: c.settings.water }, { onConflict: 'owner_id' }))
+          columns(SETTINGS_COLS, c.settings), { onConflict: 'owner_id' }))
+      case 'wlog':
+        return check(c.log
+          ? await db.from('life_workout_logs').upsert({ workout_id: c.workoutId, logged_on: c.day, done: c.log.done, completed: c.log.completed }, { onConflict: 'workout_id,logged_on' })
+          : await db.from('life_workout_logs').delete().eq('workout_id', c.workoutId).eq('logged_on', c.day))
+      case 'day':
+        return check(await db.from('life_days').upsert({ day: c.day, ...columns({ sleep: 'sleep_minutes', meals: 'meals' }, c.patch) }, { onConflict: 'owner_id,day' }))
+      case 'add':
+        return check(await db.from(LISTS[c.list].table).upsert({ id: c.item.id, ...columns(LISTS[c.list].cols, c.item) }, once))
+      case 'set': {
+        const row = columns(LISTS[c.list].cols, c.patch)
+        return Object.keys(row).length ? check(await db.from(LISTS[c.list].table).update(row).eq('id', c.id)) : undefined
+      }
+      case 'del':
+        return check(await db.from(LISTS[c.list].table).delete().eq('id', c.id))
     }
   }
 }

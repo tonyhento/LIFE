@@ -17,7 +17,7 @@ export function Header({ title, sub }: { title: string; sub?: ReactNode }) {
         <button type="button" className="sync" data-s={status} onClick={() => void sync()} disabled={status === 'local'} title="Sincronizar agora"><i />{TEXT[status]}{wait}{isTestDatabase && <strong style={{ color: 'var(--sol)' }}>Banco de testes</strong>}</button>
       </header>
       {status === 'esquema' && (
-        <div className="notice" role="alert"><p>O banco ainda não tem as tabelas do LIFE. Aplique a migração <code>20261222010000_life_base.sql</code> (veja o README). O que você anotar fica guardado aqui e sobe depois.</p></div>
+        <div className="notice" role="alert"><p>O banco ainda não tem todas as tabelas do LIFE. Aplique as migrações pendentes pela pasta do Raiz (passo a passo em docs/BANCOS.md). O que você anotar fica guardado aqui e sobe depois.</p></div>
       )}
       <Capture />
     </>

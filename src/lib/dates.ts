@@ -25,6 +25,11 @@ export const formatMinutes = (n: number) =>
 
 const DIAS = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado']
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro']
+/** "2027-03-01" -> "março", com o ano quando não é o atual. */
+export function monthName(iso: string, now = new Date()): string {
+  const name = MESES[Number(iso.slice(5, 7)) - 1]
+  return iso.startsWith(String(now.getFullYear())) ? name : `${name} de ${iso.slice(0, 4)}`
+}
 export const dayName = (iso: string) => DIAS[weekday(iso)]
 export function longDate(iso: string): string {
   const d = parse(iso)

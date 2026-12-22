@@ -1,22 +1,36 @@
 import { useEffect, useState } from 'react'
-import { Navigate, NavLink, Outlet, Route, Routes, useLocation, useSearchParams } from 'react-router'
+import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useSearchParams } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { useAuth } from './auth/context'
 import { dayItems } from './data/day'
 import { LifeProvider, useLife } from './data/LifeProvider'
+import { MoneyProvider } from './data/MoneyProvider'
 import { applyUpdate, usePwa } from './lib/pwa'
 import { Entrar, NovaSenha, RecuperarSenha } from './pages/Auth'
+import { Dinheiro } from './pages/Dinheiro'
 import { Habitos } from './pages/Habitos'
 import { Hoje } from './pages/Hoje'
 import { Inicio } from './pages/Inicio'
+import { Leituras } from './pages/Leituras'
+import { Metas } from './pages/Metas'
+import { Notas } from './pages/Notas'
 import { Perfil } from './pages/Perfil'
+import { Saude } from './pages/Saude'
 import { Capture } from './ui/Capture'
 import { Dialog, Icon, Logo } from './ui/kit'
 
 const NAV = [
   { to: '/', icon: 'inicio', label: 'Início' }, { to: '/hoje', icon: 'hoje', label: 'Hoje' },
-  { to: '/habitos', icon: 'habitos', label: 'Hábitos' }, { to: '/perfil', icon: 'perfil', label: 'Perfil' },
+  { to: '/metas', icon: 'metas', label: 'Metas' }, { to: '/dinheiro', icon: 'dinheiro', label: 'Dinheiro' },
+  { to: '/habitos', icon: 'habitos', label: 'Hábitos' }, { to: '/saude', icon: 'saude', label: 'Saúde' },
+  { to: '/leituras', icon: 'leituras', label: 'Leituras' }, { to: '/notas', icon: 'notas', label: 'Notas' },
 ] as const
+const PERFIL = { to: '/perfil', icon: 'perfil', label: 'Perfil' } as const
+type Item = (typeof NAV)[number] | typeof PERFIL
+/** No celular cabem três áreas embaixo; as outras ficam em Mais. */
+const TABS: readonly string[] = ['/', '/hoje', '/habitos']
+const MORE: readonly Item[] = [...NAV.filter((n) => !TABS.includes(n.to)), PERFIL]
+const COLOR: Record<string, string> = { '/metas': 'var(--rosa)', '/dinheiro': 'var(--mar)', '/saude': 'var(--agua)', '/leituras': 'var(--lilas)', '/notas': 'var(--sol)' }
 
 function Shell() {
   const { state, today, toast, dismiss, loaded, status } = useLife()
@@ -24,17 +38,20 @@ function Shell() {
   const [params, setParams] = useSearchParams()
   const [adding, setAdding] = useState(() => params.get('anotar') === '1')
   const { pathname } = useLocation()
+  const [more, setMore] = useState(false)
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   useEffect(() => { if (params.has('anotar')) setParams({}, { replace: true }) }, [params, setParams])
   const open = dayItems(state, today).filter((i) => i.status === 'aberto').length
-  const tab = (n: (typeof NAV)[number]) => <NavLink key={n.to} to={n.to} end className="tab"><Icon name={n.icon} size={24} />{n.label}</NavLink>
+  const tab = (to: string) => { const n = NAV.find((x) => x.to === to)!; return <NavLink to={to} end className="tab"><Icon name={n.icon} size={24} />{n.label}</NavLink> }
+  const side = (n: Item) => <NavLink key={n.to} to={n.to} end={n.to === '/'} className="nav"><Icon name={n.icon} /><span>{n.label}</span>{n.to === '/hoje' && open > 0 && <span className="num" style={{ fontSize: 13 }} aria-label={`${open} em aberto`}>{open}</span>}</NavLink>
   return (
     <div className="shell">
       <aside className="side">
         <Logo />
         <nav aria-label="Principal" className="stack" style={{ gap: 2 }}>
-          {NAV.map((n) => <NavLink key={n.to} to={n.to} end className="nav"><Icon name={n.icon} /><span>{n.label}</span>{n.to === '/hoje' && open > 0 && <span className="num" style={{ fontSize: 13 }} aria-label={`${open} em aberto`}>{open}</span>}</NavLink>)}
+          {NAV.map(side)}
         </nav>
+        <div className="foot">{side(PERFIL)}</div>
       </aside>
       <main className="main">
         <div className="wrap">
@@ -43,13 +60,20 @@ function Shell() {
         </div>
       </main>
       <nav className="tabs" aria-label="Principal">
-        {tab(NAV[0])}{tab(NAV[1])}
+        {tab('/')}{tab('/hoje')}
         <button type="button" className="tab add" aria-label="Anotar" onClick={() => setAdding(true)}><Icon name="mais" size={26} stroke={2.6} /></button>
-        {tab(NAV[2])}{tab(NAV[3])}
+        {tab('/habitos')}
+        <button type="button" className="tab" aria-haspopup="dialog" aria-current={MORE.some((n) => pathname.startsWith(n.to)) ? 'page' : undefined} onClick={() => setMore(true)}><Icon name="maisareas" size={24} stroke={3.2} />Mais</button>
       </nav>
+      {more && (
+        <Dialog label="Mais áreas" onClose={() => setMore(false)}>
+          <div className="sheet"><div className="cardhead"><h2>Mais áreas</h2><button type="button" className="btn quiet" onClick={() => setMore(false)}>Fechar</button></div>
+            <nav className="areas" aria-label="Mais áreas">{MORE.map((n) => <Link key={n.to} to={n.to} className="btn" onClick={() => setMore(false)}><span style={{ display: 'grid', color: COLOR[n.to] }}><Icon name={n.icon} size={22} stroke={2} /></span>{n.label}</Link>)}</nav></div>
+        </Dialog>
+      )}
       {adding && (
         <Dialog label="Anotar" onClose={() => setAdding(false)}>
-          <div className="sheet"><div className="cardhead"><h2>O que você precisa fazer?</h2><button type="button" className="btn quiet" onClick={() => setAdding(false)}>Fechar</button></div><Capture sheet onDone={() => setAdding(false)} /></div>
+          <div className="sheet"><div className="cardhead"><h2>O que aconteceu?</h2><button type="button" className="btn quiet" onClick={() => setAdding(false)}>Fechar</button></div><Capture sheet onDone={() => setAdding(false)} /></div>
         </Dialog>
       )}
       <div aria-live="polite">{toast && <div className="toast" key={toast.id}><span>{toast.text}</span>{toast.undo ? <button type="button" onClick={toast.undo}>Desfazer</button> : <button type="button" onClick={dismiss}>Ok</button>}</div>}</div>
@@ -63,7 +87,7 @@ function Private() {
   if (status === 'carregando') return <div className="auth"><p className="muted" role="status">Abrindo…</p></div>
   if (!user) return <Navigate to={pathname === '/' ? '/entrar' : `/entrar?voltar=${encodeURIComponent(pathname)}`} replace />
   // a chave refaz tudo quando muda a conta: nada de uma aparece na outra
-  return <LifeProvider key={user.id}><Shell /></LifeProvider>
+  return <LifeProvider key={user.id}><MoneyProvider><Shell /></MoneyProvider></LifeProvider>
 }
 
 export function AppRoutes() {
@@ -75,7 +99,12 @@ export function AppRoutes() {
       <Route element={<Private />}>
         <Route index element={<Inicio />} />
         <Route path="hoje" element={<Hoje />} />
+        <Route path="metas" element={<Metas />} />
+        <Route path="dinheiro/:aba?" element={<Dinheiro />} />
         <Route path="habitos" element={<Habitos />} />
+        <Route path="saude" element={<Saude />} />
+        <Route path="leituras" element={<Leituras />} />
+        <Route path="notas/:id?" element={<Notas />} />
         <Route path="perfil" element={<Perfil />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

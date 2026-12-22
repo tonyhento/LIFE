@@ -120,6 +120,57 @@ textarea.input { padding: 12px 16px; line-height: 1.5; resize: vertical; }
 .cup { flex: 1 1 0; min-width: 0; max-width: 52px; height: 56px; border-radius: 6px 6px 14px 14px; background: var(--raise); }
 .cup[aria-pressed='true'] { background: var(--agua); }
 
+/* barras, metas e listas das áreas */
+.bar { display: block; height: 10px; border-radius: 5px; background: var(--raise); position: relative; }
+.bar b { position: absolute; inset: 0 auto 0 0; border-radius: 5px; transition: width .45s ease-out; }
+.bar u { position: absolute; top: -5px; width: 2px; height: 20px; margin-left: -1px; background: var(--text); }
+.side .foot { margin-top: auto; }
+.goal { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px; }
+.goal > div:first-child { flex: 1 1 320px; min-width: 0; display: flex; align-items: center; gap: 20px; }
+.goal > div:last-child { flex: 1 1 260px; min-width: 0; display: grid; gap: 12px; }
+.goal h2 { font-size: 19px; margin: 2px 0 6px; overflow-wrap: anywhere; }
+.half { display: grid; gap: 20px; align-items: start; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.three .num { font-size: 22px; white-space: nowrap; }
+.stepper { display: flex; align-items: center; gap: 16px; }
+.stepper .num { font-size: 34px; min-width: 120px; text-align: center; }
+.nights { display: flex; gap: 8px; align-items: flex-end; height: 92px; }
+.nights div { flex: 1; text-align: center; font-size: 13px; color: var(--muted); }
+.nights i { display: block; border-radius: 8px; margin-bottom: 6px; }
+.book { display: flex; align-items: center; gap: 16px; padding: 14px 0; border-top: 1px solid var(--line); }
+.book:first-child { border-top: 0; }
+.cover { width: 52px; height: 76px; flex: none; border-radius: 4px 8px 8px 4px; border-left: 6px solid rgb(0 0 0 / .22); }
+.book .grow { flex: 1; min-width: 0; display: grid; gap: 8px; text-align: left; overflow-wrap: anywhere; }
+.notes { display: grid; gap: 20px; align-items: start; grid-template-columns: 280px minmax(0, 1fr); }
+.noteitem { display: block; width: 100%; padding: 10px 14px; min-height: 52px; border-radius: 12px; text-decoration: none; overflow: hidden; }
+.noteitem b { display: block; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.noteitem[aria-current='page'] { background: var(--raise); }
+.editor { display: grid; gap: 12px; }
+.editor input, .editor textarea { border: 0; background: none; padding: 0; width: 100%; color: var(--text); }
+.editor input { font-size: 24px; font-weight: 700; min-height: 44px; }
+.editor textarea { min-height: 52dvh; line-height: 1.6; resize: vertical; }
+
+/* dinheiro */
+.tiles { display: flex; flex-wrap: wrap; gap: 8px; }
+.moneytabs { display: flex; flex-wrap: wrap; gap: 8px 12px; justify-content: space-between; }
+.moneytabs > nav { display: flex; flex-wrap: wrap; gap: 8px; }
+.moneytabs a { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
+.moneytabs a[aria-current='page'] { background: var(--text); color: var(--bg); }
+.months { display: flex; align-items: center; gap: 4px; }
+.months strong { min-width: 130px; text-align: center; font-weight: 600; }
+.spend { display: grid; grid-template-columns: 96px minmax(0, 1fr) 100px; gap: 12px; align-items: center; min-height: 34px; }
+.spend > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.spend > :last-child { text-align: right; white-space: nowrap; }
+.finish { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 14px; border-top: 1px solid var(--line); padding-top: 18px; }
+.finish p { flex: 1 1 260px; }
+.pairbtn { display: flex; flex-wrap: wrap; gap: 8px; }
+.table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.table th, .table td { text-align: right; padding: 13px 6px; border-top: 1px solid var(--line); font-weight: 450; }
+.table thead th { border-top: 0; color: var(--muted); font-size: 14px; }
+.table th:first-child { text-align: left; }
+.areas { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.areas a { min-height: 60px; justify-content: flex-start; gap: 12px; }
+
 /* janelas */
 dialog { border: 0; padding: 0; color: var(--text); background: var(--card); border-radius: 24px; width: min(560px, calc(100vw - 32px)); max-height: calc(100dvh - 48px); overflow-y: auto; overscroll-behavior: contain; }
 dialog::backdrop { background: rgb(6 10 13 / .66); }
@@ -141,12 +192,27 @@ dialog.focus { width: 100vw; height: 100dvh; max-width: none; max-height: none; 
   .wide { display: none; }
   .side, .capture.desk { display: none; }
   .main { padding: max(20px, env(safe-area-inset-top)) 16px calc(112px + env(safe-area-inset-bottom)); }
-  .cols, .hero { grid-template-columns: minmax(0, 1fr); }
+  .cols, .hero, .half { grid-template-columns: minmax(0, 1fr); }
+  .notes { grid-template-columns: minmax(0, 1fr); }
+  .notes[data-aberta] > :first-child, .notes:not([data-aberta]) > :last-child { display: none; }
+  .tiles, .pairbtn { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .tiles .pill, .pairbtn .btn { width: 100%; min-height: 48px; padding: 4px 6px; border-radius: 12px; font-size: 15px; font-weight: 600; line-height: 1.2; }
+  .tiles .pill:last-child:nth-child(odd), .pairbtn .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
+  .moneytabs { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+  .moneytabs > nav { display: contents; }
+  .moneytabs .pill, .moneytabs .btn { width: 100%; min-height: 48px; padding: 0 4px; border-radius: 12px; font-size: clamp(13px, 3.9vw, 15px); font-weight: 600; }
+  .finish { display: grid; }
+  .three .num { font-size: clamp(12.5px, 4.1vw, 16px); font-stretch: 100%; }
+  .months { justify-content: space-between; }
+  .spend { grid-template-columns: 84px minmax(0, 1fr) 92px; }
+  .table { font-size: 15px; }
+  .table th, .table td { padding: 12px 3px; }
   .hero { gap: 20px; }
   .clock { max-width: 330px; }
-  .rings { grid-template-columns: repeat(2, minmax(0, 1fr)); order: 2; }
+  .rings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .home > .rings { order: 2; }
   .home > .hero { order: 1; }
-  .home > .cols { order: 3; }
+  .home > .cols, .home > .half { order: 3; }
   .card { padding: 20px 18px; }
   .week { width: 100%; justify-content: space-between; gap: 4px; }
   .sq { width: min(44px, calc((100vw - 96px) / 7)); }

@@ -1,15 +1,21 @@
 import { Link } from 'react-router'
 import { useAuth } from '../auth/context'
-import { dayItems, overdue, progress, todayHabits, weekCount, weekRatio } from '../data/day'
+import { goalsAverage, noteTitle, reading, recentNotes } from '../data/areas'
+import { dayItems, overdue, progress, todayHabits, weekCount } from '../data/day'
 import { useLife } from '../data/LifeProvider'
+import { useMoney, useMoneyData } from '../data/MoneyProvider'
+import { loadTotals } from '../data/money'
 import { logKey } from '../data/types'
-import { dayOfYear, longDate } from '../lib/dates'
+import { useGoals } from '../data/useGoals'
+import { dayOfYear, longDate, monthName } from '../lib/dates'
 import { DayClock } from '../ui/DayClock'
 import { ItemRow } from '../ui/ItemRow'
-import { AREA_COLOR, Icon, Ring } from '../ui/kit'
+import { AREA_COLOR, Bar, goalColor, Icon, Ring } from '../ui/kit'
 import { useDialogs } from '../ui/useDialogs'
 import { liters, Water } from '../ui/Water'
+import { Totals } from './Dinheiro'
 import { Header } from './Header'
+import { pageText } from './Leituras'
 
 export function Inicio() {
   const { state, today, now, act } = useLife()
@@ -23,12 +29,16 @@ export function Inicio() {
   const late = overdue(state, today).length
   const ml = state.water[today] ?? 0
   const y = dayOfYear(today)
+  const goals = useGoals()
+  const avg = goalsAverage(goals)
+  const book = reading(state)[0]
+  const notes = recentNotes(state).slice(0, 3)
   const hello = now < 5 * 60 || now >= 18 * 60 ? 'Boa noite' : now < 12 * 60 ? 'Bom dia' : 'Boa tarde'
   const first = (user?.name ?? '').split(' ')[0]
   const rings = [
     { to: '/hoje', t: 'Hoje', s: p.total ? `${p.done} de ${p.total} tarefas` : 'nada marcado', r: p.ratio, c: 'var(--sol)' },
     { to: '/habitos', t: 'Hábitos', s: habits.length ? `${habitsDone} de ${habits.length} hoje` : 'crie o primeiro', r: habits.length ? habitsDone / habits.length : 0, c: 'var(--verde)' },
-    { to: '/habitos', t: 'Semana', s: 'metas dos hábitos', r: weekRatio(state, today), c: 'var(--rosa)' },
+    { to: '/metas', t: 'Metas', s: goals.length ? `ritmo esperado: ${Math.round(avg.expected * 100)}%` : 'crie a primeira', r: avg.ratio, c: 'var(--rosa)' },
     { to: '#agua', t: 'Água', s: `${liters(ml)} de ${liters(state.settings.water)}`, r: ml / state.settings.water, c: 'var(--agua)' },
   ]
   return (
@@ -55,7 +65,7 @@ export function Inicio() {
             return x.to[0] === '#' ? <a key={x.t} className="card ringcard" href={x.to}>{body}</a> : <Link key={x.t} className="card ringcard" to={x.to}>{body}</Link>
           })}
         </nav>
-        <div className="cols">
+        <div className="half">
           <section className="card">
             <div className="cardhead"><h2>Hábitos de hoje</h2><Link className="btn quiet" to="/habitos">Abrir</Link></div>
             {habits.length === 0
@@ -76,8 +86,41 @@ export function Inicio() {
           </section>
           <div id="agua" style={{ scrollMarginTop: 20 }}><Water /></div>
         </div>
+        <div className="half">
+          <section className="card">
+            <div className="cardhead"><h2>Metas no ritmo do ano</h2><Link className="btn quiet" to="/metas">Abrir</Link></div>
+            {goals.length === 0 ? <p className="muted">Uma meta com número e prazo mostra aqui se você está no ritmo.</p>
+              : <div className="stack" style={{ gap: 18, marginTop: 8 }}>{goals.slice(0, 5).map((v) => (
+                <div key={v.goal.id}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 9 }}><span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{v.goal.title}</span><span className="muted" style={{ textAlign: 'right' }}>{v.pace || v.text}</span></div><Bar ratio={v.ratio} color={goalColor(v.goal.area)} mark={v.expected} /></div>
+              ))}<p className="muted">O traço mostra onde você deveria estar hoje.</p></div>}
+          </section>
+          <div className="stack">
+            <MoneyCard />
+            <section className="card">
+              <div className="cardhead"><h2>Lendo agora</h2><Link className="btn quiet" to="/leituras">Abrir</Link></div>
+              {book ? <><p style={{ fontWeight: 600 }}>{book.title}</p>{book.pages && <div style={{ margin: '12px 0 8px' }}><Bar ratio={book.page / book.pages} color="var(--lilas)" /></div>}<p className="muted">{pageText(book)}</p></> : <p className="muted">Nenhum livro aberto.</p>}
+            </section>
+            <section className="card">
+              <div className="cardhead"><h2>Notas recentes</h2><Link className="btn quiet" to="/notas">Abrir</Link></div>
+              {notes.length ? <div>{notes.map((n) => <Link key={n.id} className="noteitem" style={{ margin: '0 -14px' }} to={`/notas/${n.id}`}><b>{noteTitle(n)}</b></Link>)}</div> : <p className="muted">Nenhuma nota ainda.</p>}
+            </section>
+          </div>
+        </div>
       </div>
       {dialogs.node}
     </>
+  )
+}
+
+function MoneyCard() {
+  const { today } = useLife()
+  const on = !!useMoney()
+  const { data, error } = useMoneyData(`totais|${today}`, ({ service, db }) => loadTotals(service, db, today))
+  if (!on) return null
+  return (
+    <section className="card">
+      <div className="cardhead"><h2>Dinheiro de {monthName(today)}</h2><Link className="btn quiet" to="/dinheiro">Abrir</Link></div>
+      {data ? <Totals t={data} /> : <p className="muted" role="status">{error ? 'Sem conexão com o banco agora.' : 'Buscando…'}</p>}
+    </section>
   )
 }

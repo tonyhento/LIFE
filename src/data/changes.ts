@@ -1,4 +1,10 @@
-import { logKey, type Change, type LifeState } from './types'
+import { logKey, NO_DAY, type Change, type LifeState, type ListName } from './types'
+
+type AnyItem = { id: string }
+const listOf = (s: LifeState, l: ListName) => s[l] as AnyItem[]
+const without = <T>(r: Record<string, T>, id: string) => Object.fromEntries(Object.entries(r).filter(([k]) => !k.startsWith(id + '|')))
+/** Ao excluir o hábito, metas e treinos ligados a ele continuam, sem o vínculo (igual ao banco). */
+const unlink = <T extends { habitId: string | null }>(xs: T[], id: string) => xs.map((x) => (x.habitId === id ? { ...x, habitId: null } : x))
 
 /** Aplica uma mudança ao estado. Função pura: vale para a tela e para refazer a fila. */
 export function apply(s: LifeState, c: Change): LifeState {
@@ -17,7 +23,9 @@ export function apply(s: LifeState, c: Change): LifeState {
       return {
         ...s,
         habits: s.habits.filter((h) => h.id !== c.id),
-        logs: Object.fromEntries(Object.entries(s.logs).filter(([k]) => !k.startsWith(c.id + '|'))),
+        logs: without(s.logs, c.id),
+        goals: unlink(s.goals, c.id),
+        workouts: unlink(s.workouts, c.id),
       }
     case 'log': {
       const logs = { ...s.logs }
@@ -28,7 +36,21 @@ export function apply(s: LifeState, c: Change): LifeState {
     case 'water':
       return { ...s, water: { ...s.water, [c.day]: c.ml } }
     case 'settings':
-      return { ...s, settings: c.settings }
+      return { ...s, settings: { ...s.settings, ...c.settings } }
+    case 'wlog': {
+      const workoutLogs = { ...s.workoutLogs }
+      if (c.log) workoutLogs[logKey(c.workoutId, c.day)] = c.log
+      else delete workoutLogs[logKey(c.workoutId, c.day)]
+      return { ...s, workoutLogs }
+    }
+    case 'day':
+      return { ...s, days: { ...s.days, [c.day]: { ...NO_DAY, ...s.days[c.day], ...c.patch } } }
+    case 'add':
+      return listOf(s, c.list).some((x) => x.id === c.item.id) ? s : { ...s, [c.list]: [...listOf(s, c.list), c.item] }
+    case 'set':
+      return { ...s, [c.list]: listOf(s, c.list).map((x) => (x.id === c.id ? { ...x, ...c.patch } : x)) }
+    case 'del':
+      return { ...s, [c.list]: listOf(s, c.list).filter((x) => x.id !== c.id), ...(c.list === 'workouts' ? { workoutLogs: without(s.workoutLogs, c.id) } : {}) }
   }
 }
 
@@ -60,6 +82,8 @@ export function undo(before: LifeState, c: Change): Change[] {
       return [
         { t: 'habit.add', habit: h },
         ...logs.map(([k, status]): Change => ({ t: 'log', habitId: c.id, day: k.split('|')[1], status })),
+        ...before.goals.filter((g) => g.habitId === c.id).map((g): Change => ({ t: 'set', list: 'goals', id: g.id, patch: { habitId: c.id } })),
+        ...before.workouts.filter((w) => w.habitId === c.id).map((w): Change => ({ t: 'set', list: 'workouts', id: w.id, patch: { habitId: c.id } })),
       ]
     }
     case 'log':
@@ -68,5 +92,21 @@ export function undo(before: LifeState, c: Change): Change[] {
       return [{ ...c, ml: before.water[c.day] ?? 0 }]
     case 'settings':
       return [{ t: 'settings', settings: before.settings }]
+    case 'wlog':
+      return [{ ...c, log: before.workoutLogs[logKey(c.workoutId, c.day)] ?? null }]
+    case 'day':
+      return [{ t: 'day', day: c.day, patch: pick(before.days[c.day] ?? NO_DAY, c.patch) }]
+    case 'add':
+      return [{ t: 'del', list: c.list, id: c.item.id } as Change]
+    case 'set': {
+      const x = listOf(before, c.list).find((i) => i.id === c.id)
+      return x ? [{ t: 'set', list: c.list, id: c.id, patch: pick(x, c.patch) } as Change] : []
+    }
+    case 'del': {
+      const x = listOf(before, c.list).find((i) => i.id === c.id)
+      if (!x) return []
+      const logs = c.list === 'workouts' ? Object.entries(before.workoutLogs).filter(([k]) => k.startsWith(c.id + '|')) : []
+      return [{ t: 'add', list: c.list, item: x } as Change, ...logs.map(([k, log]): Change => ({ t: 'wlog', workoutId: c.id, day: k.split('|')[1], log }))]
+    }
   }
 }

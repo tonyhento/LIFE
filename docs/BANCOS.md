@@ -6,10 +6,10 @@ As migrações do LIFE e do Raiz são aplicadas **sempre pela pasta do Raiz**, q
 
 ## 1. Banco de testes (2027-dev)
 
-1. Copie `supabase/migrations/20261222010000_life_base.sql` do LIFE para `supabase/migrations/` do Raiz.
+1. Copie os arquivos de `supabase/migrations/` do LIFE para `supabase/migrations/` do Raiz.
 2. Na pasta do Raiz:
    ```powershell
-   npx supabase db push --remote=REF_DO_DEV --dry-run   # deve listar só 20261222010000_life_base.sql
+   npx supabase db push --remote=REF_DO_DEV --dry-run   # deve listar só arquivos _life_
    npx supabase db push --remote=REF_DO_DEV
    ```
 3. No LIFE, copie `.env.example` para `.env.development.local` e preencha com a URL e a chave que estão no `.env.local` do Raiz. Mantenha `VITE_AMBIENTE=testes`.
@@ -26,9 +26,9 @@ Só siga para a produção depois disso.
 O plano gratuito permite **2 projetos ativos por pessoa**, somando todas as organizações. Se o limite estiver cheio, pause um projeto que você não usa (dá para reativar em até 90 dias) ou assine o plano Pro.
 
 1. **Criar:** nome `2027-prod`, região *South America (São Paulo)*. Guarde a senha do banco no gerenciador de senhas.
-2. **Aplicar as 15 migrações** (14 do Raiz e 1 do LIFE), na pasta do Raiz:
+2. **Aplicar as 16 migrações** (14 do Raiz e 2 do LIFE), na pasta do Raiz:
    ```powershell
-   npx supabase db push --remote=REF_DO_PROD --dry-run   # deve listar as 15
+   npx supabase db push --remote=REF_DO_PROD --dry-run   # deve listar as 16
    npx supabase db push --remote=REF_DO_PROD
    ```
 3. **Login**, em *Authentication*:

@@ -1,0 +1,175 @@
+import { useState, type FormEvent } from 'react'
+import { useLife } from '../data/LifeProvider'
+import { CATEGORIES, saveOnce, type MonthData } from '../data/money'
+import { moneyError, useMoney } from '../data/MoneyProvider'
+import { activeCreditCards, suggestInvoiceMonth } from '../raiz/financeiro/domain/card'
+import { cardLimitEstimate, splitInstallments } from '../raiz/financeiro/domain/cards'
+import { addMonths, monthStart } from '../raiz/financeiro/domain/dates'
+import { centsToInput, formatCents, parseMoney } from '../raiz/financeiro/domain/money'
+import type { NewPurchase, NewTransaction } from '../raiz/financeiro/service'
+import { monthName, shortDate } from '../lib/dates'
+import { Dialog, Tiles } from './kit'
+
+export const LAUNCH = {
+  despesa: 'Despesa', receita: 'Receita', compra: 'Compra no crédito', fatura: 'Pagar fatura', guardar: 'Guardar', resgatar: 'Resgatar', transferencia: 'Transferência',
+} as const
+export type LaunchKind = keyof typeof LAUNCH
+export interface LaunchStart { kind: LaunchKind; value?: string; text?: string; category?: string; accountId?: string; cardId?: string; invoiceMonth?: string; piggyId?: string }
+
+/** Mexem com dinheiro entre lugares ou criam dívida: pedem uma conferência antes de gravar. */
+const CONFIRM: LaunchKind[] = ['compra', 'fatura', 'guardar', 'resgatar', 'transferencia']
+
+type Entry = { tx: NewTransaction } | { purchase: NewPurchase }
+type Checked = { error: string } | { error: null; entry: Entry; text: string; done: string }
+
+export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; data: MonthData; onClose(): void }) {
+  const { today, say } = useLife()
+  const money = useMoney()!
+  const accounts = data.accounts.filter((a) => !a.archived)
+  const cards = activeCreditCards(data.cards)
+  const piggies = data.piggies.filter((p) => !p.archived)
+  const [kind, setKind] = useState<LaunchKind>(start.kind)
+  const [value, setValue] = useState(start.value ?? '')
+  const [date, setDate] = useState(today)
+  const [text, setText] = useState(start.text ?? '')
+  const [category, setCategory] = useState(start.category ?? 'Mercado')
+  const [accountId, setAccount] = useState(start.accountId ?? accounts[0]?.id ?? '')
+  const [toId, setTo] = useState('')
+  const [cardId, setCard] = useState(start.cardId ?? cards[0]?.id ?? '')
+  const [month, setMonth] = useState<string | null>(start.invoiceMonth ?? null)
+  const [parts, setParts] = useState('1')
+  const [piggyId, setPiggy] = useState(start.piggyId ?? piggies[0]?.id ?? '')
+  const [step, setStep] = useState<'editar' | 'conferir' | 'gravando'>('editar')
+  const [error, setError] = useState('')
+  // o mesmo id em todas as tentativas deste lançamento: reenviar não duplica
+  const [id, setId] = useState(() => crypto.randomUUID())
+
+  const card = cards.find((c) => c.id === cardId)
+  const piggy = piggies.find((p) => p.id === piggyId)
+  // cofrinho dentro de uma conta só recebe e devolve para ela (regra do Raiz)
+  const lockedAccount = (kind === 'guardar' || kind === 'resgatar') && piggy?.accountId ? piggy.accountId : null
+  const from = lockedAccount ?? accountId
+  const name = (x: string) => accounts.find((a) => a.id === x)?.name ?? ''
+  const suggested = card && date ? monthStart(suggestInvoiceMonth(card, date)) : null
+  const buyMonth = month ?? suggested
+  const openInvoices = data.invoices.filter((i) => i.cardId === cardId && i.openCents > 0).sort((a, b) => a.month.localeCompare(b.month)).slice(0, 6)
+  const invoice = openInvoices.find((i) => i.month === month) ?? openInvoices[0]
+
+  function check(): Checked {
+    const no = (e: string): Checked => ({ error: e })
+    if (!accounts.length) return no('Cadastre uma conta no Raiz antes de lançar.')
+    if ((kind === 'compra' || kind === 'fatura') && !card) return no('Nenhuma conta tem cartão de crédito. Cadastre no Raiz, em Contas.')
+    if (kind === 'fatura' && !invoice) return no('Este cartão não tem fatura em aberto.')
+    if ((kind === 'guardar' || kind === 'resgatar') && !piggy) return no('Cadastre um cofrinho no Raiz, em Reservas.')
+    const cents = parseMoney(value)
+    if (!cents || cents <= 0) return no('Digite o valor. Ex.: 45,90')
+    if (!date) return no('Escolha a data.')
+    const v = formatCents(cents)
+    const later = date > today ? ` Fica agendado até ${shortDate(date)}.` : ''
+    const tx = { accountId: from, amountCents: cents, occurredOn: date }
+    switch (kind) {
+      case 'despesa':
+      case 'receita': {
+        if (kind === 'despesa' && !text.trim()) return no('Diga o que foi. Ex.: Mercado da semana')
+        const ref = accounts.find((a) => a.id === from)!.referenceDate
+        const known = date <= ref ? ` O saldo informado de ${name(from)} já inclui esse dia, então ele não muda.` : ''
+        return { error: null, entry: { tx: { ...tx, kind, description: text, category: kind === 'despesa' ? category : null } },
+          text: `${v} ${kind === 'despesa' ? 'saindo de' : 'entrando em'} ${name(from)}.${later}${known}`, done: kind === 'despesa' ? 'Despesa lançada' : 'Receita lançada' }
+      }
+      case 'transferencia':
+        if (!toId) return no('Escolha para qual conta vai.')
+        if (toId === from) return no('Escolha contas diferentes.')
+        return { error: null, entry: { tx: { ...tx, kind, toAccountId: toId, description: 'Transferência entre contas' } },
+          text: `${v} de ${name(from)} para ${name(toId)}. Não conta como despesa.${later}`, done: 'Transferência lançada' }
+      case 'compra': {
+        const n = Number(parts)
+        if (!text.trim()) return no('Diga o que foi. Ex.: Fone de ouvido')
+        if (!Number.isInteger(n) || n < 1 || n > 48) return no('Use de 1 a 48 parcelas.')
+        const split = splitInstallments(cents, n)
+        if (!split.length) return no('Valor muito baixo para esse número de parcelas.')
+        const left = cardLimitEstimate(card!, data.invoices).availableCents
+        const limit = left === null ? '' : left - cents < 0 ? ` Passa do limite em ${formatCents(cents - left)}.` : ` Sobra ${formatCents(left - cents)} de limite.`
+        return { error: null, entry: { purchase: { cardId, description: text, installmentsTotal: n, totalCents: cents, purchaseDate: date, firstInvoiceMonth: buyMonth!, category } },
+          text: `${v} ${n === 1 ? 'à vista' : `em ${n} parcelas, a 1ª de ${formatCents(split[0])}`}, a partir da fatura de ${monthName(buyMonth!)}.${limit}`, done: 'Compra lançada na fatura' }
+      }
+      case 'fatura':
+        if (cents > invoice!.openCents) return no(`A fatura tem ${formatCents(invoice!.openCents)} em aberto.`)
+        return { error: null, entry: { tx: { ...tx, kind: 'pagamento_fatura', cardId, invoiceMonth: invoice!.month, description: `Fatura ${card!.name}` } },
+          text: `Pagamento ${cents === invoice!.openCents ? 'integral' : `parcial, ficam ${formatCents(invoice!.openCents - cents)},`} da fatura de ${monthName(invoice!.month)}, saindo de ${name(from)}. Não conta como outra despesa.${later}`, done: 'Pagamento lançado' }
+      case 'guardar':
+        return { error: null, entry: { tx: { ...tx, kind, piggyBankId: piggy!.id, description: `Guardado em ${piggy!.name}` } },
+          text: `${v} de ${name(from)} para ${piggy!.name}.${later}`, done: `Guardado em ${piggy!.name}` }
+      case 'resgatar':
+        if (cents > piggy!.balanceCents) return no(`${piggy!.name} tem ${formatCents(piggy!.balanceCents)}.`)
+        return { error: null, entry: { tx: { ...tx, kind, piggyBankId: piggy!.id, description: `Resgate de ${piggy!.name}` } },
+          text: `${v} de ${piggy!.name} para ${name(from)}.${later}`, done: `Resgatado de ${piggy!.name}` }
+    }
+  }
+  const checked = check()
+
+  async function submit(e: FormEvent) {
+    e.preventDefault()
+    if (step === 'gravando') return
+    if (checked.error !== null) { setStep('editar'); return setError(checked.error) }
+    setError('')
+    if (CONFIRM.includes(kind) && step === 'editar') return setStep('conferir')
+    setStep('gravando')
+    try {
+      await saveOnce(money.service, id, checked.entry)
+      say(checked.done)
+      onClose()
+    } catch (err) {
+      setError(moneyError(err))
+      setStep('editar')
+    }
+  }
+  /** Mudou algo: volta a conferir. Um id novo, porque agora é outro lançamento. */
+  const edit = <T,>(set: (v: T) => void) => (v: T) => { set(v); setStep('editar'); setError(''); setId(crypto.randomUUID()) }
+  const pick = (xs: { id: string; name: string }[]) => xs.map((x) => ({ value: x.id, label: x.name }))
+  const fromLabel = { despesa: 'Sai da conta', receita: 'Entra na conta', transferencia: 'De', fatura: 'Pagar com', guardar: 'Sai da conta', resgatar: 'Volta para a conta', compra: '' }[kind]
+
+  return (
+    <Dialog label="Novo lançamento" onClose={onClose}>
+      <form className="sheet" onSubmit={(e) => void submit(e)} noValidate>
+        <div className="cardhead"><h2>Novo lançamento</h2><button type="button" className="btn quiet" onClick={onClose}>Cancelar</button></div>
+        <Tiles label="Tipo" hideLabel options={(Object.keys(LAUNCH) as LaunchKind[]).map((k) => ({ value: k, label: LAUNCH[k] }))} value={kind}
+          onChange={edit((k: LaunchKind) => { setKind(k); setMonth(null); if (k === 'fatura' && !value && openInvoices[0]) setValue(centsToInput(openInvoices[0].openCents)) })} />
+        <div className="two">
+          <label className="field">Valor<input className="input num" inputMode="decimal" value={value} onChange={(e) => edit(setValue)(e.target.value)} placeholder="0,00" autoComplete="off" /></label>
+          <label className="field">Data<input className="input" type="date" value={date} onChange={(e) => { edit(setDate)(e.target.value); if (kind === 'compra') setMonth(null) }} /></label>
+          {(kind === 'despesa' || kind === 'receita' || kind === 'compra') && (
+            <label className="field" style={kind === 'compra' ? undefined : { gridColumn: '1 / -1' }}>Descrição<input className="input" value={text} onChange={(e) => edit(setText)(e.target.value)} maxLength={120}
+              placeholder={{ despesa: 'Mercado da semana', receita: 'Salário', compra: 'Fone de ouvido' }[kind]} /></label>
+          )}
+          {kind === 'compra' && <label className="field">Parcelas<input className="input" type="number" inputMode="numeric" min={1} max={48} value={parts} onChange={(e) => edit(setParts)(e.target.value)} /></label>}
+        </div>
+        {(kind === 'compra' || kind === 'fatura') && cards.length > 0 && (
+          <Tiles label="Cartão" options={pick(cards)} value={cardId} onChange={edit((c: string) => {
+            setCard(c); setMonth(null)
+            const due = data.invoices.filter((i) => i.cardId === c && i.openCents > 0).sort((a, b) => a.month.localeCompare(b.month))[0]
+            if (kind === 'fatura') setValue(due ? centsToInput(due.openCents) : '')
+          })} />
+        )}
+        {kind === 'compra' && suggested && (
+          <Tiles label="Fatura da 1ª parcela" value={buyMonth} onChange={edit(setMonth)}
+            options={[0, 1, 2].map((i) => { const m = monthStart(addMonths(suggested, i)); return { value: m, label: monthName(m) + (i ? '' : ' (sugerida)') } })} />
+        )}
+        {kind === 'fatura' && openInvoices.length > 0 && (
+          <Tiles label="Fatura" value={invoice?.month ?? null} options={openInvoices.map((i) => ({ value: i.month, label: `${monthName(i.month)}, ${formatCents(i.openCents)}` }))}
+            onChange={edit((m: string) => { setMonth(m); setValue(centsToInput(openInvoices.find((i) => i.month === m)!.openCents)) })} />
+        )}
+        {(kind === 'guardar' || kind === 'resgatar') && piggies.length > 0 && <Tiles label="Cofrinho" options={pick(piggies)} value={piggyId} onChange={edit(setPiggy)} />}
+        {kind !== 'compra' && accounts.length > 0 && (lockedAccount
+          ? <p className="muted">{fromLabel}: <strong>{name(lockedAccount)}</strong>. Este cofrinho fica dentro dela.</p>
+          : <Tiles label={fromLabel} options={pick(accounts)} value={accountId} onChange={edit(setAccount)} />)}
+        {kind === 'transferencia' && <Tiles label="Para" options={pick(accounts.filter((a) => a.id !== from))} value={toId} onChange={edit(setTo)} />}
+        {(kind === 'despesa' || kind === 'compra') && <Tiles label="Categoria" options={CATEGORIES.map((c) => ({ value: c as string, label: c }))} value={category} onChange={edit(setCategory)} />}
+        <div className="finish">
+          <p aria-live="polite" className={step === 'editar' ? 'muted' : ''}>{checked.error === null ? (step === 'conferir' ? 'Confira: ' : '') + checked.text : error ? '' : 'Preencha os dados acima.'}</p>
+          {error && <p className="error" role="alert">{error}</p>}
+          <button className="btn pri" disabled={step === 'gravando'}>{step === 'gravando' ? 'Gravando…' : step === 'conferir' ? 'Confirmar' : CONFIRM.includes(kind) ? 'Conferir' : 'Salvar lançamento'}</button>
+        </div>
+      </form>
+    </Dialog>
+  )
+}

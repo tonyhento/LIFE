@@ -7,15 +7,20 @@ O LIFE usa **o mesmo banco e a mesma conta do Raiz**. A tarefa criada aqui apare
 
 React 19 · TypeScript · Vite 8 · Supabase
 
-## O que já funciona (etapa 1)
+## O que já funciona
 
-- **Início:** círculo de 24 horas em que cada tarefa com horário é uma fatia, que acende quando você conclui; círculos de Hoje, Hábitos, Semana e Água.
+- **Início:** círculo de 24 horas em que cada tarefa com horário é uma fatia, que acende quando você conclui; círculos de Hoje, Hábitos, Metas e Água; metas, dinheiro do mês, leitura e notas.
 - **Hoje:** tarefas do dia, atrasadas e sem data; concluir, levar para amanhã, editar, excluir, navegar entre os dias.
 - **Foco:** toque no nome da tarefa. 15, 25, 50 minutos ou o tempo que você digitar.
 - **Hábitos e rotinas:** meta por semana, dias, horário e duração. A rotina (ex.: Trabalho) ocupa o dia sem contar nos círculos.
-- **Anotar:** `dentista amanhã 15h`, `serviço 8h às 12h`, `água 500`. Mostra o resultado antes de salvar.
+- **Metas:** número, prazo e o ritmo esperado para hoje. O andamento pode ser digitado ou vir de um hábito, dos livros lidos ou do dinheiro guardado.
+- **Dinheiro:** o Financeiro do Raiz, com Resumo, Lançamentos, Contas, Reservas e Projeção. Lança despesa, receita, transferência, compra no crédito, pagamento de fatura, guardar e resgatar. Precisa de internet. Contas, cartões, cofrinhos e contas fixas são cadastrados no Raiz.
+- **Saúde:** água, sono, treinos montados e refeições do dia. O treino concluído pode marcar um hábito.
+- **Leituras:** página atual, livros do ano e lista do que quer ler.
+- **Notas:** texto livre, salvo sozinho.
+- **Anotar:** `dentista amanhã 15h`, `água 500`, `li 12`, `dormi 7h30`, `mercado 45,90`. Mostra o resultado antes de salvar; dinheiro abre o formulário para conferir.
 - **Cópia de segurança:** em Perfil, baixa num arquivo tudo o que é seu no LIFE e no Raiz.
-- **Sem internet:** tudo continua funcionando. O que mudar sobe sozinho quando a conexão volta.
+- **Sem internet:** tudo continua funcionando, menos o Dinheiro. O que mudar sobe sozinho quando a conexão volta.
 
 ## Rodar no computador
 
@@ -54,7 +59,7 @@ Para ver no celular antes disso, sem instalar: `npm run dev -- --host` e abra o 
 | Comando | O que faz |
 |---|---|
 | `npm run dev` | Servidor de desenvolvimento |
-| `npm test` | Testes das regras, das telas, do uso sem internet e do acesso ao banco |
+| `npm test` | Testes das regras, das telas, do uso sem internet e do acesso ao banco. Os do Dinheiro usam as migrações do Raiz e rodam quando a pasta `2027` está ao lado desta |
 | `npm run db:verificar` | Aplica a migração num Postgres em memória e confere o isolamento entre contas |
 | `npm run build` | Gera `dist/`, com o service worker |
 | `node scripts/restaurar-copia.mjs` | Transforma a cópia baixada em SQL para recolocar os dados (docs/BANCOS.md) |
@@ -68,11 +73,14 @@ src/
     types.ts         o que é cada coisa (comece por aqui)
     day.ts           regras do dia: itens, progresso, semana, fatias do círculo
     capture.ts       entende o texto da anotação rápida
+    areas.ts         regras de metas, saúde, leituras e notas
+    money.ts         totais do mês e gravação sem duplicar
     changes.ts       aplicar e desfazer mudanças
     store.ts         cópia no aparelho, fila sem internet e sincronização
     remote.ts        leitura e gravação no Supabase
     LifeProvider.tsx liga tudo às telas
-  pages/             Início, Hoje, Hábitos, Perfil e login
+  pages/             uma por área do menu, mais Perfil e login
+  raiz/              cópia do Financeiro do Raiz (não editar aqui)
   ui/                círculos, linhas, janelas e formulários
   auth/              conta (a mesma do Raiz)
 sw-plugin.ts         gera o service worker no build

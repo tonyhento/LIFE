@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useAuth } from '../auth/context'
 import { useLife } from '../data/LifeProvider'
 import type { Settings } from '../data/types'
+import { formatMinutes } from '../lib/dates'
 import { install, isInstalled, usePwa } from '../lib/pwa'
 import { applyTheme, savedTheme } from '../lib/theme'
 import { BackupCard } from '../ui/BackupCard'
@@ -22,6 +23,17 @@ export function Perfil() {
     const r = await signOut()
     if (r.ok) { if (mode === 'supabase') wipe() } else setError(r.error)
   }
+  const [meals, setMeals] = useState(state.settings.meals.join('\n'))
+  const [books, setBooks] = useState(String(state.settings.books))
+  function saveMeals() {
+    const list = [...new Set(meals.split('\n').map((m) => m.trim().slice(0, 40)).filter(Boolean))].slice(0, 10)
+    setMeals(list.join('\n'))
+    if (list.join() !== state.settings.meals.join()) set({ meals: list })
+  }
+  function saveBooks() {
+    const n = Math.round(Number(books))
+    if (n >= 1 && n <= 365) { if (n !== state.settings.books) set({ books: n }) } else setBooks(String(state.settings.books))
+  }
   return (
     <>
       <Header title="Perfil" sub={user?.email ?? 'Demonstração local'} />
@@ -33,6 +45,9 @@ export function Perfil() {
             <label className="field">Dormir<input className="input" type="time" value={state.settings.sleep} onChange={(e) => { if (e.target.value) set({ sleep: e.target.value }) }} /></label>
           </div>
           <Pills label="Meta de água por dia" options={[1500, 2000, 2500, 3000].map((n) => ({ value: n, label: `${(n / 1000).toLocaleString('pt-BR')} L` }))} value={state.settings.water} onChange={(water) => set({ water })} />
+          <Pills label="Meta de sono por noite" options={[360, 420, 450, 480, 540].map((n) => ({ value: n, label: formatMinutes(n) }))} value={state.settings.sleepGoal} onChange={(sleepGoal) => set({ sleepGoal })} />
+          <label className="field">Livros por ano<input className="input" type="number" inputMode="numeric" min={1} max={365} value={books} onChange={(e) => setBooks(e.target.value)} onBlur={saveBooks} /></label>
+          <label className="field">Refeições do dia, uma por linha<textarea className="input" rows={4} value={meals} onChange={(e) => setMeals(e.target.value)} onBlur={saveMeals} /></label>
         </section>
         <div className="stack">
           <section className="card stack">

@@ -1,10 +1,13 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { AREA_LABEL, AREAS, type Area } from '../data/types'
+import { AREA_LABEL, AREAS, type Area, type GoalArea } from '../data/types'
 
 export const AREA_COLOR: Record<Area, string> = {
   trabalho: 'var(--sol)', estudo: 'var(--mar)', treino: 'var(--agua)', casa: 'var(--rosa)', leitura: 'var(--lilas)', pessoal: 'var(--verde)',
 }
+export const goalColor = (a: GoalArea) => (a === 'dinheiro' ? 'var(--mar)' : AREA_COLOR[a])
 const PATHS = {
+  metas: 'M5 21V4h12l-2.5 4L17 12H5', dinheiro: 'M3 7h18v12H3zM3 7l12-4v4M16 13h2', saude: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z',
+  leituras: 'M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14', notas: 'M6 3h9l4 4v14H6zM9 12h7M9 16h5', maisareas: 'M5 12h.01M12 12h.01M19 12h.01', menos: 'M5 12h14',
   inicio: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', hoje: 'M4 5h16v15H4zM8 12l3 3 5-6', habitos: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   perfil: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6', mais: 'M12 5v14M5 12h14', ok: 'M4 12l6 6L20 6',
   editar: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', antes: 'M15 5l-7 7 7 7', depois: 'M9 5l7 7-7 7',
@@ -25,8 +28,8 @@ export function Logo() {
   )
 }
 
-/** Círculo de porcentagem. O texto acessível vem de quem usa. */
-export function Ring({ ratio, color, size, font, children }: { ratio: number; color: string; size: number; font: number; children?: ReactNode }) {
+/** Círculo de porcentagem. O texto acessível vem de quem usa. `mark`: traço do ritmo esperado (0 a 1). */
+export function Ring({ ratio, color, size, font, children, mark }: { ratio: number; color: string; size: number; font: number; children?: ReactNode; mark?: number }) {
   const C = 2 * Math.PI * 42
   const r = Math.min(1, Math.max(0, ratio))
   return (
@@ -35,6 +38,7 @@ export function Ring({ ratio, color, size, font, children }: { ratio: number; co
         <circle cx="50" cy="50" r="42" fill="none" stroke="var(--raise)" strokeWidth="11" />
         <circle className="v" cx="50" cy="50" r="42" fill="none" stroke={color} strokeWidth="11" strokeLinecap="round" opacity={r > 0 ? 1 : 0}
           strokeDasharray={`${C * r} ${C}`} transform="rotate(-90 50 50)" />
+        {mark !== undefined && <line x1="50" y1="1" x2="50" y2="16" stroke="var(--text)" strokeWidth="2.5" transform={`rotate(${mark * 360} 50 50)`} />}
       </svg>
       <span className="num" style={{ fontSize: font }}>{children ?? `${Math.round(r * 100)}%`}</span>
     </span>
@@ -76,6 +80,22 @@ export function Pills<T extends string | number>({ label, options, value, onChan
       </div>
     </div>
   )
+}
+/** Opções em grade: no celular, duas por linha do mesmo tamanho (a que sobra ocupa a linha). */
+export function Tiles<T extends string>({ label, hideLabel, options, value, onChange }: { label: string; hideLabel?: boolean; options: readonly { value: T; label: string }[]; value: T | null; onChange(v: T): void }) {
+  return (
+    <div className="field">
+      {!hideLabel && <span aria-hidden="true">{label}</span>}
+      <div className="tiles" role="radiogroup" aria-label={label}>
+        {options.map((o) => (
+          <button key={o.value} type="button" role="radio" aria-checked={o.value === value} className="pill" onClick={() => onChange(o.value)}>{o.label}</button>
+        ))}
+      </div>
+    </div>
+  )
+}
+export function Bar({ ratio, color, mark }: { ratio: number; color: string; mark?: number }) {
+  return <span className="bar" aria-hidden="true"><b style={{ width: `${Math.min(1, Math.max(0, ratio)) * 100}%`, background: color }} />{mark !== undefined && <u style={{ left: `${mark * 100}%` }} />}</span>
 }
 export const AreaPills = ({ value, onChange }: { value: Area; onChange(a: Area): void }) => (
   <Pills label="Área" options={AREAS.map((a) => ({ value: a, label: AREA_LABEL[a] }))} value={value} onChange={onChange} />

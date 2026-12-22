@@ -2,13 +2,13 @@
 /// <reference types="node" />
 import { PGlite } from '@electric-sql/pglite'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { beforeAll, expect, it } from 'vitest'
 import { exportAccount } from './backup'
 import { apply } from './changes'
-import { newHabit, newTask } from './make'
+import { newBook, newGoal, newHabit, newTask, newWorkout } from './make'
 import { SupabaseRemote } from './remote'
-import type { Change } from './types'
+import { DEFAULT_SETTINGS, EMPTY, type Change } from './types'
 
 /**
  * Roda o SupabaseRemote contra a migração real, com RLS e permissões, num Postgres
@@ -69,7 +69,7 @@ beforeAll(async () => {
     create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
     grant execute on function auth.uid() to anon, authenticated;`)
   await db.exec(readFileSync('scripts/base-raiz.sql', 'utf8'))
-  await db.exec(readFileSync('supabase/migrations/20261222010000_life_base.sql', 'utf8'))
+  for (const f of readdirSync('supabase/migrations').sort()) await db.exec(readFileSync(`supabase/migrations/${f}`, 'utf8'))
   await db.exec(`insert into auth.users values ('${A}'), ('${B}')`)
 }, 60_000)
 
@@ -78,30 +78,45 @@ it('tudo que a tela muda chega ao banco igual, e a outra conta não vê nada', a
   const day = '2027-01-05'
   const task = newTask({ title: 'Dentista', dueOn: day, dueTime: '15:00', duration: 60, area: 'pessoal' })
   const habit = newHabit({ name: 'Treinar', area: 'treino', goal: 4, days: [1, 2, 4, 6], time: '18:30', duration: 60, startsOn: day })
+  const goal = newGoal({ title: 'Treinar 160 vezes', area: 'treino', source: 'habito', habitId: habit.id, target: 160, startsOn: '2026-06-01', dueOn: '2027-12-31' })
+  const workout = newWorkout({ name: 'Costas', exercises: ['Remada'], days: [1, 4], habitId: habit.id })
+  const book = newBook({ title: 'Dom Casmurro', author: 'Machado de Assis', pages: 200 })
+  const note = { id: crypto.randomUUID(), title: '', body: '', updatedAt: '' }
   const changes: Change[] = [
     { t: 'task.add', task }, { t: 'task.add', task },
     { t: 'task.set', id: task.id, patch: { title: 'Dentista novo', focus: 25, postponed: 1, notes: 'levar exame' } },
     { t: 'habit.add', habit }, { t: 'habit.set', id: habit.id, patch: { goal: 3, days: [1, 3, 5] } },
     { t: 'log', habitId: habit.id, day, status: 'feito' }, { t: 'log', habitId: habit.id, day, status: 'pulado' },
     { t: 'log', habitId: habit.id, day: '2027-01-04', status: 'feito' }, { t: 'log', habitId: habit.id, day: '2027-01-04', status: null },
+    { t: 'add', list: 'goals', item: goal }, { t: 'add', list: 'goals', item: goal }, { t: 'set', list: 'goals', id: goal.id, patch: { target: 160.5, nextStep: 'Treinar perna' } },
+    { t: 'add', list: 'workouts', item: workout }, { t: 'set', list: 'workouts', id: workout.id, patch: { exercises: ['Remada, curvada', 'Puxada "alta"'] } },
+    { t: 'wlog', workoutId: workout.id, day, log: { done: ['Remada, curvada'], completed: false } }, { t: 'wlog', workoutId: workout.id, day: '2027-01-04', log: { done: [], completed: true } }, { t: 'wlog', workoutId: workout.id, day: '2027-01-04', log: null },
+    { t: 'day', day, patch: { sleep: 450 } }, { t: 'day', day, patch: { meals: ['Almoço'] } },
+    { t: 'add', list: 'books', item: book }, { t: 'set', list: 'books', id: book.id, patch: { page: 200, status: 'lido', finishedOn: day } },
+    { t: 'add', list: 'notes', item: note }, { t: 'set', list: 'notes', id: note.id, patch: { title: 'Ideias', body: 'linha 1\nlinha 2', updatedAt: 'x' } }, { t: 'set', list: 'notes', id: note.id, patch: { updatedAt: 'y' } },
     { t: 'water', day, ml: 250 }, { t: 'water', day, ml: 750 },
-    { t: 'settings', settings: { wake: '06:00', sleep: '22:30', water: 2500 } }, { t: 'settings', settings: { wake: '06:15', sleep: '22:30', water: 2500 } },
+    { t: 'settings', settings: { ...DEFAULT_SETTINGS, wake: '06:00', sleep: '22:30', water: 2500 } }, { t: 'settings', settings: { wake: '06:15', sleep: '22:30', water: 2500, sleepGoal: 450, meals: ['Almoço', 'Jantar'], books: 6 } },
   ]
   let local = await a.pull(day)
   for (const c of changes) { await a.push(c); local = apply(local, c) }
   const remote = await a.pull(day)
-  const clean = (s: typeof local) => ({ ...s, tasks: s.tasks.map((t) => ({ ...t, createdAt: '' })) })
+  const clean = (s: typeof local) => ({ ...s, tasks: s.tasks.map((t) => ({ ...t, createdAt: '' })), notes: s.notes.map((n) => ({ ...n, updatedAt: '' })) })
   expect(clean(remote)).toEqual(clean(local))
 
   const b = new SupabaseRemote(client(B))
-  expect(await b.pull(day)).toMatchObject({ tasks: [], habits: [], logs: {}, water: {} })
+  expect(await b.pull(day)).toEqual({ ...EMPTY })
   await b.push({ t: 'task.set', id: task.id, patch: { title: 'invadido' } })
   await b.push({ t: 'task.del', id: task.id })
   await expect(b.push({ t: 'log', habitId: habit.id, day, status: 'feito' })).rejects.toMatchObject({ kind: 'recusada' })
-  expect((await a.pull(day)).tasks[0].title).toBe('Dentista novo')
+  await b.push({ t: 'set', list: 'notes', id: note.id, patch: { body: 'invadido' } }); await b.push({ t: 'del', list: 'goals', id: goal.id })
+  await expect(b.push({ t: 'add', list: 'goals', item: { ...goal, id: crypto.randomUUID() } })).rejects.toMatchObject({ kind: 'recusada' })
+  await expect(b.push({ t: 'wlog', workoutId: workout.id, day, log: { done: [], completed: true } })).rejects.toMatchObject({ kind: 'recusada' })
+  const after = await a.pull(day)
+  expect(after.tasks[0].title).toBe('Dentista novo'); expect(after.notes[0].body).toBe('linha 1\nlinha 2'); expect(after.goals).toHaveLength(1)
 
   await a.push({ t: 'habit.del', id: habit.id }); await a.push({ t: 'task.del', id: task.id })
-  expect(await a.pull(day)).toMatchObject({ tasks: [], habits: [], logs: {} })
+  // meta e treino ligados ao hábito excluído continuam, sem o vínculo
+  expect(await a.pull(day)).toMatchObject({ tasks: [], habits: [], logs: {}, goals: [{ title: 'Treinar 160 vezes', habitId: null }], workouts: [{ habitId: null }] })
 })
 it('valor fora da regra é recusado, não fica tentando para sempre', async () => {
   await expect(new SupabaseRemote(client(A)).push({ t: 'water', day: '2027-01-05', ml: 99999 })).rejects.toMatchObject({ kind: 'recusada' })

@@ -1,0 +1,165 @@
+/// <reference types="node" />
+import type { PGlite } from '@electric-sql/pglite'
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
+import { MemoryRouter } from 'react-router'
+import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { AppRoutes } from './App'
+import { AuthProvider } from './auth/AuthProvider'
+import { loadMonth, monthTotals, saveOnce } from './data/money'
+import { addDays, today as deviceToday } from './lib/dates'
+import { suggestInvoiceMonth } from './raiz/financeiro/domain/card'
+import { FinanceService } from './raiz/financeiro/service'
+import { addUser, createTestDb, RAIZ, TestClient } from './test/pgSupabase'
+
+/**
+ * Dinheiro sobre as migrações REAIS do Raiz, num Postgres em memória com RLS.
+ * Roda quando a pasta do Raiz está ao lado (../2027) ou em RAIZ_MIGRATIONS.
+ */
+const A = '11111111-1111-1111-1111-111111111111'
+const B = '22222222-2222-2222-2222-222222222222'
+const today = deviceToday()
+const month = today.slice(0, 7)
+const text = (s: string | null | undefined) => (s ?? '').replace(/\s/g, ' ')
+
+describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
+  let db: PGlite; let a: TestClient; let s: FinanceService
+  let bb = ''; let pic = ''; let card = ''
+  beforeAll(async () => {
+    db = await createTestDb()
+    await addUser(db, A, 'ana@exemplo.com'); await addUser(db, B, 'b@exemplo.com')
+    a = new TestClient(db, A); s = new FinanceService(a.asSupabase())
+    const ref = addDays(`${month}-01`, -1)
+    bb = await s.createAccount({ name: 'Banco do Brasil', bank: 'BB', initialBalanceCents: 100000, referenceDate: ref })
+    pic = await s.createAccount({ name: 'PicPay', bank: 'PicPay', initialBalanceCents: 0, referenceDate: ref })
+    await s.createCard({ name: 'BB Visa', bank: 'BB', accountId: bb, hasCredit: true, closingDay: 8, dueDay: 16, paymentAccountId: bb, limitCents: 250000 })
+    card = (await s.cards())[0].id
+    await s.createPiggy({ name: 'Emergência', accountId: null, goalCents: 100000, goalDate: null, monthlyPlanCents: 0, initialBalanceCents: 0, referenceDate: ref })
+  }, 120_000)
+  beforeEach(() => {
+    window.scrollTo = vi.fn() as never
+    window.matchMedia = vi.fn(() => ({ matches: false })) as never
+    HTMLDialogElement.prototype.showModal = function () { this.open = true }
+    HTMLDialogElement.prototype.close = function () { this.open = false }
+  })
+  const open = (path: string, client = a) => {
+    render(<MemoryRouter initialEntries={[path]}><AuthProvider client={client.asSupabase()}><AppRoutes /></AuthProvider></MemoryRouter>)
+    return userEvent.setup()
+  }
+  const launch = async (u: ReturnType<typeof userEvent.setup>, kind: string) => {
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Novo lançamento' })).toBeEnabled())
+    await u.click(screen.getByRole('button', { name: 'Novo lançamento' }))
+    const d = within(screen.getByRole('dialog', { name: 'Novo lançamento' }))
+    await u.click(d.getByRole('radio', { name: kind }))
+    return d
+  }
+
+  it('lança pela tela os sete tipos, com conferência nos que movem dinheiro', async () => {
+    const u = open('/dinheiro')
+    let d = await launch(u, 'Receita')
+    await u.type(d.getByLabelText('Valor'), '2.000,00'); await u.type(d.getByLabelText('Descrição'), 'Salário')
+    await u.click(d.getByRole('button', { name: 'Salvar lançamento' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    d = await launch(u, 'Despesa')
+    await u.click(d.getByRole('button', { name: 'Salvar lançamento' }))
+    expect(d.getByRole('alert')).toHaveTextContent('Digite o valor')
+    await u.type(d.getByLabelText('Valor'), '45,90'); await u.type(d.getByLabelText('Descrição'), 'Feira')
+    await u.click(d.getByRole('button', { name: 'Salvar lançamento' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    d = await launch(u, 'Transferência')
+    await u.type(d.getByLabelText('Valor'), '600'); await u.click(within(d.getByRole('radiogroup', { name: 'Para' })).getByRole('radio', { name: 'PicPay' }))
+    await u.click(d.getByRole('button', { name: 'Conferir' }))
+    expect(d.getByText(/^Confira: /)).toHaveTextContent('de Banco do Brasil para PicPay')
+    expect((await s.transactions(today, today)).filter((t) => t.kind === 'transferencia')).toHaveLength(0)
+    await u.click(d.getByRole('button', { name: 'Confirmar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    d = await launch(u, 'Compra no crédito')
+    await u.type(d.getByLabelText('Valor'), '100'); await u.type(d.getByLabelText('Descrição'), 'Fone')
+    await u.clear(d.getByLabelText('Parcelas')); await u.type(d.getByLabelText('Parcelas'), '3')
+    await u.click(d.getByRole('radio', { name: 'Lazer' }))
+    await u.click(d.getByRole('button', { name: 'Conferir' }))
+    expect(text(d.getByText(/^Confira: /).textContent)).toContain('em 3 parcelas, a 1ª de R$ 33,34'); expect(text(d.getByText(/^Confira: /).textContent)).toContain('Sobra R$ 2.400,00 de limite')
+    await u.click(d.getByRole('button', { name: 'Confirmar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    d = await launch(u, 'Pagar fatura')
+    await waitFor(() => expect(d.getByLabelText('Valor')).toHaveValue('33,34'))
+    await u.click(d.getByRole('button', { name: 'Conferir' })); await u.click(d.getByRole('button', { name: 'Confirmar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    d = await launch(u, 'Guardar')
+    await u.type(d.getByLabelText('Valor'), '250'); await u.click(d.getByRole('button', { name: 'Conferir' })); await u.click(d.getByRole('button', { name: 'Confirmar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    d = await launch(u, 'Resgatar')
+    await u.type(d.getByLabelText('Valor'), '300'); await u.click(d.getByRole('button', { name: 'Conferir' }))
+    expect(text(d.getByRole('alert').textContent)).toBe('Emergência tem R$ 250,00.')
+    await u.clear(d.getByLabelText('Valor')); await u.type(d.getByLabelText('Valor'), '50')
+    await u.click(d.getByRole('button', { name: 'Conferir' })); await u.click(d.getByRole('button', { name: 'Confirmar' }))
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+    // BB: 1000 + 2000 − 45,90 − 600 − 33,34 − 250 + 50
+    const b = await s.balances(today)
+    expect(b.find((x) => x.accountId === bb)!.grossCents).toBe(212076); expect(b.find((x) => x.accountId === pic)!.grossCents).toBe(60000)
+    expect((await s.piggies(today))[0].balanceCents).toBe(20000)
+    const [fone] = await s.purchases(card)
+    expect(fone.installments.map((i) => i.amountCents)).toEqual([3334, 3333, 3333]); expect(fone.installments[0].invoiceMonth.slice(0, 7)).toBe(suggestInvoiceMonth({ closingDay: 8, dueDay: 16 }, today))
+  }, 60_000)
+
+  it('o total de saídas é o mesmo das despesas por banco do Raiz', async () => {
+    const [fone] = await s.purchases(card)
+    for (const m of [month, fone.installments[0].invoiceMonth.slice(0, 7)]) {
+      const mine = monthTotals(await loadMonth(s, a.asSupabase(), m, today), today)
+      const raiz = (await s.expensesByBank(`${m}-01`, today)).reduce((x, e) => x + e.totalCents, 0)
+      expect(mine.outCents).toBe(raiz)
+    }
+    const m2 = monthTotals(await loadMonth(s, a.asSupabase(), fone.installments[1].invoiceMonth.slice(0, 7), today), today)
+    expect(m2.categories).toContainEqual({ name: 'Lazer', cents: 3333 })
+  })
+
+  it('resposta perdida não duplica nem mostra erro à toa', async () => {
+    const id = crypto.randomUUID(); const tx = { kind: 'despesa' as const, accountId: pic, amountCents: 1000, occurredOn: today, description: 'Lanche' }
+    a.failNextWrite('after'); await saveOnce(s, id, { tx })
+    await saveOnce(s, id, { tx })
+    expect((await s.transactions(today, today)).filter((t) => t.description === 'Lanche')).toHaveLength(1)
+    a.failNextWrite('before'); await expect(saveOnce(s, crypto.randomUUID(), { tx })).rejects.toThrow()
+    await s.deleteTransaction(id)
+  })
+
+  it('Lançamentos: editar e excluir pedem o que o Raiz pede', async () => {
+    const u = open('/dinheiro/lancamentos')
+    await u.click(await screen.findByRole('button', { name: 'Editar Feira' }))
+    const v = screen.getByLabelText('Valor'); await u.clear(v); await u.type(v, '50'); await u.click(screen.getByRole('button', { name: 'Salvar' }))
+    await waitFor(async () => expect((await s.transactions(today, today)).find((t) => t.description === 'Feira')?.amountCents).toBe(5000))
+    // a compra tem fatura paga: o banco recusa e a tela explica
+    await u.click(await screen.findByRole('button', { name: 'Excluir: Fone' })); await u.click(screen.getByRole('button', { name: 'Confirmar exclusão: Fone' }))
+    expect(await screen.findByRole('alert')).toHaveTextContent('Exclua ou reduza o pagamento da fatura')
+    await u.click(screen.getByRole('button', { name: 'Excluir: Feira' })); await u.click(screen.getByRole('button', { name: 'Confirmar exclusão: Feira' }))
+    await waitFor(() => expect(screen.queryByText('Feira')).toBeNull())
+  }, 30_000)
+
+  it('Contas, Reservas e Projeção mostram os mesmos números; anotar abre o lançamento pronto', async () => {
+    const u = open('/dinheiro/contas')
+    expect(await screen.findByText(/^Limite usado/)).toBeInTheDocument(); expect(text(document.body.textContent)).toContain('R$ 66,66 de R$ 2.500,00')
+    await u.click(screen.getByRole('link', { name: 'Reservas' })); expect(await screen.findByRole('heading', { name: 'Emergência' })).toBeInTheDocument(); expect(screen.getByText('20%')).toBeInTheDocument()
+    await u.click(screen.getByRole('link', { name: 'Projeção' })); expect(await screen.findByRole('table')).toBeInTheDocument(); expect(screen.getAllByRole('row')).toHaveLength(7)
+    await u.type(screen.getByRole('textbox', { name: 'Anotar' }), 'uber 23,50{Enter}')
+    const d = within(await screen.findByRole('dialog', { name: 'Novo lançamento' }))
+    expect(d.getByLabelText('Valor')).toHaveValue('23,50'); expect(d.getByLabelText('Descrição')).toHaveValue('Uber'); expect(d.getByRole('radio', { name: 'Transporte' })).toBeChecked()
+    await u.click(d.getByRole('button', { name: 'Cancelar' })); await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+    // meta ligada ao dinheiro guardado
+    await u.click(screen.getAllByRole('link', { name: 'Metas' })[0]); await u.click(screen.getByRole('button', { name: 'Nova meta' }))
+    const g = within(screen.getByRole('dialog', { name: 'Nova meta' }))
+    await u.type(g.getByLabelText('Meta'), 'Reserva'); await u.click(g.getByRole('radio', { name: 'Dinheiro guardado' })); await u.type(g.getByLabelText(/Quero chegar em/), '1.000'); await u.click(g.getByRole('button', { name: 'Salvar' }))
+    await waitFor(() => expect(text(document.body.textContent)).toContain('R$ 200,00 de R$ 1.000,00'))
+  }, 30_000)
+
+  it('outra conta não vê nada', async () => {
+    cleanup(); localStorage.clear()
+    open('/dinheiro', new TestClient(db, B))
+    expect(await screen.findByRole('heading', { name: 'Nenhuma conta cadastrada' })).toBeInTheDocument()
+  })
+})

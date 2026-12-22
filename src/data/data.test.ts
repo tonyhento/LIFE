@@ -4,7 +4,9 @@ import { capture } from './capture'
 import { dayItems, monthRatio, moment, progress, slices, weekRatio } from './day'
 import { classify, columns, RemoteError, type Remote } from './remote'
 import { LifeStore } from './store'
-import { EMPTY, logKey, type Change, type Habit, type LifeState, type Task } from './types'
+import { activeGoals, expected, goalsAverage, goalView, trainingWeek, turnPages } from './areas'
+import { newBook, newGoal, newWorkout } from './make'
+import { DEFAULT_SETTINGS, EMPTY, logKey, type Change, type Habit, type LifeState, type Task } from './types'
 import { addDays, dayOfYear, weekStart } from '../lib/dates'
 import { safeRedirect } from '../lib/redirect'
 import { readSupabaseEnv } from '../lib/env'
@@ -79,13 +81,24 @@ describe('dia', () => {
 })
 
 describe('mudanças', () => {
-  const s = state({ tasks: [task()], habits: [habit()], logs: { 'h1|2027-01-05': 'feito' }, water: { '2027-01-05': 250 } })
+  const goal = newGoal({ id: 'g1', title: 'Treinar 160 vezes', source: 'habito', habitId: 'h1', target: 160, startsOn: '2027-01-01', dueOn: '2027-12-31' })
+  const workout = newWorkout({ id: 'w1', name: 'Costas', exercises: ['Remada', 'Puxada'], habitId: 'h1' })
+  const book = newBook({ id: 'b1', title: 'Dom Casmurro', pages: 200, page: 195 })
+  const note = { id: 'n1', title: 'Ideias', body: 'texto', updatedAt: '2027-01-01T00:00:00Z' }
+  const s = state({ tasks: [task()], habits: [habit()], logs: { 'h1|2027-01-05': 'feito' }, water: { '2027-01-05': 250 }, goals: [goal], workouts: [workout], books: [book], notes: [note],
+    workoutLogs: { 'w1|2027-01-05': { done: ['Remada'], completed: false } }, days: { '2027-01-05': { sleep: 450, meals: ['Almoço'] } } })
   const all: Change[] = [
     { t: 'task.add', task: task({ id: 'x' }) }, { t: 'task.set', id: 't1', patch: { title: 'Z', doneAt: 'agora' } }, { t: 'task.del', id: 't1' },
     { t: 'habit.set', id: 'h1', patch: { goal: 2 } }, { t: 'habit.del', id: 'h1' }, { t: 'log', habitId: 'h1', day: '2027-01-05', status: null },
     { t: 'log', habitId: 'h1', day: '2027-01-06', status: 'feito' }, { t: 'water', day: '2027-01-05', ml: 900 },
-    { t: 'settings', settings: { wake: '07:00', sleep: '22:00', water: 3000 } },
+    { t: 'settings', settings: { ...DEFAULT_SETTINGS, wake: '07:00', sleep: '22:00', water: 3000, meals: ['Almoço'] } },
   ]
+  all.push(
+    { t: 'set', list: 'goals', id: 'g1', patch: { progress: 3, title: 'X' } }, { t: 'del', list: 'goals', id: 'g1' }, { t: 'del', list: 'workouts', id: 'w1' },
+    { t: 'add', list: 'books', item: newBook({ title: 'Outro' }) }, { t: 'set', list: 'notes', id: 'n1', patch: { body: 'novo' } },
+    { t: 'wlog', workoutId: 'w1', day: '2027-01-05', log: null }, { t: 'wlog', workoutId: 'w1', day: '2027-01-06', log: { done: [], completed: true } },
+    { t: 'day', day: '2027-01-05', patch: { sleep: null } },
+  )
   it.each(all.map((c) => [c.t, c] as const))('desfazer %s volta ao que era', (_, c) => {
     expect(undo(s, c).reduce(apply, apply(s, c))).toEqual(s)
   })
@@ -193,4 +206,61 @@ describe('fronteiras', () => {
     expect(readSupabaseEnv({ VITE_SUPABASE_URL: 'https://x.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_secret_abc' }).status).toBe('invalid')
     expect(readSupabaseEnv({ VITE_SUPABASE_URL: 'https://x.supabase.co', VITE_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_abc' }).status).toBe('ok')
   })
+})
+
+describe('metas, saúde e leituras', () => {
+  const goal = newGoal({ id: 'g', title: 'Estudar', target: 200, progress: 50, unit: 'horas', startsOn: '2027-01-01', dueOn: '2027-12-31' })
+  it('compara o andamento com o ritmo do prazo', () => {
+    expect(expected(goal, '2026-12-22')).toBe(0); expect(expected(goal, '2028-01-05')).toBe(1)
+    const v = (p: object, day = '2027-07-02', saved: number | null = null, s = EMPTY) => goalView(s, { ...goal, ...p }, day, saved)
+    expect(v({})).toMatchObject({ value: 50, ratio: 0.25, text: '50 de 200 horas', pace: '50 horas atrás do ritmo' })
+    expect(v({ progress: 100 }).pace).toBe('No ritmo'); expect(v({ progress: 150 }).pace).toBe('À frente do ritmo'); expect(v({ progress: 200 }).pace).toBe('Concluída')
+    expect(v({}, '2026-12-22').pace).toBe('Ainda não começou')
+    expect(v({ source: 'guardado', target: 5000 }, '2027-07-02', 115061).text.replace(/\s/g, ' ')).toBe('R$ 1.150,61 de R$ 5.000,00')
+    // sem resposta do Financeiro não finge que é zero
+    expect(v({ source: 'guardado' })).toMatchObject({ value: null, pace: '' })
+    const s = { ...EMPTY, logs: { 'h|2027-02-01': 'feito' as const, 'h|2027-02-02': 'pulado' as const, 'h|2026-12-31': 'feito' as const, 'x|2027-02-01': 'feito' as const }, books: [newBook({ title: 'a', status: 'lido', finishedOn: '2027-03-01' }), newBook({ title: 'b', status: 'lido', finishedOn: '2026-03-01' })] }
+    expect(v({ source: 'habito', habitId: 'h' }, '2027-07-02', null, s).value).toBe(1); expect(v({ source: 'livros' }, '2027-07-02', null, s).value).toBe(1)
+  })
+  it('média limita cada meta a 100% e ignora as sem número', () => {
+    const views = [{ ...goal, progress: 400 }, { ...goal, progress: 0 }, { ...goal, source: 'guardado' as const }].map((g) => goalView(EMPTY, g, '2027-07-02', null))
+    expect(goalsAverage(views)).toMatchObject({ ratio: 0.5, count: 2 })
+    expect(activeGoals({ ...EMPTY, goals: [{ ...goal, archived: true }] })).toEqual([])
+  })
+  it('treinos da semana e páginas', () => {
+    const w = newWorkout({ id: 'w', name: 'A', exercises: ['x'], days: [1, 4] })
+    expect(trainingWeek({ ...EMPTY, workouts: [w], workoutLogs: { 'w|2027-01-04': { done: ['x'], completed: true }, 'w|2027-01-05': { done: [], completed: false }, 'w|2026-12-30': { done: ['x'], completed: true } } }, '2027-01-05')).toEqual({ done: 1, planned: 2 })
+    const b = newBook({ title: 'a', pages: 100, page: 95 })
+    expect(turnPages(b, 3, '2027-01-05')).toEqual({ page: 98 }); expect(turnPages(b, 10, '2027-01-05')).toEqual({ page: 100, status: 'lido', finishedOn: '2027-01-05' })
+  })
+  it('nota escrita sem internet guarda só a última versão na fila', async () => {
+    const remote = new FakeRemote(); remote.mode = 'rede'; const s = new LifeStore('n', remote)
+    s.change({ t: 'add', list: 'notes', item: { id: 'n1', title: '', body: '', updatedAt: '' } })
+    for (const body of ['a', 'ab', 'abc']) s.change({ t: 'set', list: 'notes', id: 'n1', patch: { title: '', body, updatedAt: body } })
+    await s.sync(); expect(s.getView().pending).toBe(2)
+    remote.mode = 'ok'; await s.sync(); expect(remote.db.notes[0].body).toBe('abc')
+  })
+  it('cópia de uma versão antiga do app abre com os padrões novos', () => {
+    localStorage.setItem('life:velho:copia', JSON.stringify({ tasks: [], habits: [], logs: {}, water: {}, settings: { wake: '05:00', sleep: '22:00', water: 1500 } }))
+    expect(new LifeStore('velho', new FakeRemote()).getView().state).toMatchObject({ goals: [], notes: [], settings: { wake: '05:00', sleepGoal: 480, books: 12 } })
+  })
+  it('depois de sair, uma nota aberta não volta para o aparelho', () => {
+    const s = new LifeStore('saiu', new FakeRemote()); s.wipe(); s.change({ t: 'add', list: 'notes', item: { id: 'n', title: 'x', body: '', updatedAt: '' } })
+    expect(Object.keys(localStorage).filter((k) => k.startsWith('life:saiu'))).toEqual([])
+  })
+})
+
+describe('anotar nas áreas novas', () => {
+  const c = (t: string) => capture(t, '2027-01-05')
+  it.each([
+    ['mercado 45,90', 'despesa', '45,90', 'Mercado', 'Mercado'], 
+    ['recebi 200', 'receita', '200', '', 'Outros'], ['guardar 50', 'guardar', '50', 'Guardar', 'Outros'], ['fone no cartão R$ 300', 'compra', '300', 'Fone', 'Outros'],
+    ['pagar fatura 150,37', 'fatura', '150,37', 'Pagar fatura', 'Outros'], ['uber 23 reais', 'despesa', '23', 'Uber', 'Transporte'],
+  ])('%s', (t, launch, value, text, category) => {
+    expect(c(t)).toEqual({ kind: 'money', launch, value, text, category })
+  })
+  it('número solto não vira dinheiro', () => {
+    for (const t of ['estudar capítulo 3', 'mercado sábado', 'dentista 15h', 'pagar luz 10/12', 'paguei luz 10/12', 'treino 45 min', 'reunião 15:30']) expect(c(t)?.kind).toBe('task')
+  })
+  it('sono e páginas', () => { expect(c('dormi 7h30')).toEqual({ kind: 'sleep', minutes: 450 }); expect(c('dormi 8')).toEqual({ kind: 'sleep', minutes: 480 }); expect(c('li 12')).toEqual({ kind: 'pages', n: 12 }) })
 })
