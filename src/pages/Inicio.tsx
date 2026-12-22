@@ -33,7 +33,7 @@ export function Inicio() {
   ]
   return (
     <>
-      <Header title={first ? `${hello}, ${first}` : hello} sub={`${longDate(today)}. Dia ${y.day} de ${y.total}`} />
+      <Header title={first ? `${hello}, ${first}` : hello} sub={<><span className="wide">{longDate(today)}. </span>Dia {y.day} de {y.total}</>} />
       <div className="stack home">
         <section className="card hero" aria-label="Seu dia">
           <DayClock items={items} settings={state.settings} now={now} done={p.done} total={p.total} onPick={dialogs.edit} />

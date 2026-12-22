@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { useLife } from '../data/LifeProvider'
 import type { SyncStatus } from '../data/store'
 import { isTestDatabase } from '../lib/env'
@@ -6,7 +7,7 @@ import { Capture } from '../ui/Capture'
 const TEXT: Record<SyncStatus, string> = {
   local: 'Só neste navegador', sincronizando: 'Sincronizando', ok: 'Sincronizado', offline: 'Sem conexão', esquema: 'Falta atualizar o banco', erro: 'Erro ao sincronizar',
 }
-export function Header({ title, sub }: { title: string; sub?: string }) {
+export function Header({ title, sub }: { title: string; sub?: ReactNode }) {
   const { status, pending, sync } = useLife()
   const wait = pending > 0 && status !== 'sincronizando' ? `. ${pending} para enviar` : ''
   return (
