@@ -1,26 +1,28 @@
-import { Link } from 'react-router'
+import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../auth/context'
-import { goalsAverage, noteTitle, reading, recentNotes } from '../data/areas'
-import { dayItems, habitItem, overdue, progress, todayHabits } from '../data/day'
+import { goalsAverage, nights, noteTitle, reading, recentNotes } from '../data/areas'
+import { activeHabits, dayItems, overdue, progress, todayHabits } from '../data/day'
 import { useLife } from '../data/LifeProvider'
 import { useMoney, useMoneyData } from '../data/MoneyProvider'
 import { loadTotals } from '../data/money'
 import { logKey } from '../data/types'
 import { useGoals } from '../data/useGoals'
-import { dayOfYear, longDate, monthName } from '../lib/dates'
+import { dayOfYear, formatMinutes, longDate, monthName } from '../lib/dates'
 import { DayClock } from '../ui/DayClock'
-import { useHealth } from '../ui/Health'
+import { GoalList } from '../ui/GoalList'
+import { HabitWeek } from '../ui/HabitWeek'
 import { ItemRow } from '../ui/ItemRow'
-import { areaColor, Bar, Icon, Ring } from '../ui/kit'
+import { Nights } from '../ui/Nights'
+import { Bar, Icon, Ring } from '../ui/kit'
 import { useDialogs } from '../ui/useDialogs'
-import { liters, Water } from '../ui/Water'
-import { Totals } from './Dinheiro'
+import { Cups, liters } from '../ui/Water'
+import { SpendList, Totals } from './Dinheiro'
 import { Header } from './Header'
 import { pageText } from './Leituras'
 
 export function Inicio() {
   const { state, today, now } = useLife()
-  const health = useHealth()
+  const navigate = useNavigate()
   const { user } = useAuth()
   const dialogs = useDialogs()
   const items = dayItems(state, today)
@@ -33,6 +35,9 @@ export function Inicio() {
   const y = dayOfYear(today)
   const goals = useGoals()
   const avg = goalsAverage(goals)
+  const years = [...new Set(goals.map((v) => v.goal.dueOn.slice(0, 4)))]
+  const all = activeHabits(state)
+  const slept = nights(state, today).flatMap((n) => (n.minutes === null ? [] : [n.minutes]))
   const book = reading(state)[0]
   const notes = recentNotes(state).slice(0, 3)
   const hello = now < 5 * 60 || now >= 18 * 60 ? 'Boa noite' : now < 12 * 60 ? 'Bom dia' : 'Boa tarde'
@@ -50,7 +55,7 @@ export function Inicio() {
         <section className="card hero" aria-label="Seu dia">
           <DayClock items={items} settings={state.settings} now={now} done={p.done} total={p.total} onPick={dialogs.edit} />
           <div>
-            <div className="cardhead"><h2>Seu dia</h2><Link className="btn quiet" to="/hoje">Ver tudo</Link></div>
+            <div className="cardhead"><h2 className="dothead">Seu dia</h2><Link className="btn quiet" to="/hoje">Ver tudo</Link></div>
             {late > 0 && <Link to="/hoje" className="muted" style={{ display: 'block', padding: '8px 0' }}>{late === 1 ? '1 tarefa atrasada' : `${late} tarefas atrasadas`} de outros dias</Link>}
             {items.length === 0
               ? <div style={{ marginTop: 8 }}><p className="muted">Nada marcado para hoje. Cada tarefa com horário vira uma fatia do círculo.</p>
@@ -67,46 +72,36 @@ export function Inicio() {
             return x.to[0] === '#' ? <a key={x.t} className="card ringcard" href={x.to}>{body}</a> : <Link key={x.t} className="card ringcard" to={x.to}>{body}</Link>
           })}
         </nav>
-        <div className="half">
+        <div className="half even">
           <section className="card">
-            <div className="cardhead"><h2>Hábitos de hoje</h2><Link className="btn quiet" to="/habitos">Abrir</Link></div>
-            {habits.length === 0
+            <div className="cardhead"><h2 className="dothead">Hábitos da semana</h2><Link className="btn quiet" to="/habitos">Ver tudo</Link></div>
+            {all.length === 0
               ? <div style={{ marginTop: 6 }}><p className="muted">Comece com um ou dois. Dá para aumentar depois.</p>
                 <button type="button" className="btn" style={{ marginTop: 14 }} onClick={() => dialogs.habit(null)}><Icon name="mais" />&nbsp;Novo hábito</button></div>
-              : <div className="stack" style={{ gap: 8, marginTop: 10 }}>
-                {habits.map((h) => {
-                  const on = state.logs[logKey(h.id, today)] === 'feito'
-                  return (
-                    <button key={h.id} type="button" role="checkbox" aria-checked={on} className="today-habit"
-                      onClick={() => health.toggle(habitItem(state, h, today), today, !on, on ? 'Hábito desmarcado' : 'Hábito marcado')}>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><span className="dot" style={{ background: on ? 'var(--ink)' : areaColor(h.area) }} />{h.name}</span>
-                      <span>{on ? 'feito' : ''}</span>
-                    </button>
-                  )
-                })}
-              </div>}
+              : <HabitWeek mini habits={all.slice(0, 6)} onEdit={dialogs.habit} />}
           </section>
-          <div id="agua" style={{ scrollMarginTop: 20 }}><Water /></div>
-        </div>
-        <div className="half">
           <section className="card">
-            <div className="cardhead"><h2>Metas</h2><Link className="btn quiet" to="/metas">Abrir</Link></div>
+            <div className="cardhead"><h2 className="dothead">{years.length === 1 ? `Metas ${years[0]}` : 'Metas'}</h2><Link className="btn quiet" to="/metas">Ver tudo</Link></div>
             {goals.length === 0 ? <p className="muted">O que você quer alcançar aparece aqui.</p>
-              : <div className="stack" style={{ gap: 18, marginTop: 8 }}>{goals.slice(0, 5).map((v) => (
-                <div key={v.goal.id}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 9 }}><span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{v.goal.title}</span><span className="muted">{v.value === null ? '' : `${Math.round(Math.min(1, v.ratio) * 100)}%`}</span></div><Bar ratio={v.ratio} color={areaColor(v.goal.area)} /></div>
-              ))}</div>}
+              : <GoalList views={goals.slice(0, 4)} onOpen={(goal) => void navigate('/metas', { state: { goal } })} />}
           </section>
-          <div className="stack">
-            <MoneyCard />
-            <section className="card">
-              <div className="cardhead"><h2>Lendo agora</h2><Link className="btn quiet" to="/leituras">Abrir</Link></div>
-              {book ? <><p style={{ fontWeight: 600 }}>{book.title}</p>{book.pages && <div style={{ margin: '12px 0 8px' }}><Bar ratio={book.page / book.pages} color="var(--lilas)" /></div>}<p className="muted">{pageText(book)}</p></> : <p className="muted">Nenhum livro aberto.</p>}
-            </section>
-            <section className="card">
-              <div className="cardhead"><h2>Notas recentes</h2><Link className="btn quiet" to="/notas">Abrir</Link></div>
-              {notes.length ? <div>{notes.map((n) => <Link key={n.id} className="noteitem" style={{ margin: '0 -14px' }} to={`/notas/${n.id}`}><b>{noteTitle(n)}</b></Link>)}</div> : <p className="muted">Nenhuma nota ainda.</p>}
-            </section>
-          </div>
+          <MoneyCard />
+          <section className="card" id="agua" style={{ scrollMarginTop: 20 }}>
+            <div className="cardhead"><h2 className="dothead">Saúde</h2><Link className="btn quiet" to="/saude">Ver tudo</Link></div>
+            <p className="muted"><span className="num" style={{ fontSize: 30, color: 'var(--text)' }}>{ml.toLocaleString('pt-BR')}</span> ml de {state.settings.water.toLocaleString('pt-BR')}</p>
+            <Cups />
+            <p className="muted" style={{ margin: '10px 0 18px' }}>Toque no copo para marcar</p>
+            <p className="muted" style={{ marginBottom: 14, fontSize: 15 }}>Sono da semana{slept.length > 0 && ` · média ${formatMinutes(Math.round(slept.reduce((a, b) => a + b, 0) / slept.length))}`}</p>
+            <Nights />
+          </section>
+          <section className="card">
+            <div className="cardhead"><h2 className="dothead">Lendo agora</h2><Link className="btn quiet" to="/leituras">Ver tudo</Link></div>
+            {book ? <><p style={{ fontWeight: 600 }}>{book.title}</p>{book.pages && <div style={{ margin: '12px 0 8px' }}><Bar ratio={book.page / book.pages} color="var(--lilas)" /></div>}<p className="muted">{pageText(book)}</p></> : <p className="muted">Nenhum livro aberto.</p>}
+          </section>
+          <section className="card">
+            <div className="cardhead"><h2 className="dothead">Notas recentes</h2><Link className="btn quiet" to="/notas">Ver tudo</Link></div>
+            {notes.length ? <div>{notes.map((n) => <Link key={n.id} className="noteitem" style={{ margin: '0 -14px' }} to={`/notas/${n.id}`}><b>{noteTitle(n)}</b></Link>)}</div> : <p className="muted">Nenhuma nota ainda.</p>}
+          </section>
         </div>
       </div>
       {dialogs.node}
@@ -121,8 +116,8 @@ function MoneyCard() {
   if (!on) return null
   return (
     <section className="card">
-      <div className="cardhead"><h2>Dinheiro de {monthName(today)}</h2><Link className="btn quiet" to="/dinheiro">Abrir</Link></div>
-      {data ? <Totals t={data} /> : <p className="muted" role="status">{error ? 'Sem conexão com o banco agora.' : 'Buscando…'}</p>}
+      <div className="cardhead"><h2 className="dothead">Dinheiro de {monthName(today)}</h2><Link className="btn quiet" to="/dinheiro">Ver tudo</Link></div>
+      {data ? <><Totals t={data} /><SpendList items={data.categories.slice(0, 5)} /></> : <p className="muted" role="status">{error ? 'Sem conexão com o banco agora.' : 'Buscando…'}</p>}
     </section>
   )
 }

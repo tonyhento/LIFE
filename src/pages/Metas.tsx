@@ -1,18 +1,19 @@
 import { useState } from 'react'
+import { useLocation } from 'react-router'
 import { formatKm, formatPace, formatTime, goalsAverage, runsOf, type GoalView } from '../data/areas'
 import { useLife } from '../data/LifeProvider'
 import { newTask } from '../data/make'
 import { guessHealth } from '../data/capture'
 import { useGoals } from '../data/useGoals'
-import { areaLabel, HEALTH_AREA, type Goal, type GoalSource } from '../data/types'
+import { HEALTH_AREA, type Goal, type GoalSource } from '../data/types'
 import { shortDate } from '../lib/dates'
 import { readNumber } from '../lib/number'
 import { GoalDialog } from '../ui/GoalDialog'
+import { GoalList } from '../ui/GoalList'
 import { useHealth } from '../ui/Health'
-import { areaColor, Bar, Dialog, Icon, Ring } from '../ui/kit'
+import { areaColor, Dialog, Icon, Ring } from '../ui/kit'
 import { Header } from './Header'
 
-const percent = (v: GoalView) => (v.value === null ? '' : `${Math.round(Math.min(1, v.ratio) * 100)}%`)
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
 
 /** Uma visão só: o círculo geral e uma barra por meta. O resto fica dentro da meta. */
@@ -20,7 +21,7 @@ export function Metas() {
   const { state, act } = useLife()
   const views = useGoals()
   const [form, setForm] = useState<{ goal: Goal | null } | null>(null)
-  const [openId, setOpenId] = useState<string | null>(null)
+  const [openId, setOpenId] = useState<string | null>((useLocation().state as { goal?: string } | null)?.goal ?? null)
   const avg = goalsAverage(views)
   const years = [...new Set(views.map((v) => v.goal.dueOn.slice(0, 4)))]
   const areas = new Set(views.map((v) => v.goal.area)).size
@@ -41,15 +42,7 @@ export function Metas() {
         <section className="card">
           <h2>Por área</h2>
           {views.length === 0 ? <p className="muted" style={{ marginTop: 6 }}>Nenhuma meta ainda. Ex.: guardar R$ 5.000, conseguir uma vaga, ler 12 livros.</p> : (
-            <ul className="goals">{views.map((v) => (
-              <li key={v.goal.id}>
-                <button type="button" onClick={() => setOpenId(v.goal.id)} aria-label={`${v.goal.title}, ${areaLabel(v.goal.area)}, ${percent(v) || 'sem número agora'}`}>
-                  <small>{areaLabel(v.goal.area)}</small>
-                  <span><b>{v.goal.title}</b><span className="muted">{percent(v)}</span></span>
-                  <Bar ratio={v.ratio} color={areaColor(v.goal.area)} />
-                </button>
-              </li>
-            ))}</ul>
+            <GoalList views={views} onOpen={setOpenId} />
           )}
           {views.length > 0 && <p className="muted" style={{ marginTop: 14 }}>Toque numa meta para atualizar.</p>}
         </section>

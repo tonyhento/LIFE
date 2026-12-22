@@ -26,16 +26,18 @@ it('sem conta vai para Entrar', async () => {
 })
 it('anotar cria a tarefa, concluir e desfazer', async () => {
   const u = open('/hoje')
-  await u.type(screen.getByRole('textbox', { name: 'Anotar' }), 'dentista 15h{Enter}')
-  expect(screen.getByRole('button', { name: 'Editar Dentista' })).toBeInTheDocument()
+  await u.type(screen.getByRole('textbox', { name: 'Nova tarefa' }), 'dentista 15h{Enter}')
+  expect(screen.getByText('0 de 1 feitas', { exact: false })).toBeInTheDocument(); expect(screen.getByText('1 faltando')).toBeInTheDocument(); expect(screen.getByRole('button', { name: 'Editar: 15:00, Dentista' })).toBeInTheDocument()
   await u.click(screen.getByRole('checkbox', { name: 'Concluir: Dentista' }))
   expect(screen.getByRole('checkbox', { name: 'Reabrir: Dentista' })).toBeChecked()
   await u.click(screen.getByRole('button', { name: 'Desfazer' }))
   expect(screen.getByRole('checkbox', { name: 'Concluir: Dentista' })).not.toBeChecked()
-  await u.click(screen.getByRole('button', { name: 'Amanhã' }))
+  await u.click(screen.getByRole('button', { name: 'Opções de Dentista' })); await u.click(screen.getByRole('button', { name: 'Passar para amanhã' }))
   expect(screen.queryByRole('checkbox', { name: 'Concluir: Dentista' })).toBeNull()
   await u.click(screen.getByRole('button', { name: 'Próximo dia' }))
   expect(screen.getByRole('checkbox', { name: 'Concluir: Dentista' })).toBeInTheDocument()
+  // sem dia no texto, vai para o dia aberto; valor em dinheiro aqui continua tarefa
+  await u.type(screen.getByRole('textbox', { name: 'Nova tarefa' }), 'mercado 45,90{Enter}'); expect(screen.getByRole('checkbox', { name: 'Concluir: mercado 45,90' })).toBeInTheDocument()
 })
 it('hábito com horário é um registro só: marcar em Hoje marca em Hábitos', async () => {
   const u = open('/habitos')
@@ -59,7 +61,7 @@ it('rotina exige dias; foco abre pelo nome e conclui', async () => {
   expect(screen.getByRole('alert')).toHaveTextContent('Escolha em quais dias')
   await u.click(screen.getByRole('button', { name: 'Cancelar' }))
   await u.click(screen.getAllByRole('link', { name: /Hoje/ })[0])
-  await u.type(screen.getByRole('textbox', { name: 'Anotar' }), 'estudar React{Enter}')
+  await u.type(screen.getByRole('textbox', { name: 'Nova tarefa' }), 'estudar React{Enter}')
   await u.click(screen.getByRole('button', { name: 'Começar com foco: Estudar React' }))
   await u.click(screen.getByRole('button', { name: 'Iniciar' }))
   expect(screen.getByRole('button', { name: 'Pausar' })).toBeInTheDocument()
@@ -151,7 +153,7 @@ it('correr 5 km: a meta se preenche pelo nome e anda quando a corrida é anotada
 })
 it('tarefa de saúde: água soma, corrida pergunta e sono anota', async () => {
   const u = open('/hoje')
-  const add = async (kind: string, more?: () => Promise<void>) => { await u.click(screen.getByRole('button', { name: 'Nova tarefa' })); await u.click(screen.getByRole('radio', { name: 'Saúde' })); await u.click(screen.getByRole('radio', { name: kind })); await more?.(); await u.click(screen.getByRole('button', { name: 'Salvar' })) }
+  const add = async (kind: string, more?: () => Promise<void>) => { await u.click(screen.getByRole('button', { name: 'Criar com mais detalhes' })); await u.click(screen.getByRole('radio', { name: 'Saúde' })); await u.click(screen.getByRole('radio', { name: kind })); await more?.(); await u.click(screen.getByRole('button', { name: 'Salvar' })) }
   await add('Água', () => u.click(screen.getByRole('radio', { name: '500 ml' }))); await add('Corrida', () => u.type(screen.getByLabelText(/Quantos km/), '3')); await add('Sono')
   await u.click(screen.getByRole('checkbox', { name: 'Concluir: Beber água' })); expect(screen.getByText('Feita: +500 ml de água')).toBeInTheDocument()
   await u.click(screen.getByRole('checkbox', { name: 'Concluir: Correr' })); expect(screen.getByLabelText('Quantos km')).toHaveValue('3'); await u.click(screen.getByRole('button', { name: 'Cancelar' })); expect(screen.getByRole('checkbox', { name: 'Concluir: Correr' })).not.toBeChecked()
@@ -161,8 +163,15 @@ it('tarefa de saúde: água soma, corrida pergunta e sono anota', async () => {
 })
 it('área nova: criada na tarefa, aparece nas metas', async () => {
   const u = open('/hoje')
-  await u.click(screen.getByRole('button', { name: 'Nova tarefa' })); await u.type(screen.getByLabelText('Nome'), 'Visitar a avó')
+  await u.click(screen.getByRole('button', { name: 'Criar com mais detalhes' })); await u.type(screen.getByLabelText('Nome'), 'Visitar a avó')
   await u.click(screen.getByRole('radio', { name: '+ Nova área' })); await u.type(screen.getByLabelText('Nome da nova área'), 'Família{Enter}'); expect(screen.getByRole('radio', { name: 'Família' })).toBeChecked()
   await u.click(screen.getByRole('button', { name: 'Salvar' })); expect(screen.getByText('Família')).toBeInTheDocument()
   await u.click(screen.getAllByRole('link', { name: 'Metas' })[0]); await u.click(screen.getByRole('button', { name: 'Nova meta' })); expect(screen.getByRole('radio', { name: 'Família' })).toBeInTheDocument()
+})
+it('Início: marca o hábito da semana e abre a meta tocada', async () => {
+  const u = open('/')
+  await u.click(screen.getByRole('button', { name: 'Novo hábito' })); await u.type(screen.getByLabelText('Nome'), 'Ler'); await u.click(screen.getByRole('button', { name: 'Salvar' }))
+  await u.click(screen.getByRole('checkbox', { name: 'Ler, hoje' })); expect(screen.getByText('1 de 1 hoje')).toBeInTheDocument()
+  await u.click(screen.getAllByRole('link', { name: 'Metas' })[0]); await u.click(screen.getByRole('button', { name: 'Nova meta' })); await u.type(screen.getByLabelText('Meta'), 'Inglês'); await u.click(screen.getByRole('button', { name: 'Salvar' }))
+  await u.click(screen.getAllByRole('link', { name: 'Início' })[0]); await u.click(screen.getByRole('button', { name: 'Inglês, Pessoal, 0%' })); expect(screen.getByRole('dialog', { name: 'Inglês' })).toBeInTheDocument()
 })

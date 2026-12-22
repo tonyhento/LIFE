@@ -80,6 +80,15 @@ export function Totals({ t }: { t: ReturnType<typeof monthTotals> }) {
   )
 }
 
+export function SpendList({ items }: { items: ReturnType<typeof monthTotals>['categories'] }) {
+  if (!items.length) return <p className="muted" style={{ marginTop: 12 }}>Nenhuma despesa neste mês.</p>
+  return (
+    <div style={{ marginTop: 12 }}>{items.map((c) => (
+      <div className="spend" key={c.name}><span>{c.name}</span><Bar ratio={c.cents / items[0].cents} color={CATEGORY_COLOR[c.name] ?? 'var(--muted)'} /><span className="num">{formatCents(c.cents)}</span></div>
+    ))}</div>
+  )
+}
+
 function Resumo({ data }: { data: MonthData }) {
   const { today } = useLife()
   const t = monthTotals(data, today)
@@ -89,10 +98,7 @@ function Resumo({ data }: { data: MonthData }) {
         <section className="card">
           <h2 className="dothead">Para onde foi o dinheiro</h2>
           <Totals t={t} />
-          {t.categories.length === 0 ? <p className="muted" style={{ marginTop: 12 }}>Nenhuma despesa neste mês.</p>
-            : <div style={{ marginTop: 12 }}>{t.categories.map((c) => (
-              <div className="spend" key={c.name}><span>{c.name}</span><Bar ratio={c.cents / t.categories[0].cents} color={CATEGORY_COLOR[c.name] ?? 'var(--muted)'} /><span className="num">{formatCents(c.cents)}</span></div>
-            ))}</div>}
+          <SpendList items={t.categories} />
         </section>
         <section className="card">
           <div className="cardhead"><h2 className="dothead">Últimas movimentações</h2><NavLink className="btn quiet" to="/dinheiro/lancamentos">Ver todas</NavLink></div>

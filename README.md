@@ -9,7 +9,7 @@ React 19 · TypeScript · Vite 8 · Supabase
 
 ## O que já funciona
 
-- **Início:** círculo de 24 horas em que cada tarefa com horário é uma fatia, que acende quando você conclui; círculos de Hoje, Hábitos, Metas e Água; metas, dinheiro do mês, leitura e notas.
+- **Início:** círculo de 24 horas em que cada tarefa com horário é uma fatia, que acende quando você conclui; círculos de Hoje, Hábitos, Metas e Água; hábitos da semana, metas, dinheiro do mês, saúde, leitura e notas.
 - **Hoje:** tarefas do dia, atrasadas e sem data; concluir, levar para amanhã, editar, excluir, navegar entre os dias.
 - **Foco:** toque no nome da tarefa. 15, 25, 50 minutos ou o tempo que você digitar.
 - **Hábitos e rotinas:** o que você repete. Grade dos últimos 7 dias e o círculo de hoje. Rotina ocupa o dia, mas não conta nos círculos.

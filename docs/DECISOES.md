@@ -47,6 +47,8 @@
 - **Provisória:** tarefa de Saúde atrasada, adiantada ou sem data passa para o dia em que foi feita.
 - **Provisória:** anotar uma corrida conclui a tarefa e o hábito de corrida que estavam em aberto no dia.
 - **Definida (pedido do usuário):** o Resumo do Dinheiro segue o vídeo (para onde foi, últimas movimentações com desenho). O campo Anotar saiu desta página. Disponível, A pagar e Guardado saíram do Resumo (pedido do usuário): ficam em Contas, Lançamentos e Reservas.
+- **Definida (pedido do usuário):** Hoje e Início seguem o vídeo. Hoje: lista com horário e área, campo de nova tarefa embaixo e, ao lado, o progresso com os horários do dia (o círculo de 24 horas fica só no Início). Início: hábitos da semana, metas, dinheiro e saúde em quadros.
+- **Provisória:** adiar, pular, foco e editar ficam nos três pontos da linha. O campo de nova tarefa sempre cria tarefa, no dia que está aberto.
 
 ## Pendências
 

@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { activeWorkouts, dayLog, formatKm, formatPace, formatTime, mealsDone, nights, sortedRuns, trainingWeek, workoutLog, workoutOf } from '../data/areas'
+import { activeWorkouts, dayLog, formatKm, formatPace, formatTime, mealsDone, sortedRuns, trainingWeek, workoutLog, workoutOf } from '../data/areas'
 import { useLife } from '../data/LifeProvider'
 import { logKey, type Change, type Workout } from '../data/types'
-import { dayName, formatMinutes, monthName, shortDate } from '../lib/dates'
+import { formatMinutes, monthName, shortDate } from '../lib/dates'
 import { useHealth } from '../ui/Health'
+import { Nights } from '../ui/Nights'
 import { Check, Icon, Ring } from '../ui/kit'
 import { liters, Water } from '../ui/Water'
 import { WorkoutDialog } from '../ui/WorkoutDialog'
@@ -76,9 +77,7 @@ function Sleep() {
           <span className="num" aria-live="polite">{formatMinutes(minutes)}</span>
           <button type="button" className="btn" aria-label="15 minutos a mais" onClick={() => set(minutes + 15)}><Icon name="mais" /></button></>}
       </div>
-      <div className="nights" role="img" aria-label={`Últimas 7 noites: ${nights(state, today).map((n) => `${dayName(n.day)} ${n.minutes === null ? 'sem anotação' : formatMinutes(n.minutes)}`).join(', ')}`}>
-        {nights(state, today).map((n) => <div key={n.day}><i style={{ height: n.minutes === null ? 4 : Math.min(66, Math.max(6, (n.minutes / state.settings.sleepGoal) * 56)), background: n.day === today && n.minutes !== null ? 'var(--lilas)' : 'var(--line)' }} />{n.day === today ? 'hoje' : SHORT[new Date(`${n.day}T12:00`).getDay()]}</div>)}
-      </div>
+      <Nights />
     </section>
   )
 }
