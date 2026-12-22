@@ -62,7 +62,7 @@ export function Inicio() {
                 <button type="button" className="btn pri" style={{ marginTop: 14 }} onClick={() => dialogs.task(null, today)}>Criar tarefa</button></div>
               : open.length === 0
                 ? <p style={{ marginTop: 8 }}>Tudo feito por hoje. O resto do dia é seu.</p>
-                : <ul>{open.slice(0, 5).map((i) => <ItemRow key={i.key} item={i} day={today} onFocus={dialogs.focus} onEdit={dialogs.edit} compact />)}</ul>}
+                : <ul>{open.slice(0, 5).map((i) => <ItemRow key={i.key} item={i} day={today} onFocus={dialogs.focus} onTrain={dialogs.train} onEdit={dialogs.edit} compact />)}</ul>}
             {open.length > 5 && <p className="muted" style={{ marginTop: 8 }}>e mais {open.length - 5}</p>}
           </div>
         </section>

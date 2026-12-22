@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 import { apply, undo } from './changes'
 import { capture, guessGoal, guessHealth } from './capture'
-import { completion, logRun } from './actions'
-import { dayItems, habitItem, taskItem, moment, progress, slices } from './day'
+import { completion, logRun, markExercises } from './actions'
+import { dayItems, habitItem, itemOpens, taskItem, moment, progress, slices } from './day'
 import { classify, columns, RemoteError, type Remote } from './remote'
 import { LifeStore } from './store'
 import { activeGoals, expected, goalsAverage, goalView, trainingWeek, turnPages } from './areas'
@@ -302,6 +302,14 @@ describe('saúde ligada às tarefas e às metas', () => {
     expect(s.workoutLogs[`w|${D}`]).toEqual({ done: ['Remada', 'Puxada'], completed: true }); expect(s.logs[logKey('h1', D)]).toBe('feito')
     expect(run(s, completion(s, taskItem(s.tasks[0]), D, false))).toMatchObject({ workoutLogs: {}, logs: {} })
     const del: Change = { t: 'del', list: 'workouts', id: 'w' }; const gone = apply(s0, del); expect(gone.tasks[0].workoutId).toBeNull(); expect(run(gone, undo(s0, del)).tasks[0].workoutId).toBe('w')
+  })
+  it('o toque no nome: treino sem tipo é reconhecido pelo nome, e os exercícios ligam a tarefa ao treino', () => {
+    const t = task({ title: 'Academia', area: 'treino' }); const opens = (p: object, day = D) => itemOpens(taskItem(task({ area: 'treino', ...p })), day, D)
+    expect(opens({ title: 'Academia', health: null })).toBe('treino'); expect(opens({ title: 'Dentista', health: null })).toBe('editar'); expect(opens({ title: 'Correr', health: 'corrida' })).toBe('editar')
+    expect(opens({ title: 'React', area: 'estudo' })).toBe('foco'); expect(opens({ title: 'Reunião', area: 'trabalho' })).toBe('editar'); expect(opens({ title: 'Academia' }, '2027-01-06')).toBe('editar')
+    const w = newWorkout({ id: 'w', name: 'Costas', exercises: ['Remada'], habitId: null }); const s0 = state({ workouts: [w], tasks: [t] })
+    const s = run(s0, markExercises(s0, w, D, ['Remada'])); expect(s.tasks[0]).toMatchObject({ health: 'treino', workoutId: 'w' }); expect(s.tasks[0].doneAt).toBeTruthy()
+    expect(run(s, markExercises(s, w, D, [])).tasks[0].doneAt).toBeNull()
   })
   it('área nova não repete as que já existem', () => { expect(findArea(' saúde ', [])).toBe('treino'); expect(findArea('igreja', ['Igreja'])).toBe('Igreja'); expect(findArea('Família', ['Igreja'])).toBeUndefined() })
 })

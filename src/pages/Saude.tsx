@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { activeWorkouts, dayLog, formatKm, formatPace, formatTime, mealsDone, sortedRuns, trainingWeek, workoutLog, workoutOf } from '../data/areas'
+import { markExercises } from '../data/actions'
 import { useLife } from '../data/LifeProvider'
-import { logKey, type Change, type Workout } from '../data/types'
+import type { Workout } from '../data/types'
 import { formatMinutes, monthName, shortDate } from '../lib/dates'
 import { useHealth } from '../ui/Health'
 import { Nights } from '../ui/Nights'
@@ -97,15 +98,9 @@ function Training({ open }: { open(o: { w: Workout | null }): void }) {
   const w = list.find((x) => x.id === picked) ?? workoutOf(state, today)
   const archived = state.workouts.filter((x) => x.archived)
   function toggle(x: Workout, exercise: string) {
-    const log = workoutLog(state, x, today)
-    const done = log?.done.includes(exercise) ? log.done.filter((e) => e !== exercise) : [...(log?.done ?? []), exercise]
-    const completed = x.exercises.every((e) => done.includes(e))
-    const changes: Change[] = [{ t: 'wlog', workoutId: x.id, day: today, log: done.length ? { done, completed } : null }]
-    // o hábito ligado acompanha: marca ao concluir e desmarca se o treino deixar de estar completo
-    const habitDone = x.habitId ? state.logs[logKey(x.habitId, today)] === 'feito' : false
-    if (x.habitId && completed && !habitDone) changes.push({ t: 'log', habitId: x.habitId, day: today, status: 'feito' })
-    if (x.habitId && !completed && log?.completed && habitDone) changes.push({ t: 'log', habitId: x.habitId, day: today, status: null })
-    act(completed ? (x.habitId ? 'Treino concluído. Hábito marcado' : 'Treino concluído') : null, ...changes)
+    const before = workoutLog(state, x, today)?.done ?? []
+    const done = before.includes(exercise) ? before.filter((e) => e !== exercise) : [...before, exercise]
+    act(x.exercises.every((e) => done.includes(e)) ? (x.habitId ? 'Treino concluído. Hábito marcado' : 'Treino concluído') : null, ...markExercises(state, x, today, done))
   }
   return (
     <div className="cols" style={{ gridTemplateColumns: w ? undefined : 'minmax(0, 1fr)' }}>

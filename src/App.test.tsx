@@ -163,3 +163,15 @@ it('o botão + muda conforme a página', async () => {
     expect(screen.queryByRole('dialog', { name: page })).toBeNull(); expect(screen.getByRole('dialog', { name: title })).toBeInTheDocument(); await u.click(screen.getByRole('button', { name: 'Cancelar' }))
   }
 })
+it('cronômetro só em Estudo; Academia abre os exercícios do dia e concluir todos conclui a tarefa', async () => {
+  const u = open('/hoje')
+  for (const t of ['academia 18h', 'dentista 15h', 'estudar React 20h']) await u.type(screen.getByRole('textbox', { name: 'Nova tarefa' }), `${t}{Enter}`)
+  expect(screen.getByRole('button', { name: 'Começar com foco: Estudar React' })).toBeInTheDocument(); expect(screen.getByRole('button', { name: 'Editar: Dentista' })).toBeInTheDocument()
+  await u.click(screen.getByRole('button', { name: 'Ver exercícios: Academia' })); await u.click(screen.getByRole('button', { name: 'Montar treino' }))
+  await u.type(screen.getByLabelText('Nome'), 'Costas'); await u.type(screen.getByLabelText('Exercícios, um por linha'), 'Remada{Enter}Puxada'); await u.click(screen.getByRole('button', { name: 'Salvar' }))
+  await u.click(screen.getByRole('checkbox', { name: 'Remada' })); expect(screen.getByText('1 de 2')).toBeInTheDocument(); await u.click(screen.getByRole('checkbox', { name: 'Puxada' })); await u.click(screen.getByRole('button', { name: 'Pronto' }))
+  expect(screen.getByRole('checkbox', { name: 'Reabrir: Academia' })).toBeChecked()
+  // tirar um exercício reabre a tarefa
+  await u.click(screen.getByRole('button', { name: 'Ver exercícios: Academia' })); await u.click(screen.getByRole('checkbox', { name: 'Puxada' })); await u.click(screen.getByRole('button', { name: 'Fechar' }))
+  expect(screen.getByRole('checkbox', { name: 'Concluir: Academia' })).not.toBeChecked()
+})

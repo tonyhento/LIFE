@@ -1,15 +1,15 @@
 import { useState } from 'react'
 import { useLife } from '../data/LifeProvider'
 import { formatKm } from '../data/areas'
-import { moment, type DayItem } from '../data/day'
+import { itemOpens, moment, type DayItem } from '../data/day'
 import { areaLabel } from '../data/types'
 import { addDays, formatMinutes, minutesOf, relativeDay, timeOf } from '../lib/dates'
 import { useHealth } from './Health'
 import { areaColor, Check, Dialog, Icon } from './kit'
 
-/** Linha do dia: o quadrado conclui, o nome abre o foco (hoje) ou a edição, e os três pontos mostram o resto. */
-export function ItemRow({ item, day, onFocus, onEdit, compact }: {
-  item: DayItem; day: string; onFocus(i: DayItem): void; onEdit(i: DayItem): void; compact?: boolean
+/** Linha do dia: o quadrado conclui, o nome abre o cronômetro (estudo), os exercícios (treino) ou a edição, e os três pontos mostram o resto. */
+export function ItemRow({ item, day, onFocus, onTrain, onEdit, compact }: {
+  item: DayItem; day: string; onFocus(i: DayItem): void; onTrain(i: DayItem, day: string): void; onEdit(i: DayItem): void; compact?: boolean
 }) {
   const { act, today, now } = useLife()
   const health = useHealth()
@@ -19,7 +19,8 @@ export function ItemRow({ item, day, onFocus, onEdit, compact }: {
   const when = day === today ? moment(item, now) : null
   const future = day > today
   const range = item.time ? (item.duration ? `${item.time} às ${timeOf(minutesOf(item.time) + item.duration)}` : item.time) : null
-  const canFocus = day === today && status === 'aberto'
+  const opens = itemOpens(item, day, today)
+  const open = () => (opens === 'foco' ? onFocus(item) : opens === 'treino' ? onTrain(item, day) : onEdit(item))
   const focus = source.kind === 'task' && source.task.focus > 0 ? `${formatMinutes(source.task.focus)} de foco` : null
   const amount = source.kind === 'task' ? source.task.amount : null
   const plan = !amount ? null : item.health === 'corrida' ? formatKm(amount) : `${amount.toLocaleString('pt-BR')} ml`
@@ -42,7 +43,7 @@ export function ItemRow({ item, day, onFocus, onEdit, compact }: {
       {future && source.kind === 'habit'
         ? <span style={{ width: 34, display: 'grid', placeItems: 'center' }}><span className="dot" style={{ background: areaColor(item.area) }} /></span>
         : <Check on={done} label={`${done ? 'Reabrir' : 'Concluir'}: ${item.title}`} onToggle={() => health.toggle(item, day, !done)} />}
-      <button type="button" className="grow" onClick={() => (canFocus ? onFocus(item) : onEdit(item))} aria-label={canFocus ? `Começar com foco: ${item.title}` : `Editar: ${item.title}`}>
+      <button type="button" className="grow" onClick={open} aria-label={`${opens === 'foco' ? 'Começar com foco' : opens === 'treino' ? 'Ver exercícios' : 'Editar'}: ${item.title}`}>
         <span>{item.title}</span>
         {(when || note) && <small>{when && <b>{when}</b>}{when && note && ' · '}{note}</small>}
       </button>
@@ -55,7 +56,7 @@ export function ItemRow({ item, day, onFocus, onEdit, compact }: {
             <div className="cardhead"><h2 style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{item.title}</h2><button type="button" className="btn quiet" onClick={() => setMenu(false)}>Fechar</button></div>
             <p className="muted">{[range, areaLabel(item.area), note].filter(Boolean).join(' · ')}</p>
             <div className="stack" style={{ gap: 8 }}>
-              {canFocus && <button type="button" className="btn pri" onClick={pick(() => onFocus(item))}>Fazer com foco</button>}
+              {opens !== 'editar' && <button type="button" className="btn pri" onClick={pick(open)}>{opens === 'foco' ? 'Fazer com foco' : 'Ver exercícios'}</button>}
               {!done && !future && <button type="button" className="btn" onClick={pick(later)}>{source.kind === 'task' ? 'Passar para amanhã' : status === 'pulado' ? 'Voltar para o dia' : 'Pular'}</button>}
               <button type="button" className="btn" onClick={pick(() => onEdit(item))}>Editar</button>
             </div>

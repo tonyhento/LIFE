@@ -1,5 +1,6 @@
+import { guessHealth } from './capture'
 import { minutesOf, weekday } from '../lib/dates'
-import { logKey, type Area, type Habit, type Health, type LifeState, type Task } from './types'
+import { HEALTH_AREA, logKey, type Area, type Habit, type Health, type LifeState, type Task } from './types'
 
 /** O que aparece num dia: tarefa avulsa ou hábito/rotina marcado para aquele dia da semana. */
 export interface DayItem {
@@ -12,6 +13,12 @@ export interface DayItem {
   status: 'aberto' | 'feito' | 'pulado'
   health: Health | null
 }
+/** Treino na área Saúde: marcado como Treino, ou com nome de treino ("Academia"). */
+export const isTraining = (i: Pick<DayItem, 'area' | 'health' | 'title'>) =>
+  i.area === HEALTH_AREA && (i.health === 'treino' || (!i.health && guessHealth(i.title).health === 'treino'))
+/** O que o toque no nome abre: estudo, o cronômetro; treino, os exercícios; o resto, a edição. */
+export const itemOpens = (i: DayItem, day: string, today: string): 'foco' | 'treino' | 'editar' =>
+  isTraining(i) && day <= today ? 'treino' : i.area === 'estudo' && day === today && i.status === 'aberto' ? 'foco' : 'editar'
 export const taskItem = (t: Task): DayItem => ({
   key: t.id, source: { kind: 'task', task: t }, title: t.title, area: t.area ?? 'pessoal',
   time: t.dueTime, duration: t.duration, status: t.doneAt ? 'feito' : 'aberto', health: t.health ?? null,

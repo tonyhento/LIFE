@@ -1,6 +1,7 @@
-import { activeHabits, dayItems, habitItem, type DayItem } from './day'
+import { workoutLog } from './areas'
+import { activeHabits, dayItems, habitItem, isTraining, type DayItem } from './day'
 import { newRun } from './make'
-import { logKey, type Change, type LifeState, type Run } from './types'
+import { logKey, type Change, type LifeState, type Run, type Workout } from './types'
 
 const sourceOf = (item: DayItem, day: string) => (item.source.kind === 'task' ? item.source.task.id : logKey(item.source.habit.id, day))
 
@@ -37,4 +38,30 @@ export function logRun(s: LifeState, run: Pick<Run, 'day' | 'meters' | 'seconds'
   ].filter((i) => i.health === 'corrida' && i.status === 'aberto' && i.key !== item?.key)
   const all = item ? [item, ...open] : open
   return [{ t: 'add', list: 'runs', item: newRun({ ...run, source: all[0] ? sourceOf(all[0], run.day) : null }) }, ...all.flatMap((i) => completion(s, i, run.day, true))]
+}
+
+/**
+ * Exercícios feitos num treino. Com todos, conclui o treino, o hábito ligado e a tarefa
+ * de treino do dia (`item`, ou a que combina com ele); tirar um reabre os três.
+ */
+export function markExercises(s: LifeState, w: Workout, day: string, done: string[], item?: DayItem): Change[] {
+  const completed = w.exercises.every((e) => done.includes(e))
+  const was = workoutLog(s, w, day)?.completed ?? false
+  const out: Change[] = [{ t: 'wlog', workoutId: w.id, day, log: done.length ? { done, completed } : null }]
+  const target = item ?? dayItems(s, day).find((i) => isTraining(i) && (i.source.kind === 'task' ? !i.source.task.workoutId || i.source.task.workoutId === w.id : i.source.habit.id === w.habitId))
+  const habits = new Set([w.habitId, target?.source.kind === 'habit' ? target.source.habit.id : null])
+  for (const id of habits) {
+    const on = id !== null && s.logs[logKey(id, day)] === 'feito'
+    if (id && completed && !on) out.push({ t: 'log', habitId: id, day, status: 'feito' })
+    if (id && !completed && was && on) out.push({ t: 'log', habitId: id, day, status: null })
+  }
+  if (target?.source.kind === 'task') {
+    const { task } = target.source
+    const patch = {
+      ...(task.health !== 'treino' ? { health: 'treino' as const, amount: null } : {}), ...(task.workoutId !== w.id ? { workoutId: w.id } : {}),
+      ...(completed && !task.doneAt ? { doneAt: new Date().toISOString(), dueOn: day } : {}), ...(!completed && was && task.doneAt ? { doneAt: null } : {}),
+    }
+    if (Object.keys(patch).length) out.push({ t: 'task.set', id: task.id, patch })
+  }
+  return out
 }

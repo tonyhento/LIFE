@@ -54,7 +54,7 @@ export function Hoje() {
             <h2 className="dothead">Tarefas</h2>
             {items.length === 0
               ? <p className="muted" style={{ marginTop: 8 }}>Nada marcado para {relativeDay(day, today).toLowerCase()}.</p>
-              : <ul style={{ marginTop: 6 }}>{items.map((i) => <ItemRow key={i.key} item={i} day={day} onFocus={dialogs.focus} onEdit={dialogs.edit} />)}</ul>}
+              : <ul style={{ marginTop: 6 }}>{items.map((i) => <ItemRow key={i.key} item={i} day={day} onFocus={dialogs.focus} onTrain={dialogs.train} onEdit={dialogs.edit} />)}</ul>}
             <QuickTask day={day} onForm={() => dialogs.task(null, day)} />
           </section>
           {late.length > 0 && (

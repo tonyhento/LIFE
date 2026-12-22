@@ -50,6 +50,8 @@
 - **Definida (pedido do usuário):** o campo Anotar saiu de todas as telas. A anotação rápida fica só no botão + do celular.
 - **Definida (pedido do usuário):** no celular, o botão + muda conforme a página. No Dinheiro, ele traz os tipos de lançamento e as seções, que saíram da tela. A anotação rápida continua como última opção (e é o que o + abre no Início e no Perfil).
 - **Definida (pedido do usuário):** a linha com as setas do mês saiu do Dinheiro. O mês é escolhido no subtítulo.
+- **Definida (pedido do usuário):** o cronômetro abre só na área Estudo. Treino (tipo Treino ou nome como "Academia") abre os exercícios do dia; marcar todos conclui a tarefa.
+- **Provisória:** nas outras áreas, tocar no nome abre a edição.
 
 ## Pendências
 
