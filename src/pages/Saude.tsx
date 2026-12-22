@@ -8,6 +8,7 @@ import { Nights } from '../ui/Nights'
 import { Check, Icon, Ring } from '../ui/kit'
 import { liters, Water } from '../ui/Water'
 import { WorkoutDialog } from '../ui/WorkoutDialog'
+import { usePageMenu } from '../ui/PageMenu'
 import { Header } from './Header'
 
 const SHORT = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
@@ -16,6 +17,12 @@ export function Saude() {
   const { state, today, act } = useLife()
   const { settings } = state
   const ml = state.water[today] ?? 0
+  const health = useHealth()
+  const [workout, setWorkout] = useState<{ w: Workout | null } | null>(null)
+  usePageMenu({ title: 'Saúde', actions: [
+    { label: '+250 ml de água', run: () => act('+250 ml de água', { t: 'water', day: today, ml: Math.min(20000, ml + 250) }) },
+    { label: 'Anotar corrida', run: () => health.run() }, { label: 'Novo treino', run: () => setWorkout({ w: null }) },
+  ] })
   const log = dayLog(state, today)
   const week = trainingWeek(state, today)
   const meals = mealsDone(state, today)
@@ -30,7 +37,7 @@ export function Saude() {
       <Header title="Saúde" sub="Água, sono, treinos, corridas e refeições" />
       <div className="rings">{rings.map((x) => <div key={x.t} className="card ringcard"><Ring ratio={x.r} color={x.c} size={84} font={18} /><span><b>{x.t}</b><span className="muted">{x.s}</span></span></div>)}</div>
       <div className="half"><Water /><Sleep /></div>
-      <Training />
+      <Training open={setWorkout} />
       <div className="half">
         <Runs />
         <section className="card">
@@ -42,6 +49,7 @@ export function Saude() {
             })}</ul>}
         </section>
       </div>
+      {workout && <WorkoutDialog workout={workout.w} onClose={() => setWorkout(null)} />}
     </>
   )
 }
@@ -82,10 +90,9 @@ function Sleep() {
   )
 }
 
-function Training() {
+function Training({ open }: { open(o: { w: Workout | null }): void }) {
   const { state, today, act } = useLife()
   const [picked, setPicked] = useState<string | null>(null)
-  const [open, setOpen] = useState<{ w: Workout | null } | null>(null)
   const list = activeWorkouts(state)
   const w = list.find((x) => x.id === picked) ?? workoutOf(state, today)
   const archived = state.workouts.filter((x) => x.archived)
@@ -104,7 +111,7 @@ function Training() {
     <div className="cols" style={{ gridTemplateColumns: w ? undefined : 'minmax(0, 1fr)' }}>
       {w && (
         <section className="card">
-          <div className="cardhead"><h2>{w.name}</h2><button type="button" className="btn quiet" aria-label={`Editar ${w.name}`} onClick={() => setOpen({ w })}>Editar</button></div>
+          <div className="cardhead"><h2>{w.name}</h2><button type="button" className="btn quiet" aria-label={`Editar ${w.name}`} onClick={() => open({ w })}>Editar</button></div>
           <ul style={{ marginTop: 6 }}>{w.exercises.map((e) => {
             const on = workoutLog(state, w, today)?.done.includes(e) ?? false
             return <li className="row" data-s={on ? 'feito' : undefined} key={e}><Check on={on} label={e} onToggle={() => toggle(w, e)} /><span className="grow"><span>{e}</span></span></li>
@@ -118,10 +125,9 @@ function Training() {
           <button key={x.id} type="button" className="nav" aria-current={x.id === w?.id ? 'page' : undefined} onClick={() => setPicked(x.id)}><span>{x.name}</span>
             <span style={{ fontSize: 13 }}>{workoutLog(state, x, today)?.completed ? 'feito hoje' : [1, 2, 3, 4, 5, 6, 0].filter((d) => x.days.includes(d)).map((d) => SHORT[d]).join(', ')}</span></button>
         ))}</div>
-        <button type="button" className="btn" onClick={() => setOpen({ w: null })}><Icon name="mais" />&nbsp;Novo treino</button>
+        <button type="button" className="btn" onClick={() => open({ w: null })}><Icon name="mais" />&nbsp;Novo treino</button>
         {archived.length > 0 && <ul style={{ marginTop: 14 }}>{archived.map((x) => <li className="row" key={x.id}><span className="grow">{x.name}<small>arquivado</small></span><button type="button" className="btn quiet" onClick={() => act('De volta à lista', { t: 'set', list: 'workouts', id: x.id, patch: { archived: false } })}>Reativar</button></li>)}</ul>}
       </section>
-      {open && <WorkoutDialog workout={open.w} onClose={() => setOpen(null)} />}
     </div>
   )
 }

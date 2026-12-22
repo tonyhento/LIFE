@@ -4,6 +4,7 @@ import { logKey } from '../data/types'
 import { formatMinutes } from '../lib/dates'
 import { HabitWeek } from '../ui/HabitWeek'
 import { areaColor, Icon, Ring } from '../ui/kit'
+import { usePageMenu } from '../ui/PageMenu'
 import { useDialogs } from '../ui/useDialogs'
 import { Header } from './Header'
 
@@ -12,6 +13,7 @@ const SHORT = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
 export function Habitos() {
   const { state, today, act } = useLife()
   const dialogs = useDialogs()
+  usePageMenu({ title: 'Hábitos', actions: [{ label: 'Novo hábito', run: () => dialogs.habit(null) }] })
   const habits = activeHabits(state)
   const now = todayHabits(state, today)
   const done = now.filter((h) => state.logs[logKey(h.id, today)] === 'feito').length

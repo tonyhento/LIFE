@@ -147,7 +147,12 @@ describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
     await u.click(screen.getByRole('link', { name: 'Reservas' })); expect(await screen.findByRole('heading', { name: 'Emergência' })).toBeInTheDocument(); expect(screen.getByText('20%')).toBeInTheDocument()
     await u.click(screen.getByRole('link', { name: 'Projeção' })); expect(await screen.findByRole('table')).toBeInTheDocument(); expect(screen.getAllByRole('row')).toHaveLength(7)
     // o Dinheiro não tem o campo Anotar; ele continua no botão + do celular
-    expect(screen.queryByRole('textbox', { name: 'Anotar' })).toBeNull(); await u.click(screen.getByRole('button', { name: 'Anotar' }))
+    expect(screen.queryByRole('textbox', { name: 'Anotar' })).toBeNull(); await u.click(screen.getByRole('button', { name: 'Adicionar nesta página' }))
+    // ali também estão as seções e os tipos de lançamento
+    let plus = within(screen.getByRole('dialog', { name: 'Dinheiro' })); expect(plus.getByRole('link', { name: 'Projeção' })).toHaveAttribute('aria-current', 'page'); await u.click(plus.getByRole('button', { name: 'Receita' }))
+    expect(await screen.findByRole('radio', { name: 'Receita' })).toBeChecked(); await u.click(screen.getByRole('button', { name: 'Cancelar' }))
+    await u.click(screen.getByRole('button', { name: 'Adicionar nesta página' })); plus = within(screen.getByRole('dialog', { name: 'Dinheiro' })); await u.click(plus.getByRole('link', { name: 'Resumo' })); expect(screen.getByRole('combobox', { name: 'Mês' })).toHaveValue(month)
+    await u.click(screen.getByRole('button', { name: 'Adicionar nesta página' })); await u.click(screen.getByRole('button', { name: 'Anotação rápida' }))
     await u.type(screen.getByRole('textbox', { name: 'Anotar' }), 'uber 23,50{Enter}')
     const d = within(await screen.findByRole('dialog', { name: 'Novo lançamento' }))
     expect(d.getByLabelText('Valor')).toHaveValue('23,50'); expect(d.getByLabelText('Descrição')).toHaveValue('Uber'); expect(d.getByRole('radio', { name: 'Transporte' })).toBeChecked()

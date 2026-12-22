@@ -11,6 +11,7 @@ import { formatSize } from '../raiz/arquivos/service'
 import { openFile } from '../raiz/arquivos/ui/fileActions'
 import { ItemDialog, NewFolderDialog, type Item } from '../ui/FileDialogs'
 import { Icon } from '../ui/kit'
+import { usePageMenu } from '../ui/PageMenu'
 import { Header } from './Header'
 
 const KIND_COLOR: Record<FileKind, string> = { PDF: 'var(--rosa)', IMG: 'var(--agua)', DOC: 'var(--lilas)', XLS: 'var(--verde)', TXT: 'var(--mar)', ARQ: 'var(--sol)' }
@@ -79,6 +80,8 @@ export function Arquivos() {
   const show = (f: FileItem) => { setError(''); openFile(files, f).catch((e: unknown) => setError(filesError(e))) }
   const current = folderId ? view?.tree.byId.get(folderId) : undefined
   const done = result?.key === key ? result : null
+
+  usePageMenu(canAdd ? { title: 'Arquivos', actions: [{ label: 'Enviar arquivo', run: () => input.current?.click() }, { label: 'Nova pasta', run: () => setCreating(true) }] } : null)
 
   return (
     <>

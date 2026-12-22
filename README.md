@@ -20,7 +20,7 @@ React 19 · TypeScript · Vite 8 · Supabase
 - **Leituras:** página atual, livros do ano e lista do que quer ler.
 - **Notas:** texto livre, salvo sozinho.
 - **Arquivos:** as mesmas pastas e arquivos do Raiz. Enviar, abrir, baixar, renomear, mover, favoritar, buscar e excluir. Até 50 MB por arquivo. Precisa de internet.
-- **Anotar (botão + do celular):** `dentista amanhã 15h`, `água 500`, `li 12`, `dormi 7h30`, `mercado 45,90`. Mostra o resultado antes de salvar; dinheiro abre o formulário para conferir.
+- **Botão + do celular:** muda conforme a página (no Dinheiro, lança e troca de seção). Em *Anotação rápida*: `dentista amanhã 15h`, `água 500`, `li 12`, `dormi 7h30`, `mercado 45,90`. Mostra o resultado antes de salvar; dinheiro abre o formulário para conferir.
 - **Cópia de segurança:** em Perfil, baixa num arquivo tudo o que é seu no LIFE e no Raiz.
 - **Sem internet:** tudo continua funcionando, menos Dinheiro e Arquivos. O que mudar sobe sozinho quando a conexão volta.
 

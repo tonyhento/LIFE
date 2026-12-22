@@ -8,6 +8,7 @@ import { addDays, longDate, relativeDay, shortDate } from '../lib/dates'
 import { useHealth } from '../ui/Health'
 import { ItemRow } from '../ui/ItemRow'
 import { areaColor, Check, Icon, Ring } from '../ui/kit'
+import { usePageMenu } from '../ui/PageMenu'
 import { useDialogs } from '../ui/useDialogs'
 import { Header } from './Header'
 
@@ -18,6 +19,7 @@ export function Hoje() {
   const day = addDays(today, offset)
   const dialogs = useDialogs()
   const health = useHealth()
+  usePageMenu({ title: 'Hoje', actions: [{ label: 'Nova tarefa', run: () => dialogs.task(null, day) }, { label: 'Novo hábito', run: () => dialogs.habit(null) }] })
   const items = dayItems(state, day)
   const p = progress(items)
   const left = p.total - p.done

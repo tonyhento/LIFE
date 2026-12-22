@@ -10,6 +10,7 @@ import { shortDate } from '../lib/dates'
 import { readNumber } from '../lib/number'
 import { GoalDialog } from '../ui/GoalDialog'
 import { GoalList } from '../ui/GoalList'
+import { usePageMenu } from '../ui/PageMenu'
 import { useHealth } from '../ui/Health'
 import { areaColor, Dialog, Icon, Ring } from '../ui/kit'
 import { Header } from './Header'
@@ -23,6 +24,8 @@ export function Metas() {
   const [form, setForm] = useState<{ goal: Goal | null } | null>(null)
   const [openId, setOpenId] = useState<string | null>((useLocation().state as { goal?: string } | null)?.goal ?? null)
   const avg = goalsAverage(views)
+  const health = useHealth()
+  usePageMenu({ title: 'Metas', actions: [{ label: 'Nova meta', run: () => setForm({ goal: null }) }, { label: 'Anotar corrida', run: () => health.run() }] })
   const years = [...new Set(views.map((v) => v.goal.dueOn.slice(0, 4)))]
   const areas = new Set(views.map((v) => v.goal.area)).size
   const archived = state.goals.filter((g) => g.archived)

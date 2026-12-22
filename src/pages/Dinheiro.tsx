@@ -11,11 +11,13 @@ import { addMonths, formatMonth, monthKey } from '../raiz/financeiro/domain/date
 import { isOverdue } from '../raiz/financeiro/domain/invoices'
 import { centsToInput, formatCents, parseMoney } from '../raiz/financeiro/domain/money'
 import { Bar, Dialog, Icon, Ring } from '../ui/kit'
-import { LaunchDialog, type LaunchStart } from '../ui/LaunchDialog'
+import { LAUNCH, LaunchDialog, type LaunchKind, type LaunchStart } from '../ui/LaunchDialog'
+import { usePageMenu } from '../ui/PageMenu'
 import { Header } from './Header'
 
 const TABS = { '': 'Resumo', lancamentos: 'Lançamentos', contas: 'Contas', reservas: 'Reservas', projecao: 'Projeção' } as const
 type Tab = keyof typeof TABS
+const SECTIONS = Object.keys(TABS) as Tab[]
 const plain = (cents: number) => (cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })
 const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
 
@@ -33,6 +35,12 @@ export function Dinheiro() {
   const launch = form ?? state?.launch ?? null
   const close = () => { setForm(null); if (state?.launch) void navigate(pathname, { replace: true, state: null }) }
 
+  usePageMenu(!money ? null : {
+    title: 'Dinheiro',
+    actions: (Object.keys(LAUNCH) as LaunchKind[]).map((kind) => ({ label: LAUNCH[kind], run: () => setForm({ kind }) })),
+    sections: SECTIONS.map((t) => ({ label: TABS[t], to: t ? `/dinheiro/${t}` : '/dinheiro', current: t === tab })),
+  })
+
   if (!money) {
     return (
       <><Header title="Dinheiro" />
@@ -41,21 +49,17 @@ export function Dinheiro() {
   }
   return (
     <>
-      <Header title="Dinheiro" sub={tab === 'reservas' ? 'Posição de hoje' : tab === 'projecao' ? 'Próximos seis meses' : `${cap(monthName(month)).split(' de ')[0]} de ${month.slice(0, 4)}`} />
+      <Header title="Dinheiro" sub={<>
+        {tab && <span className="phone">{TABS[tab]} · </span>}
+        {tab === 'reservas' ? 'Posição de hoje' : tab === 'projecao' ? 'Próximos seis meses' : <MonthPicker month={month} today={today} onChange={setMonth} />}
+      </>} />
+      {/* no celular, as seções e o Lançar ficam no botão + */}
       <div className="moneytabs">
         <nav aria-label="Seções do Dinheiro">
-          {(Object.keys(TABS) as Tab[]).map((t) => <NavLink key={t} end className="pill" to={t ? `/dinheiro/${t}` : '/dinheiro'}>{TABS[t]}</NavLink>)}
+          {SECTIONS.map((t) => <NavLink key={t} end to={t ? `/dinheiro/${t}` : '/dinheiro'}>{TABS[t]}</NavLink>)}
         </nav>
-        <button type="button" className="btn pri" disabled={!data} aria-label="Novo lançamento" onClick={() => setForm({ kind: 'despesa' })}>+ Lançar</button>
+        <button type="button" className="btn pri" disabled={!data} aria-label="Novo lançamento" onClick={() => setForm({ kind: 'despesa' })}><Icon name="mais" />&nbsp;Lançar</button>
       </div>
-      {tab !== 'reservas' && tab !== 'projecao' && (
-        <div className="months">
-          <button type="button" className="icon" aria-label="Mês anterior" onClick={() => setMonth(addMonths(month, -1))}><Icon name="antes" /></button>
-          <strong aria-live="polite">{cap(monthName(month))}</strong>
-          <button type="button" className="icon" aria-label="Próximo mês" onClick={() => setMonth(addMonths(month, 1))}><Icon name="depois" /></button>
-          {tab === '' && data && <span className="chip">Sobrou {formatCents(monthTotals(data, today).leftCents)}</span>}
-        </div>
-      )}
       {error && <div className="notice" role="alert"><p>{error}</p><button type="button" className="btn" onClick={reload}>Tentar de novo</button></div>}
       {!data ? !error && <p className="muted" role="status">Buscando seus dados…</p>
         : data.accounts.every((a) => a.archived)
@@ -67,6 +71,16 @@ export function Dinheiro() {
                   : <Projecao />}
       {launch && data && <LaunchDialog start={launch} data={data} onClose={close} />}
     </>
+  )
+}
+
+/** O mês fica no próprio subtítulo: tocar abre a lista (um ano para trás, seis meses para a frente). */
+function MonthPicker({ month, today, onChange }: { month: string; today: string; onChange(m: string): void }) {
+  const now = monthKey(today)
+  return (
+    <select className="monthpick" aria-label="Mês" value={month} onChange={(e) => onChange(e.target.value)}>
+      {Array.from({ length: 19 }, (_, i) => addMonths(now, 6 - i)).map((m) => <option key={m} value={m}>{cap(monthName(m)).split(' de ')[0]} de {m.slice(0, 4)}</option>)}
+    </select>
   )
 }
 

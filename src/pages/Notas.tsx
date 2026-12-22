@@ -6,6 +6,7 @@ import { newNote } from '../data/make'
 import type { Note } from '../data/types'
 import { shortDate, toISO } from '../lib/dates'
 import { Icon } from '../ui/kit'
+import { usePageMenu } from '../ui/PageMenu'
 import { Header } from './Header'
 
 const plain = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
@@ -23,6 +24,7 @@ export function Notas() {
     act(null, { t: 'add', list: 'notes', item })
     void navigate(`/notas/${item.id}`)
   }
+  usePageMenu({ title: 'Notas', actions: [{ label: 'Nova nota', run: create }] })
   return (
     <>
       <Header title="Notas" sub="Ideias, listas e resumos" />

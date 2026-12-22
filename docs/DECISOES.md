@@ -50,6 +50,8 @@
 - **Definida (pedido do usuário):** Hoje e Início seguem o vídeo. Hoje: lista com horário e área, campo de nova tarefa embaixo e, ao lado, o progresso com os horários do dia (o círculo de 24 horas fica só no Início). Início: hábitos da semana, metas, dinheiro e saúde em quadros.
 - **Provisória:** adiar, pular, foco e editar ficam nos três pontos da linha. O campo de nova tarefa sempre cria tarefa, no dia que está aberto.
 - **Definida (pedido do usuário):** o campo Anotar saiu de todas as telas. A anotação rápida fica só no botão + do celular.
+- **Definida (pedido do usuário):** no celular, o botão + muda conforme a página. No Dinheiro, ele traz os tipos de lançamento e as seções, que saíram da tela. A anotação rápida continua como última opção (e é o que o + abre no Início e no Perfil).
+- **Definida (pedido do usuário):** a linha com as setas do mês saiu do Dinheiro. O mês é escolhido no subtítulo.
 
 ## Pendências
 

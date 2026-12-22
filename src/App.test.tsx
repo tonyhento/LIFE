@@ -104,7 +104,7 @@ it('saúde: treino concluído marca o hábito; sono e refeições ficam salvos',
 it('leituras: páginas pela anotação e conclusão do livro', async () => {
   const u = open('/leituras')
   await u.click(screen.getByRole('button', { name: 'Livro' })); await u.type(screen.getByLabelText('Título'), 'Dom Casmurro'); await u.type(screen.getByLabelText('Total de páginas'), '30'); await u.click(screen.getByRole('button', { name: 'Salvar' }))
-  await u.click(screen.getByRole('button', { name: 'Anotar' })); await u.type(screen.getByRole('textbox', { name: 'Anotar' }), 'li 12{Enter}'); expect(screen.getByText('página 12 de 30')).toBeInTheDocument()
+  await u.click(screen.getByRole('button', { name: 'Adicionar nesta página' })); await u.click(screen.getByRole('button', { name: 'Anotação rápida' })); await u.type(screen.getByRole('textbox', { name: 'Anotar' }), 'li 12{Enter}'); expect(screen.getByText('página 12 de 30')).toBeInTheDocument()
   await u.click(screen.getByRole('button', { name: 'Mais 10 páginas em Dom Casmurro' })); await u.click(screen.getByRole('button', { name: 'Mais 10 páginas em Dom Casmurro' }))
   expect(screen.getByText('1 de 12 no ano')).toBeInTheDocument()
 })
@@ -144,7 +144,7 @@ it('correr 5 km: a meta se preenche pelo nome e anda quando a corrida é anotada
   await u.click(screen.getByRole('button', { name: 'Nova meta' })); await u.type(screen.getByLabelText('Meta'), 'Correr 5km')
   expect(screen.getByLabelText('Quero chegar em (km)')).toHaveValue('5'); expect(screen.queryByLabelText('De quê')).toBeNull(); expect(screen.getByRole('radio', { name: 'Saúde' })).toBeChecked()
   await u.click(screen.getByRole('button', { name: 'Salvar' }))
-  await u.click(screen.getByRole('button', { name: 'Anotar' })); await u.type(screen.getByRole('textbox', { name: 'Anotar' }), 'corrida 2km - 20min'); expect(screen.getByText('Saúde: corrida de 2 km em 20 min, feita hoje')).toBeInTheDocument(); await u.keyboard('{Enter}')
+  await u.click(screen.getByRole('button', { name: 'Adicionar nesta página' })); await u.click(screen.getByRole('button', { name: 'Anotação rápida' })); await u.type(screen.getByRole('textbox', { name: 'Anotar' }), 'corrida 2km - 20min'); expect(screen.getByText('Saúde: corrida de 2 km em 20 min, feita hoje')).toBeInTheDocument(); await u.keyboard('{Enter}')
   expect(screen.getByText('2 km em 20 min. Correr 5km: 40%')).toBeInTheDocument()
   await u.click(screen.getByRole('button', { name: 'Correr 5km, Saúde, 40%' })); expect(screen.getByText('2 de 5 km')).toBeInTheDocument(); expect(screen.getByText(/10:00 por km/)).toBeInTheDocument()
   await u.click(screen.getByRole('button', { name: 'Anotar corrida' })); const d = within(screen.getByRole('dialog', { name: 'Anotar corrida' }))
@@ -174,4 +174,15 @@ it('Início: marca o hábito da semana e abre a meta tocada', async () => {
   await u.click(screen.getByRole('checkbox', { name: 'Ler, hoje' })); expect(screen.getByText('1 de 1 hoje')).toBeInTheDocument()
   await u.click(screen.getAllByRole('link', { name: 'Metas' })[0]); await u.click(screen.getByRole('button', { name: 'Nova meta' })); await u.type(screen.getByLabelText('Meta'), 'Inglês'); await u.click(screen.getByRole('button', { name: 'Salvar' }))
   await u.click(screen.getAllByRole('link', { name: 'Início' })[0]); await u.click(screen.getByRole('button', { name: 'Inglês, Pessoal, 0%' })); expect(screen.getByRole('dialog', { name: 'Inglês' })).toBeInTheDocument()
+})
+it('o botão + muda conforme a página', async () => {
+  const u = open('/')
+  const plus = () => u.click(screen.getByRole('button', { name: 'Adicionar nesta página' }))
+  const go = (name: string) => u.click(screen.getAllByRole('link', { name })[0])
+  await plus(); expect(screen.getByRole('textbox', { name: 'Anotar' })).toBeInTheDocument(); await u.click(screen.getByRole('button', { name: 'Fechar' }))
+  await go('Saúde'); await plus(); await u.click(screen.getByRole('button', { name: '+250 ml de água' })); expect(screen.getByText('0,25 L de 2 L')).toBeInTheDocument()
+  for (const [page, action, title] of [['Hoje', 'Nova tarefa', 'Nova tarefa'], ['Metas', 'Nova meta', 'Nova meta'], ['Hábitos', 'Novo hábito', 'Novo hábito ou rotina']]) {
+    await go(page); await plus(); await u.click(within(screen.getByRole('dialog', { name: page })).getByRole('button', { name: action }))
+    expect(screen.queryByRole('dialog', { name: page })).toBeNull(); expect(screen.getByRole('dialog', { name: title })).toBeInTheDocument(); await u.click(screen.getByRole('button', { name: 'Cancelar' }))
+  }
 })

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useSearchParams } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { useAuth } from './auth/context'
@@ -21,6 +21,7 @@ import { Saude } from './pages/Saude'
 import { Capture } from './ui/Capture'
 import { HealthProvider } from './ui/Health'
 import { Dialog, Icon, Logo } from './ui/kit'
+import { PageMenuContext, type PageMenu } from './ui/PageMenu'
 
 const NAV = [
   { to: '/', icon: 'inicio', label: 'Início' }, { to: '/hoje', icon: 'hoje', label: 'Hoje' },
@@ -41,6 +42,8 @@ function Shell() {
   const { hasUpdate } = usePwa()
   const [params, setParams] = useSearchParams()
   const [adding, setAdding] = useState(() => params.get('anotar') === '1')
+  const pageMenu = useRef<PageMenu | null>(null)
+  const [plus, setPlus] = useState<PageMenu | null>(null)
   const { pathname } = useLocation()
   const [more, setMore] = useState(false)
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
@@ -60,12 +63,12 @@ function Shell() {
       <main className="main">
         <div className="wrap">
           {hasUpdate && <div className="notice" role="status"><p>Há uma versão nova do LIFE.</p><button type="button" className="btn pri" onClick={applyUpdate}>Atualizar</button></div>}
-          {!loaded && status === 'sincronizando' ? <p className="muted" role="status">Buscando seus dados…</p> : <Outlet />}
+          {!loaded && status === 'sincronizando' ? <p className="muted" role="status">Buscando seus dados…</p> : <PageMenuContext value={pageMenu}><Outlet /></PageMenuContext>}
         </div>
       </main>
       <nav className="tabs" aria-label="Principal">
         {tab('/')}{tab('/hoje')}
-        <button type="button" className="tab add" aria-label="Anotar" onClick={() => setAdding(true)}><Icon name="mais" size={26} stroke={2.6} /></button>
+        <button type="button" className="tab add" aria-label="Adicionar nesta página" aria-haspopup="dialog" onClick={() => (pageMenu.current ? setPlus(pageMenu.current) : setAdding(true))}><Icon name="mais" size={26} stroke={2.6} /></button>
         {tab('/habitos')}
         <button type="button" className="tab" aria-haspopup="dialog" aria-current={MORE.some((n) => pathname.startsWith(n.to)) ? 'page' : undefined} onClick={() => setMore(true)}><Icon name="maisareas" size={24} stroke={3.2} />Mais</button>
       </nav>
@@ -73,6 +76,18 @@ function Shell() {
         <Dialog label="Mais áreas" onClose={() => setMore(false)}>
           <div className="sheet"><div className="cardhead"><h2>Mais áreas</h2><button type="button" className="btn quiet" onClick={() => setMore(false)}>Fechar</button></div>
             <nav className="areas" aria-label="Mais áreas">{MORE.map((n) => <Link key={n.to} to={n.to} className="btn" onClick={() => setMore(false)}><span style={{ display: 'grid', color: COLOR[n.to] }}><Icon name={n.icon} size={22} stroke={2} /></span>{n.label}</Link>)}</nav></div>
+        </Dialog>
+      )}
+      {plus && (
+        <Dialog label={plus.title} onClose={() => setPlus(null)}>
+          <div className="sheet">
+            <div className="cardhead"><h2>{plus.title}</h2><button type="button" className="btn quiet" onClick={() => setPlus(null)}>Fechar</button></div>
+            {/* fecha antes de agir: a ação costuma abrir outra janela */}
+            <div className="plus">{plus.actions.map((a, i) => <button key={a.label} type="button" className={i === 0 ? 'btn pri' : 'btn'} onClick={() => { setPlus(null); a.run() }}>{a.label}</button>)}</div>
+            {plus.sections && <div><p className="muted" style={{ marginBottom: 8 }}>Ver</p>
+              <nav className="plus" aria-label={`Seções: ${plus.title}`}>{plus.sections.map((s) => <Link key={s.to} to={s.to} className="btn" aria-current={s.current ? 'page' : undefined} onClick={() => setPlus(null)}>{s.label}</Link>)}</nav></div>}
+            <button type="button" className="btn quiet" onClick={() => { setPlus(null); setAdding(true) }}>Anotação rápida</button>
+          </div>
         </Dialog>
       )}
       {adding && (
