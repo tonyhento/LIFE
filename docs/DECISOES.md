@@ -12,7 +12,7 @@
 - **Técnica:** as migrações são aplicadas pelo Raiz, que guarda o histórico do banco. Dois repositórios fazendo `db push` no mesmo banco entrariam em conflito.
 - **Provisória:** um hábito com dia e horário aparece no dia e é o mesmo registro da tela Hábitos. *Pular* não conta como falha.
 - **Substituída (22/12/2026):** a meta semanal do hábito saiu da tela (ver Etapa 2).
-- **Provisória:** tarefa com horário e sem duração ocupa 30 minutos no círculo. Meia-noite fica em cima.
+- **Provisória:** tarefa com horário e sem duração ocupa 30 minutos no círculo. Meio-dia fica em cima, depois 18h, 0h e 6h (pedido do usuário, 22/12/2026).
 - **Provisória:** se dois aparelhos mudarem o mesmo campo sem internet, vale o que chegar ao banco por último.
 - **Provisória:** *Sair* encerra só neste aparelho. No Raiz, *Sair* encerra em todos, inclusive no LIFE.
 - **Técnica:** o service worker guarda só arquivos do app, nunca dados da conta. A versão nova entra quando você toca em *Atualizar*.
