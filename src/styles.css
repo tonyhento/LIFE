@@ -105,12 +105,24 @@ textarea.input { padding: 12px 16px; line-height: 1.5; resize: vertical; }
 .today-habit { width: 100%; min-height: 48px; padding: 8px 14px; border-radius: 12px; display: flex; align-items: center; justify-content: space-between; gap: 10px; font-weight: 600; background: var(--raise); }
 .today-habit span:last-child { font-size: 14px; font-weight: 500; white-space: nowrap; }
 .today-habit[aria-checked='true'] { background: var(--verde); color: var(--ink); }
-.habit { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; padding: 18px 0; border-top: 1px solid var(--line); }
-.habit:first-child { border-top: 0; padding-top: 0; }
-.habit:last-child { padding-bottom: 0; }
-.habit > button { flex: 1 1 240px; display: flex; align-items: center; gap: 14px; min-width: 0; }
-.week { display: flex; gap: 8px; }
-.week div { text-align: center; font-size: 13px; color: var(--muted); display: grid; gap: 6px; }
+.habits { display: grid; gap: 10px; margin-top: 10px; }
+.habitrow { display: flex; align-items: center; justify-content: space-between; gap: 6px 20px; }
+.habitrow .name { flex: 1; min-width: 0; min-height: 44px; text-align: left; overflow-wrap: anywhere; font-weight: 600; }
+.week { display: grid; grid-template-columns: repeat(7, 44px); gap: 8px; justify-items: center; }
+.letter { font-size: 13px; color: var(--muted); }
+.aside-left, .aside-right { display: grid; gap: 20px; align-items: start; grid-template-columns: 300px minmax(0, 1fr); }
+.aside-right { grid-template-columns: minmax(0, 1fr) 300px; }
+.overall { display: flex; align-items: center; gap: 18px; margin: 16px 0 20px; }
+.goals { display: grid; gap: 4px; margin: 8px -10px 0; }
+.goals button { width: 100%; padding: 10px; border-radius: 12px; text-align: left; display: grid; gap: 3px; }
+.goals button:hover { background: var(--raise); }
+.goals small { color: var(--muted); font-size: 13px; }
+.goals button > span:nth-child(2) { display: flex; justify-content: space-between; gap: 12px; margin-bottom: 6px; }
+.goals b { font-weight: 600; min-width: 0; overflow-wrap: anywhere; }
+.more { border-top: 1px solid var(--line); }
+.more summary { min-height: 48px; display: flex; align-items: center; cursor: pointer; font-weight: 600; }
+.more summary::before { content: '+'; width: 22px; font-size: 20px; }
+.more[open] summary::before { content: '−'; }
 .sq { width: 44px; height: 44px; border-radius: 12px; background: var(--raise); }
 .sq[aria-checked='true'] { background: var(--verde); }
 .sq[data-pulado] { background: repeating-linear-gradient(135deg, var(--raise) 0 5px, var(--line) 5px 8px); }
@@ -125,10 +137,6 @@ textarea.input { padding: 12px 16px; line-height: 1.5; resize: vertical; }
 .bar b { position: absolute; inset: 0 auto 0 0; border-radius: 5px; transition: width .45s ease-out; }
 .bar u { position: absolute; top: -5px; width: 2px; height: 20px; margin-left: -1px; background: var(--text); }
 .side .foot { margin-top: auto; }
-.goal { display: flex; flex-wrap: wrap; align-items: center; gap: 16px 32px; }
-.goal > div:first-child { flex: 1 1 320px; min-width: 0; display: flex; align-items: center; gap: 20px; }
-.goal > div:last-child { flex: 1 1 260px; min-width: 0; display: grid; gap: 12px; }
-.goal h2 { font-size: 19px; margin: 2px 0 6px; overflow-wrap: anywhere; }
 .half { display: grid; gap: 20px; align-items: start; grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
 .three .num { font-size: 22px; white-space: nowrap; }
@@ -235,7 +243,11 @@ dialog.focus { width: 100vw; height: 100dvh; max-width: none; max-height: none; 
   .home > .hero { order: 1; }
   .home > .cols, .home > .half { order: 3; }
   .card { padding: 20px 18px; }
-  .week { width: 100%; justify-content: space-between; gap: 4px; }
+  .habitrow { flex-wrap: wrap; }
+  .habitrow .name { flex: 1 0 100%; min-height: 40px; }
+  .week { width: 100%; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
+  .aside-left, .aside-right { grid-template-columns: minmax(0, 1fr); }
+  .aside-right > :last-child { order: -1; }
   .sq { width: min(44px, calc((100vw - 96px) / 7)); }
   .row { padding: 6px 0; }
   .row .area { display: none; }

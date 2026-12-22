@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { useAuth } from '../auth/context'
 import { goalsAverage, noteTitle, reading, recentNotes } from '../data/areas'
-import { dayItems, overdue, progress, todayHabits, weekCount } from '../data/day'
+import { dayItems, overdue, progress, todayHabits } from '../data/day'
 import { useLife } from '../data/LifeProvider'
 import { useMoney, useMoneyData } from '../data/MoneyProvider'
 import { loadTotals } from '../data/money'
@@ -38,7 +38,7 @@ export function Inicio() {
   const rings = [
     { to: '/hoje', t: 'Hoje', s: p.total ? `${p.done} de ${p.total} tarefas` : 'nada marcado', r: p.ratio, c: 'var(--sol)' },
     { to: '/habitos', t: 'Hábitos', s: habits.length ? `${habitsDone} de ${habits.length} hoje` : 'crie o primeiro', r: habits.length ? habitsDone / habits.length : 0, c: 'var(--verde)' },
-    { to: '/metas', t: 'Metas', s: goals.length ? `ritmo esperado: ${Math.round(avg.expected * 100)}%` : 'crie a primeira', r: avg.ratio, c: 'var(--rosa)' },
+    { to: '/metas', t: 'Metas', s: goals.length ? `${goals.length} ${goals.length === 1 ? 'ativa' : 'ativas'}` : 'crie a primeira', r: avg.ratio, c: 'var(--rosa)' },
     { to: '#agua', t: 'Água', s: `${liters(ml)} de ${liters(state.settings.water)}`, r: ml / state.settings.water, c: 'var(--agua)' },
   ]
   return (
@@ -78,7 +78,7 @@ export function Inicio() {
                     <button key={h.id} type="button" role="checkbox" aria-checked={on} className="today-habit"
                       onClick={() => act(on ? 'Hábito desmarcado' : 'Hábito marcado', { t: 'log', habitId: h.id, day: today, status: on ? null : 'feito' })}>
                       <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><span className="dot" style={{ background: on ? 'var(--ink)' : AREA_COLOR[h.area] }} />{h.name}</span>
-                      <span>{weekCount(state, h, today)} de {h.goal}</span>
+                      <span>{on ? 'feito' : ''}</span>
                     </button>
                   )
                 })}
@@ -88,11 +88,11 @@ export function Inicio() {
         </div>
         <div className="half">
           <section className="card">
-            <div className="cardhead"><h2>Metas no ritmo do ano</h2><Link className="btn quiet" to="/metas">Abrir</Link></div>
-            {goals.length === 0 ? <p className="muted">Uma meta com número e prazo mostra aqui se você está no ritmo.</p>
+            <div className="cardhead"><h2>Metas</h2><Link className="btn quiet" to="/metas">Abrir</Link></div>
+            {goals.length === 0 ? <p className="muted">O que você quer alcançar aparece aqui.</p>
               : <div className="stack" style={{ gap: 18, marginTop: 8 }}>{goals.slice(0, 5).map((v) => (
-                <div key={v.goal.id}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 9 }}><span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{v.goal.title}</span><span className="muted" style={{ textAlign: 'right' }}>{v.pace || v.text}</span></div><Bar ratio={v.ratio} color={goalColor(v.goal.area)} mark={v.expected} /></div>
-              ))}<p className="muted">O traço mostra onde você deveria estar hoje.</p></div>}
+                <div key={v.goal.id}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 9 }}><span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{v.goal.title}</span><span className="muted">{v.value === null ? '' : `${Math.round(Math.min(1, v.ratio) * 100)}%`}</span></div><Bar ratio={v.ratio} color={goalColor(v.goal.area)} /></div>
+              ))}</div>}
           </section>
           <div className="stack">
             <MoneyCard />

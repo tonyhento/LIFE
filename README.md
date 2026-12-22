@@ -12,8 +12,8 @@ React 19 · TypeScript · Vite 8 · Supabase
 - **Início:** círculo de 24 horas em que cada tarefa com horário é uma fatia, que acende quando você conclui; círculos de Hoje, Hábitos, Metas e Água; metas, dinheiro do mês, leitura e notas.
 - **Hoje:** tarefas do dia, atrasadas e sem data; concluir, levar para amanhã, editar, excluir, navegar entre os dias.
 - **Foco:** toque no nome da tarefa. 15, 25, 50 minutos ou o tempo que você digitar.
-- **Hábitos e rotinas:** meta por semana, dias, horário e duração. A rotina (ex.: Trabalho) ocupa o dia sem contar nos círculos.
-- **Metas:** número, prazo e o ritmo esperado para hoje. O andamento pode ser digitado ou vir de um hábito, dos livros lidos ou do dinheiro guardado.
+- **Hábitos e rotinas:** o que você repete. Grade dos últimos 7 dias e o círculo de hoje. Rotina ocupa o dia, mas não conta nos círculos.
+- **Metas:** o que você quer alcançar. Um círculo geral e uma barra por meta; tocar na meta abre o andamento. Pode ser em número, em porcentagem, ou se atualizar sozinha por um hábito, pelos livros lidos ou pelo dinheiro guardado.
 - **Dinheiro:** o Financeiro do Raiz, com Resumo, Lançamentos, Contas, Reservas e Projeção. Lança despesa, receita, transferência, compra no crédito, pagamento de fatura, guardar e resgatar. Precisa de internet. Contas, cartões, cofrinhos e contas fixas são cadastrados no Raiz.
 - **Saúde:** água, sono, treinos montados e refeições do dia. O treino concluído pode marcar um hábito.
 - **Leituras:** página atual, livros do ano e lista do que quer ler.

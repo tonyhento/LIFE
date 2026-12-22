@@ -13,7 +13,6 @@ export function HabitDialog({ habit, onClose }: { habit: Habit | null; onClose()
   const [name, setName] = useState(habit?.name ?? '')
   const [area, setArea] = useState<Area>(habit?.area ?? 'pessoal')
   const [days, setDays] = useState<number[]>(habit?.days ?? [])
-  const [goal, setGoal] = useState(habit?.goal ?? 7)
   const [time, setTime] = useState(habit?.time ?? '')
   const [duration, setDuration] = useState(habit?.duration ? String(habit.duration) : '')
   const [confirm, setConfirm] = useState(false)
@@ -22,7 +21,6 @@ export function HabitDialog({ habit, onClose }: { habit: Habit | null; onClose()
   function toggle(d: number) {
     const next = days.includes(d) ? days.filter((x) => x !== d) : [...days, d].sort()
     setDays(next)
-    if (next.length) setGoal(next.length) // a meta acompanha os dias; ainda dá para ajustar
   }
   function save(e: FormEvent) {
     e.preventDefault()
@@ -30,7 +28,7 @@ export function HabitDialog({ habit, onClose }: { habit: Habit | null; onClose()
     if (kind === 'rotina' && !days.length) return setError('Escolha em quais dias a rotina acontece.')
     if (time && !days.length) return setError('Para ter horário, escolha os dias da semana.')
     const fields = {
-      kind, name: name.trim(), area, days, goal: kind === 'rotina' ? days.length : goal,
+      kind, name: name.trim(), area, days, goal: days.length || 7,
       time: days.length && time ? time : null, duration: days.length && duration ? Number(duration) : null,
     }
     if (habit) act('Salvo', { t: 'habit.set', id: habit.id, patch: fields })
@@ -43,7 +41,7 @@ export function HabitDialog({ habit, onClose }: { habit: Habit | null; onClose()
       <form className="sheet" onSubmit={save}>
         <div className="cardhead"><h2>{title}</h2><button type="button" className="btn quiet" onClick={onClose}>Cancelar</button></div>
         <Pills<Habit['kind']> label="Tipo" options={[{ value: 'habito', label: 'Hábito' }, { value: 'rotina', label: 'Rotina' }]} value={kind} onChange={setKind} />
-        <p className="muted">{kind === 'habito' ? 'Conta nos círculos. Ex.: treinar, ler, estudar.' : 'Só ocupa espaço no seu dia. Ex.: trabalho, faculdade.'}</p>
+        <p className="muted">{kind === 'habito' ? 'Você marca quando faz. Ex.: treinar, ler, estudar.' : 'Só ocupa espaço no seu dia. Ex.: trabalho, faculdade.'}</p>
         <label className="field">Nome<input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus={!habit} /></label>
         <AreaPills value={area} onChange={setArea} />
         <div className="field">
@@ -63,7 +61,6 @@ export function HabitDialog({ habit, onClose }: { habit: Habit | null; onClose()
             </label>
           </div>
         )}
-        {kind === 'habito' && <Pills<number> label="Meta por semana" options={[1, 2, 3, 4, 5, 6, 7].map((n) => ({ value: n, label: `${n}x` }))} value={goal} onChange={setGoal} />}
         {error && <p className="error" role="alert">{error}</p>}
         <div className="actions">
           <button className="btn pri">Salvar</button>

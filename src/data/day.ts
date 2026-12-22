@@ -1,4 +1,4 @@
-import { addDays, minutesOf, weekday, weekDays } from '../lib/dates'
+import { minutesOf, weekday } from '../lib/dates'
 import { logKey, type Area, type Habit, type LifeState, type Task } from './types'
 
 /** O que aparece num dia: tarefa avulsa ou hábito/rotina marcado para aquele dia da semana. */
@@ -44,28 +44,10 @@ export const undated = (s: LifeState) => s.tasks.filter((t) => !t.doneAt && !t.d
 export const activeHabits = (s: LifeState) =>
   s.habits.filter((h) => h.kind === 'habito' && !h.archived).sort((a, b) => a.position - b.position || a.name.localeCompare(b.name))
 
-export function weekCount(s: LifeState, h: Habit, day: string) {
-  return weekDays(day).filter((d) => s.logs[logKey(h.id, d)] === 'feito').length
-}
-/** Média da semana: cada hábito vale no máximo 100%. */
-export function weekRatio(s: LifeState, day: string) {
-  const hs = activeHabits(s)
-  return hs.length ? hs.reduce((a, h) => a + Math.min(1, weekCount(s, h, day) / h.goal), 0) / hs.length : 0
-}
 /** Hábitos de hoje: os marcados para este dia da semana e os sem dia certo. */
 export function todayHabits(s: LifeState, day: string) {
   return activeHabits(s).filter((h) => h.startsOn <= day && (!h.days.length || h.days.includes(weekday(day))))
 }
-/** Aproveitamento dos últimos 30 dias em relação à meta semanal; null com menos de uma semana de uso. */
-export function monthRatio(s: LifeState, h: Habit, day: string): number | null {
-  let span = 30
-  while (span > 0 && addDays(day, -span + 1) < h.startsOn) span--
-  if (span < 7) return null
-  let done = 0
-  for (let i = 0; i < span; i++) if (s.logs[logKey(h.id, addDays(day, -i))] === 'feito') done++
-  return Math.min(1, done / ((h.goal / 7) * span))
-}
-
 /** Fatias do círculo em minutos, sem passar da meia-noite (o que passa vira duas). */
 export function slices(start: number, length: number): { start: number; length: number }[] {
   const s = ((start % 1440) + 1440) % 1440

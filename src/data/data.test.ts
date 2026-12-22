@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { apply, undo } from './changes'
 import { capture } from './capture'
-import { dayItems, monthRatio, moment, progress, slices, weekRatio } from './day'
+import { dayItems, moment, progress, slices } from './day'
 import { classify, columns, RemoteError, type Remote } from './remote'
 import { LifeStore } from './store'
 import { activeGoals, expected, goalsAverage, goalView, trainingWeek, turnPages } from './areas'
@@ -61,14 +61,6 @@ describe('dia', () => {
   it('hábito arquivado continua no dia em que foi feito', () => {
     const x = { ...s, logs: { [logKey('h5', '2027-01-05')]: 'feito' as const } }
     expect(dayItems(x, '2027-01-05').some((i) => i.key === 'h5')).toBe(true)
-  })
-  it('semana: cada hábito vale no máximo 100% e rotina fica fora', () => {
-    const x = state({ habits: [habit({ goal: 1 }), habit({ id: 'h9', goal: 4 }), habit({ id: 'r', kind: 'rotina' })], logs: { 'h1|2027-01-04': 'feito', 'h1|2027-01-05': 'feito', 'h9|2027-01-05': 'feito', 'r|2027-01-05': 'feito' } })
-    expect(weekRatio(x, '2027-01-05')).toBeCloseTo((1 + 0.25) / 2)
-  })
-  it('mês só aparece com uma semana de uso', () => {
-    expect(monthRatio(state(), habit(), '2027-01-03')).toBeNull()
-    expect(monthRatio(state({ logs: { 'h1|2027-01-05': 'feito' } }), habit({ goal: 7 }), '2027-01-10')).toBeCloseTo(0.1)
   })
   it('fatia que passa da meia-noite vira duas', () => {
     expect(slices(1380, 450)).toEqual([{ start: 1380, length: 60 }, { start: 0, length: 390 }])

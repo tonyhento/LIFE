@@ -154,7 +154,7 @@ describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
     await u.click(screen.getAllByRole('link', { name: 'Metas' })[0]); await u.click(screen.getByRole('button', { name: 'Nova meta' }))
     const g = within(screen.getByRole('dialog', { name: 'Nova meta' }))
     await u.type(g.getByLabelText('Meta'), 'Reserva'); await u.click(g.getByRole('radio', { name: 'Dinheiro guardado' })); await u.type(g.getByLabelText(/Quero chegar em/), '1.000'); await u.click(g.getByRole('button', { name: 'Salvar' }))
-    await waitFor(() => expect(text(document.body.textContent)).toContain('R$ 200,00 de R$ 1.000,00'))
+    await u.click(await screen.findByRole('button', { name: 'Reserva, Dinheiro, 20%' })); expect(text(document.body.textContent)).toContain('R$ 200,00 de R$ 1.000,00')
   }, 30_000)
 
   it('outra conta não vê nada', async () => {

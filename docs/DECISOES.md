@@ -11,7 +11,7 @@
 - **Provisória:** as tarefas são as do Raiz (`agenda_tasks`), com colunas novas e opcionais. Hábitos, água e preferências ficam em tabelas `life_*`.
 - **Técnica:** as migrações são aplicadas pelo Raiz, que guarda o histórico do banco. Dois repositórios fazendo `db push` no mesmo banco entrariam em conflito.
 - **Provisória:** um hábito com dia e horário aparece no dia e é o mesmo registro da tela Hábitos. *Pular* não conta como falha.
-- **Provisória:** a meta do hábito é por semana. Um dia perdido não zera nada.
+- **Substituída (22/12/2026):** a meta semanal do hábito saiu da tela (ver Etapa 2).
 - **Provisória:** tarefa com horário e sem duração ocupa 30 minutos no círculo. Meia-noite fica em cima.
 - **Provisória:** se dois aparelhos mudarem o mesmo campo sem internet, vale o que chegar ao banco por último.
 - **Provisória:** *Sair* encerra só neste aparelho. No Raiz, *Sair* encerra em todos, inclusive no LIFE.
@@ -27,6 +27,7 @@
 - **Provisória:** o Dinheiro precisa de internet e não guarda cópia no aparelho. Lançar sem conexão poderia gravar um pagamento sobre um saldo que já mudou.
 - **Provisória:** transferência, compra, fatura, guardar e resgatar pedem uma conferência. Despesa e receita gravam direto, como no Raiz.
 - **Provisória:** cadastros (contas, cartões, cofrinhos, contas fixas, investimentos) continuam só no Raiz.
+- **Definida (pedido do usuário, 22/12/2026):** Metas e Hábitos no formato do vídeo. Metas: círculo geral e uma barra por área; ritmo, próximo passo e ligações ficam dentro da meta. Hábitos: grade dos últimos 7 dias e círculo de hoje, sem meta semanal, para "meta" querer dizer uma coisa só.
 - **Provisória:** a média das metas limita cada uma a 100%. O ritmo esperado é proporcional ao prazo. Em dezembro, uma meta nova já nasce para o ano seguinte.
 - **Provisória:** treinos sem carga nem descanso e refeições só para marcar, como no DIEM.
 - **Provisória:** na anotação rápida, só vira dinheiro o que tem centavos, "R$", "reais" ou um verbo claro (`recebi 200`). `estudar capítulo 3` continua tarefa.

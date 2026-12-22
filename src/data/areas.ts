@@ -24,18 +24,19 @@ export function goalValue(s: LifeState, g: Goal, savedCents: number | null): num
       return savedCents === null ? null : savedCents / 100
   }
 }
+const isPercent = (g: Goal) => g.source === 'manual' && g.unit === '%'
 const isMoney = (g: Goal) => g.source === 'guardado' || g.unit === 'R$'
 export function goalAmount(g: Goal, n: number): string {
   if (isMoney(g)) return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
-  return n.toLocaleString('pt-BR', { maximumFractionDigits: 2 })
+  return n.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) + (isPercent(g) ? '%' : '')
 }
 export interface GoalView { goal: Goal; value: number | null; ratio: number; expected: number; text: string; pace: string }
 export function goalView(s: LifeState, g: Goal, today: string, savedCents: number | null): GoalView {
   const value = goalValue(s, g, savedCents)
   const ratio = (value ?? 0) / g.target
   const exp = expected(g, today)
-  const unit = isMoney(g) ? '' : g.source === 'livros' ? ' livros' : g.unit ? ` ${g.unit}` : g.source === 'habito' ? ' vezes' : ''
-  const text = value === null ? 'Conecte à internet para ver' : `${goalAmount(g, value)} de ${goalAmount(g, g.target)}${unit}`
+  const unit = isMoney(g) || isPercent(g) ? '' : g.source === 'livros' ? ' livros' : g.unit ? ` ${g.unit}` : g.source === 'habito' ? ' vezes' : ''
+  const text = value === null ? 'Conecte à internet para ver' : isPercent(g) ? `${goalAmount(g, value)} concluído` : `${goalAmount(g, value)} de ${goalAmount(g, g.target)}${unit}`
   let pace = ''
   if (value !== null) {
     const gap = (exp - ratio) * g.target
