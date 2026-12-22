@@ -1,7 +1,7 @@
 import { Link } from 'react-router'
 import { useAuth } from '../auth/context'
 import { goalsAverage, noteTitle, reading, recentNotes } from '../data/areas'
-import { dayItems, overdue, progress, todayHabits } from '../data/day'
+import { dayItems, habitItem, overdue, progress, todayHabits } from '../data/day'
 import { useLife } from '../data/LifeProvider'
 import { useMoney, useMoneyData } from '../data/MoneyProvider'
 import { loadTotals } from '../data/money'
@@ -9,8 +9,9 @@ import { logKey } from '../data/types'
 import { useGoals } from '../data/useGoals'
 import { dayOfYear, longDate, monthName } from '../lib/dates'
 import { DayClock } from '../ui/DayClock'
+import { useHealth } from '../ui/Health'
 import { ItemRow } from '../ui/ItemRow'
-import { AREA_COLOR, Bar, goalColor, Icon, Ring } from '../ui/kit'
+import { areaColor, Bar, Icon, Ring } from '../ui/kit'
 import { useDialogs } from '../ui/useDialogs'
 import { liters, Water } from '../ui/Water'
 import { Totals } from './Dinheiro'
@@ -18,7 +19,8 @@ import { Header } from './Header'
 import { pageText } from './Leituras'
 
 export function Inicio() {
-  const { state, today, now, act } = useLife()
+  const { state, today, now } = useLife()
+  const health = useHealth()
   const { user } = useAuth()
   const dialogs = useDialogs()
   const items = dayItems(state, today)
@@ -76,8 +78,8 @@ export function Inicio() {
                   const on = state.logs[logKey(h.id, today)] === 'feito'
                   return (
                     <button key={h.id} type="button" role="checkbox" aria-checked={on} className="today-habit"
-                      onClick={() => act(on ? 'Hábito desmarcado' : 'Hábito marcado', { t: 'log', habitId: h.id, day: today, status: on ? null : 'feito' })}>
-                      <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><span className="dot" style={{ background: on ? 'var(--ink)' : AREA_COLOR[h.area] }} />{h.name}</span>
+                      onClick={() => health.toggle(habitItem(state, h, today), today, !on, on ? 'Hábito desmarcado' : 'Hábito marcado')}>
+                      <span style={{ display: 'flex', alignItems: 'center', gap: 10, minWidth: 0 }}><span className="dot" style={{ background: on ? 'var(--ink)' : areaColor(h.area) }} />{h.name}</span>
                       <span>{on ? 'feito' : ''}</span>
                     </button>
                   )
@@ -91,7 +93,7 @@ export function Inicio() {
             <div className="cardhead"><h2>Metas</h2><Link className="btn quiet" to="/metas">Abrir</Link></div>
             {goals.length === 0 ? <p className="muted">O que você quer alcançar aparece aqui.</p>
               : <div className="stack" style={{ gap: 18, marginTop: 8 }}>{goals.slice(0, 5).map((v) => (
-                <div key={v.goal.id}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 9 }}><span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{v.goal.title}</span><span className="muted">{v.value === null ? '' : `${Math.round(Math.min(1, v.ratio) * 100)}%`}</span></div><Bar ratio={v.ratio} color={goalColor(v.goal.area)} /></div>
+                <div key={v.goal.id}><div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, marginBottom: 9 }}><span style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{v.goal.title}</span><span className="muted">{v.value === null ? '' : `${Math.round(Math.min(1, v.ratio) * 100)}%`}</span></div><Bar ratio={v.ratio} color={areaColor(v.goal.area)} /></div>
               ))}</div>}
           </section>
           <div className="stack">

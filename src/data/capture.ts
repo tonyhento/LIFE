@@ -1,16 +1,17 @@
 import { addDays, timeOf, weekday } from '../lib/dates'
 import { parseMoney } from '../raiz/financeiro/domain/money'
-import type { Area } from './types'
+import { HEALTH_AREA, type Area, type GoalSource, type Health } from './types'
 
 export type Captured =
   | { kind: 'water'; ml: number }
   | { kind: 'sleep'; minutes: number }
   | { kind: 'pages'; n: number }
+  | { kind: 'run'; meters: number; seconds: number | null }
   | { kind: 'money'; launch: 'despesa' | 'receita' | 'compra' | 'fatura' | 'guardar' | 'resgatar' | 'transferencia'; value: string; text: string; category: string }
-  | { kind: 'task'; title: string; day: string; time: string | null; duration: number | null; area: Area }
+  | { kind: 'task'; title: string; day: string; time: string | null; duration: number | null; area: Area; health: Health | null; amount: number | null }
 
 const WORDS: [Area, RegExp][] = [
-  ['treino', /\b(trein\w*|academia|corrida|correr|muscula\w*|cardio)\b/],
+  ['treino', /\b(trein\w*|academia|corrida|correr|muscula\w*|cardio|sono|(beber|tomar) .*[aá]gua)\b/],
   ['estudo', /\b(estud\w*|curso|aula|prova|m[oó]dulo|ingl[eê]s)\b/],
   ['trabalho', /\b(trabalh\w*|servi[cç]o|reuni[aã]o|cliente|entrevista|candidatura\w*)\b/],
   ['casa', /\b(casa|limpar|lavar|arrumar|mercado|lou[cç]a|roupa)\b/],
@@ -24,6 +25,32 @@ const HOUR = String.raw`([01]?\d|2[0-3])(?:\s*h\s*([0-5]\d)?|:([0-5]\d))`
 // \b não funciona ao lado de letra acentuada; por isso as bordas são explícitas
 const L = String.raw`(?<![\p{L}\d])`
 const R = String.raw`(?![\p{L}\d])`
+
+const HEALTH: [Health, RegExp][] = [
+  ['corrida', /\b(corrida|correr)\b/], ['treino', /\b(trein\w*|academia|muscula\w*)\b/], ['agua', /\b(beber|tomar) .*[aá]gua\b/], ['sono', /\bsono\b/],
+]
+/** O que a tarefa registra em Saúde ao ser concluída, com a quantidade prevista (ml ou metros). */
+export function guessHealth(text: string): { health: Health | null; amount: number | null } {
+  const t = text.toLowerCase()
+  const health = HEALTH.find(([, re]) => re.test(t))?.[0] ?? null
+  const n = (re: RegExp, k: number) => { const m = re.exec(t); const v = m ? Math.round(Number(m[1].replace(',', '.')) * k) : 0; return v >= 1 && v <= 1_000_000 ? v : null }
+  if (health === 'corrida') return { health, amount: n(/(\d+(?:[.,]\d+)?)\s*km(?![\p{L}])/u, 1000) }
+  if (health === 'agua') return { health, amount: n(/(\d+)\s*ml(?![\p{L}])/u, 1) ?? n(/(\d+(?:[.,]\d+)?)\s*l(?:itros?)?(?![\p{L}])/u, 1000) ?? 250 }
+  return { health, amount: null }
+}
+/** "Correr 5 km" já diz tudo: área, quanto e de onde vem o andamento. */
+export function guessGoal(title: string): { area: Area; source: GoalSource; target: string } | null {
+  const t = title.toLowerCase()
+  const num = (re: RegExp) => re.exec(t)?.[1]
+  const { health } = guessHealth(t)
+  const km = num(/(\d+(?:[.,]\d+)?)\s*km(?![\p{L}])/u)
+  // até uma maratona é uma corrida só; acima disso, soma
+  if (km && health === 'corrida') return { area: HEALTH_AREA, source: Number(km.replace(',', '.')) > 42.2 || /\b(por m[eê]s|no ano|no total|somar)\b/.test(t) ? 'km' : 'corrida', target: km.replace('.', ',') }
+  if (health === 'corrida') return { area: HEALTH_AREA, source: 'corrida', target: '' }
+  if (health === 'treino') return { area: HEALTH_AREA, source: 'treinos', target: num(/(\d+)/) ?? '' }
+  const books = num(/\bler (\d+) livros?\b/)
+  return books ? { area: 'leitura', source: 'livros', target: books } : null
+}
 
 export function guessArea(text: string): Area {
   const t = text.toLowerCase()
@@ -62,6 +89,12 @@ export function capture(text: string, today: string): Captured | null {
   if (slept && Number(slept[1]) <= 16) return { kind: 'sleep', minutes: Number(slept[1]) * 60 + Number(slept[2] ?? slept[3] ?? 0) }
   const pages = rest.match(/^li\s+(\d{1,4})(?:\s*p[aá]g(?:inas?)?\.?)?$/i)
   if (pages && Number(pages[1]) > 0) return { kind: 'pages', n: Number(pages[1]) }
+  // "corrida 2km - 20min" já aconteceu; "corrida 5km" ou "corrida 5km amanhã" é plano (tarefa)
+  const run = rest.match(/^(corrida|corri|correr)(?:\s+de)?\s+(\d+(?:[.,]\d+)?)\s*km(?:\s*(?:-|–|em|,|\/|e)?\s*(\d{1,3})(?::([0-5]\d))?\s*(?:min(?:utos?)?|m|')?)?$/i)
+  if (run && (run[3] || /^corri$/i.test(run[1]))) {
+    const meters = Math.round(Number(run[2].replace(',', '.')) * 1000)
+    if (meters >= 1 && meters <= 1_000_000) return { kind: 'run', meters, seconds: run[3] ? Number(run[3]) * 60 + Number(run[4] ?? 0) || null : null }
+  }
   const cash = money(rest)
   if (cash) return cash
 
@@ -78,7 +111,7 @@ export function capture(text: string, today: string): Captured | null {
   if (date) {
     const iso = `${today.slice(0, 4)}-${date[2].padStart(2, '0')}-${date[1].padStart(2, '0')}`
     const ok = addDays(iso, 0) === iso
-    if (!ok) return { kind: 'task', title: text.trim(), day: today, time: null, duration: null, area: guessArea(text) }
+    if (!ok) return { kind: 'task', title: text.trim(), day: today, time: null, duration: null, area: guessArea(text), ...guessHealth(text) }
     day = iso < today ? `${Number(today.slice(0, 4)) + 1}${iso.slice(4)}` : iso
   } else if (take(new RegExp(`${L}depois de amanh[ãa]${R}`, 'iu'))) day = addDays(today, 2)
   else if (take(new RegExp(`${L}amanh[ãa]${R}`, 'iu'))) day = addDays(today, 1)
@@ -108,5 +141,5 @@ export function capture(text: string, today: string): Captured | null {
     if (at) time = timeOf(Number(at[1]) * 60 + Number(at[2] ?? at[3] ?? 0))
   }
   const title = (rest.replace(/[,\s]+$/, '') || 'Compromisso').slice(0, 160)
-  return { kind: 'task', title: title[0].toUpperCase() + title.slice(1), day, time, duration, area: guessArea(text) }
+  return { kind: 'task', title: title[0].toUpperCase() + title.slice(1), day, time, duration, area: guessArea(text), ...guessHealth(text) }
 }

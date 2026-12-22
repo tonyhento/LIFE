@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
 import type { DayItem } from '../data/day'
 import { useLife } from '../data/LifeProvider'
-import { completion } from '../data/actions'
+import { useHealth } from './Health'
 import { Dialog, Ring } from './kit'
 
 const PRESETS = [15, 25, 50]
@@ -12,6 +12,7 @@ const PRESETS = [15, 25, 50]
  */
 export function FocusDialog({ item, onClose }: { item: DayItem; onClose(): void }) {
   const { act, today, say } = useLife()
+  const health = useHealth()
   const [minutes, setMinutes] = useState(25)
   const [spent, setSpent] = useState(0) // ms antes da última pausa
   const [since, setSince] = useState<number | null>(null)
@@ -37,13 +38,11 @@ export function FocusDialog({ item, onClose }: { item: DayItem; onClose(): void 
   function finish(done: boolean) {
     const min = Math.round(measure(Date.now()) / 60_000)
     const task = item.source.kind === 'task' ? item.source.task : null
-    const changes = [
-      ...(task && min > 0 ? [{ t: 'task.set' as const, id: task.id, patch: { focus: task.focus + min } }] : []),
-      ...(done && item.status !== 'feito' ? [completion(item, today, true)] : []),
-    ]
-    if (changes.length) act(done ? (min ? `Feita, com ${min} min de foco` : 'Feita') : `${min} min de foco salvos`, ...changes)
-    else if (done) say('Feita')
+    const finishing = done && item.status !== 'feito'
+    if (task && min > 0) act(finishing ? null : `${min} min de foco salvos`, { t: 'task.set', id: task.id, patch: { focus: task.focus + min } })
     onClose()
+    if (finishing) health.toggle(item, today, true, min ? `Feita, com ${min} min de foco` : 'Feita')
+    else if (done && !min) say('Feita')
   }
   const started = elapsed > 0
   return (

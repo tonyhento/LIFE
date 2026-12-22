@@ -1,18 +1,19 @@
 import { describe, expect, it, vi } from 'vitest'
 import { apply, undo } from './changes'
-import { capture } from './capture'
-import { dayItems, moment, progress, slices } from './day'
+import { capture, guessGoal, guessHealth } from './capture'
+import { completion, logRun } from './actions'
+import { dayItems, habitItem, taskItem, moment, progress, slices } from './day'
 import { classify, columns, RemoteError, type Remote } from './remote'
 import { LifeStore } from './store'
 import { activeGoals, expected, goalsAverage, goalView, trainingWeek, turnPages } from './areas'
-import { newBook, newGoal, newWorkout } from './make'
-import { DEFAULT_SETTINGS, EMPTY, logKey, type Change, type Habit, type LifeState, type Task } from './types'
+import { newBook, newGoal, newRun, newWorkout } from './make'
+import { DEFAULT_SETTINGS, EMPTY, findArea, logKey, type Change, type Habit, type LifeState, type Task } from './types'
 import { addDays, dayOfYear, weekStart } from '../lib/dates'
 import { safeRedirect } from '../lib/redirect'
 import { readSupabaseEnv } from '../lib/env'
 
-const task = (p: Partial<Task> = {}): Task => ({ id: 't1', title: 'Dentista', notes: null, dueOn: '2027-01-05', dueTime: '15:00', duration: 60, area: 'pessoal', doneAt: null, focus: 0, postponed: 0, createdAt: '2027-01-01T00:00:00Z', ...p })
-const habit = (p: Partial<Habit> = {}): Habit => ({ id: 'h1', kind: 'habito', name: 'Treinar', area: 'treino', goal: 4, days: [1, 2, 4], time: '18:30', duration: 60, startsOn: '2027-01-01', archived: false, position: 0, ...p })
+const task = (p: Partial<Task> = {}): Task => ({ id: 't1', title: 'Dentista', notes: null, dueOn: '2027-01-05', dueTime: '15:00', duration: 60, area: 'pessoal', doneAt: null, focus: 0, postponed: 0, health: null, amount: null, workoutId: null, createdAt: '2027-01-01T00:00:00Z', ...p })
+const habit = (p: Partial<Habit> = {}): Habit => ({ id: 'h1', kind: 'habito', name: 'Treinar', area: 'treino', health: null, goal: 4, days: [1, 2, 4], time: '18:30', duration: 60, startsOn: '2027-01-01', archived: false, position: 0, ...p })
 const state = (p: Partial<LifeState> = {}): LifeState => ({ ...EMPTY, ...p })
 
 describe('datas', () => {
@@ -255,4 +256,52 @@ describe('anotar nas áreas novas', () => {
     for (const t of ['estudar capítulo 3', 'mercado sábado', 'dentista 15h', 'pagar luz 10/12', 'paguei luz 10/12', 'treino 45 min', 'reunião 15:30']) expect(c(t)?.kind).toBe('task')
   })
   it('sono e páginas', () => { expect(c('dormi 7h30')).toEqual({ kind: 'sleep', minutes: 450 }); expect(c('dormi 8')).toEqual({ kind: 'sleep', minutes: 480 }); expect(c('li 12')).toEqual({ kind: 'pages', n: 12 }) })
+})
+
+describe('saúde ligada às tarefas e às metas', () => {
+  const D = '2027-01-05'
+  const run = (s: LifeState, cs: Change[]) => cs.reduce(apply, s)
+  const goal = (p: object) => newGoal({ title: 'g', target: 5, area: 'treino', startsOn: '2027-01-01', dueOn: '2027-12-31', ...p })
+  const view = (s: LifeState, p: object) => goalView(s, goal(p), D, null)
+  it('anotação: corrida feita, planejada e com outro nome', () => {
+    for (const t of ['corrida 2km - 20min', 'corrida 2km 20 min', 'corri 2 km em 20 minutos', 'corrida 2,0km, 20']) expect(capture(t, D)).toEqual({ kind: 'run', meters: 2000, seconds: 1200 })
+    expect(capture('corri 5,25km em 31:30', D)).toEqual({ kind: 'run', meters: 5250, seconds: 1890 }); expect(capture('corri 3km', D)).toEqual({ kind: 'run', meters: 3000, seconds: null })
+    expect(capture('corrida 5km amanhã 18h', D)).toMatchObject({ kind: 'task', title: 'Corrida 5km', day: '2027-01-06', time: '18:00', area: 'treino', health: 'corrida', amount: 5000 })
+    expect(capture('beber água 500ml 15h', D)).toMatchObject({ kind: 'task', area: 'treino', health: 'agua', amount: 500 }); expect(capture('dentista 15h', D)).toMatchObject({ health: null, amount: null })
+    expect(guessHealth('beber 2 litros de água')).toEqual({ health: 'agua', amount: 2000 }); expect(guessHealth('pagar conta de água').health).toBeNull(); expect(guessHealth('recorrer da multa').health).toBeNull()
+  })
+  it('o nome da meta já diz o que conta', () => {
+    expect(guessGoal('correr 5km')).toEqual({ area: 'treino', source: 'corrida', target: '5' }); expect(guessGoal('Correr 300 km no ano')).toMatchObject({ source: 'km', target: '300' })
+    expect(guessGoal('Treinar 160 vezes')).toMatchObject({ source: 'treinos', target: '160' }); expect(guessGoal('Conseguir vaga')).toBeNull()
+  })
+  it('correr 5 km: vale a maior corrida; km soma todas; fora do prazo não conta', () => {
+    const s = state({ runs: [newRun({ day: '2027-01-02', meters: 2000 }), newRun({ day: D, meters: 1500 }), newRun({ day: '2026-12-30', meters: 9000 })] })
+    expect(view(s, { source: 'corrida' })).toMatchObject({ value: 2, ratio: 0.4, text: '2 de 5 km', pace: 'Faltam 3 km' }); expect(view(s, { source: 'km' }).value).toBe(3.5)
+    expect(view(state(), { source: 'corrida' }).value).toBe(0)
+  })
+  it('treinos, água e sono contam dias', () => {
+    const s = state({ workoutLogs: { [`w|${D}`]: { done: [], completed: true } }, tasks: [task({ health: 'treino', doneAt: 'x' }), task({ id: 't2', health: 'treino', doneAt: 'x', dueOn: '2027-01-04' })], water: { [D]: 2000, '2027-01-04': 1999 }, days: { [D]: { sleep: 480, meals: [] }, '2027-01-04': { sleep: 400, meals: [] } } })
+    expect(view(s, { source: 'treinos' }).value).toBe(2); expect(view(s, { source: 'agua' }).value).toBe(1); expect(view(s, { source: 'sono' }).value).toBe(1)
+  })
+  it('corrida conclui a tarefa e o hábito do dia; reabrir a tarefa tira a corrida', () => {
+    const t = task({ health: 'corrida', amount: 5000 }); const h = habit({ health: 'corrida', days: [] })
+    const s = run(state({ tasks: [t], habits: [h] }), logRun(state({ tasks: [t], habits: [h] }), { day: D, meters: 2000, seconds: 1200 }))
+    expect(s.runs).toMatchObject([{ meters: 2000, source: 't1' }]); expect(s.tasks[0].doneAt).toBeTruthy(); expect(s.logs[logKey('h1', D)]).toBe('feito')
+    const back = run(s, completion(s, taskItem(s.tasks[0]), D, false)); expect(back.runs).toEqual([]); expect(back.tasks[0].doneAt).toBeNull()
+    const only = run(state({ habits: [h] }), logRun(state({ habits: [h] }), { day: D, meters: 1000, seconds: null }, habitItem(state(), h, D)))
+    expect(run(only, completion(only, habitItem(only, h, D), D, false))).toMatchObject({ runs: [], logs: {} })
+  })
+  it('água soma e devolve; atrasada vem para o dia em que foi feita', () => {
+    const t = task({ health: 'agua', amount: 500, dueOn: '2027-01-02' }); const s0 = state({ tasks: [t], water: { [D]: 250 } })
+    const s = run(s0, completion(s0, taskItem(t), D, true)); expect(s.water[D]).toBe(750); expect(s.tasks[0].dueOn).toBe(D)
+    expect(run(s, completion(s, taskItem(s.tasks[0]), D, false)).water[D]).toBe(250)
+  })
+  it('tarefa de treino conclui o treino montado e o hábito dele; excluir o treino só solta a tarefa', () => {
+    const w = newWorkout({ id: 'w', name: 'Costas', exercises: ['Remada', 'Puxada'], habitId: 'h1' }); const t = task({ health: 'treino', workoutId: 'w' })
+    const s0 = state({ workouts: [w], habits: [habit()], tasks: [t] }); const s = run(s0, completion(s0, taskItem(t), D, true))
+    expect(s.workoutLogs[`w|${D}`]).toEqual({ done: ['Remada', 'Puxada'], completed: true }); expect(s.logs[logKey('h1', D)]).toBe('feito')
+    expect(run(s, completion(s, taskItem(s.tasks[0]), D, false))).toMatchObject({ workoutLogs: {}, logs: {} })
+    const del: Change = { t: 'del', list: 'workouts', id: 'w' }; const gone = apply(s0, del); expect(gone.tasks[0].workoutId).toBeNull(); expect(run(gone, undo(s0, del)).tasks[0].workoutId).toBe('w')
+  })
+  it('área nova não repete as que já existem', () => { expect(findArea(' saúde ', [])).toBe('treino'); expect(findArea('igreja', ['Igreja'])).toBe('Igreja'); expect(findArea('Família', ['Igreja'])).toBeUndefined() })
 })

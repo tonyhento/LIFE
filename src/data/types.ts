@@ -1,8 +1,21 @@
-export const AREAS = ['trabalho', 'estudo', 'treino', 'casa', 'leitura', 'pessoal'] as const
-export type Area = (typeof AREAS)[number]
-export const AREA_LABEL: Record<Area, string> = {
-  trabalho: 'Trabalho', estudo: 'Estudo', treino: 'Treino', casa: 'Casa', leitura: 'Leitura', pessoal: 'Pessoal',
+/** Área de fábrica (a chave) ou criada pela pessoa (o próprio nome). */
+export type Area = string
+/** A chave `treino` ficou no banco; na tela a área é Saúde. */
+export const HEALTH_AREA = 'treino'
+export const AREAS: readonly Area[] = ['trabalho', 'estudo', HEALTH_AREA, 'casa', 'leitura', 'pessoal']
+const AREA_LABEL: Record<string, string> = {
+  trabalho: 'Trabalho', estudo: 'Estudo', treino: 'Saúde', casa: 'Casa', leitura: 'Leitura', pessoal: 'Pessoal', dinheiro: 'Dinheiro',
 }
+export const areaLabel = (a: Area) => (Object.hasOwn(AREA_LABEL, a) ? AREA_LABEL[a] : a)
+/** Já existe uma área com esse nome? Devolve o valor dela. */
+export function findArea(name: string, custom: readonly string[]): Area | undefined {
+  const n = name.trim().toLowerCase()
+  return [...Object.keys(AREA_LABEL), ...custom].find((a) => a.toLowerCase() === n || areaLabel(a).toLowerCase() === n)
+}
+
+/** O que concluir a tarefa registra em Saúde. */
+export type Health = 'agua' | 'treino' | 'corrida' | 'sono'
+export const HEALTH_LABEL: Record<Health, string> = { agua: 'Água', treino: 'Treino', corrida: 'Corrida', sono: 'Sono' }
 
 /** Tarefa avulsa. É a MESMA tabela de tarefas do Raiz (agenda_tasks). */
 export interface Task {
@@ -19,6 +32,11 @@ export interface Task {
   focus: number
   /** Quantas vezes foi adiada. */
   postponed: number
+  health: Health | null
+  /** Previsto: ml de água ou metros de corrida. */
+  amount: number | null
+  /** Treino montado que a tarefa conclui. */
+  workoutId: string | null
   createdAt: string
 }
 
@@ -31,6 +49,8 @@ export interface Habit {
   kind: 'habito' | 'rotina'
   name: string
   area: Area
+  /** `corrida`: marcar pede distância e tempo. */
+  health: Health | null
   /** Vezes por semana (1 a 7). */
   goal: number
   /** Dias em que aparece no dia (0 = domingo). Vazio = sem dia certo. */
@@ -53,14 +73,17 @@ export interface Settings {
   meals: string[]
   /** livros por ano */
   books: number
+  /** Áreas criadas pela pessoa. */
+  areas: string[]
 }
 export const DEFAULT_SETTINGS: Settings = {
-  wake: '06:30', sleep: '23:00', water: 2000, sleepGoal: 480, meals: ['Café da manhã', 'Almoço', 'Lanche', 'Jantar'], books: 12,
+  wake: '06:30', sleep: '23:00', water: 2000, sleepGoal: 480, meals: ['Café da manhã', 'Almoço', 'Lanche', 'Jantar'], books: 12, areas: [],
 }
 
-export type GoalArea = Area | 'dinheiro'
+/** Área comum ou `dinheiro`. */
+export type GoalArea = Area
 /** De onde vem o andamento: você digita, ou ele sai dos seus registros. */
-export type GoalSource = 'manual' | 'habito' | 'livros' | 'guardado'
+export type GoalSource = 'manual' | 'habito' | 'livros' | 'guardado' | 'corrida' | 'km' | 'treinos' | 'agua' | 'sono'
 export interface Goal {
   id: string
   title: string
@@ -92,6 +115,8 @@ export interface DayLog {
   sleep: number | null
   meals: string[]
 }
+/** Corrida feita. `source`: tarefa ("id") ou hábito ("id|dia") que ela concluiu. */
+export interface Run { id: string; day: string; meters: number; seconds: number | null; source: string | null }
 export interface Book {
   id: string
   title: string
@@ -104,7 +129,7 @@ export interface Book {
 export interface Note { id: string; title: string; body: string; updatedAt: string }
 
 /** Listas simples: incluir, mudar e excluir funcionam igual para todas. */
-export interface Lists { goals: Goal; workouts: Workout; books: Book; notes: Note }
+export interface Lists { goals: Goal; workouts: Workout; books: Book; notes: Note; runs: Run }
 export type ListName = keyof Lists
 
 export interface LifeState {
@@ -122,9 +147,10 @@ export interface LifeState {
   days: Record<string, DayLog>
   books: Book[]
   notes: Note[]
+  runs: Run[]
 }
 export const EMPTY: LifeState = {
-  tasks: [], habits: [], logs: {}, water: {}, settings: DEFAULT_SETTINGS, goals: [], workouts: [], workoutLogs: {}, days: {}, books: [], notes: [],
+  tasks: [], habits: [], logs: {}, water: {}, settings: DEFAULT_SETTINGS, goals: [], workouts: [], workoutLogs: {}, days: {}, books: [], notes: [], runs: [],
 }
 export const NO_DAY: DayLog = { sleep: null, meals: [] }
 

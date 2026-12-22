@@ -1,7 +1,7 @@
 import { minutesOf } from '../lib/dates'
 import { slices, type DayItem } from '../data/day'
 import type { Settings } from '../data/types'
-import { AREA_COLOR } from './kit'
+import { areaColor } from './kit'
 
 const R = 106
 const C = 2 * Math.PI * R
@@ -30,7 +30,7 @@ export function DayClock({ items, settings, now, done, total, onPick }: {
         {timed.map((i) => (
           <g key={i.key} className="slice" onClick={() => onPick(i)}>
             <title>{`${i.time} ${i.title}`}</title>
-            {slices(minutesOf(i.time!), i.duration ?? 30).map((s) => arc(s, AREA_COLOR[i.area], OPACITY[i.status], 26, { className: 'slice' }))}
+            {slices(minutesOf(i.time!), i.duration ?? 30).map((s) => arc(s, areaColor(i.area), OPACITY[i.status], 26, { className: 'slice' }))}
           </g>
         ))}
         {now !== null && <line x1="132" y1="8" x2="132" y2="45" stroke="var(--text)" strokeWidth="4" strokeLinecap="round" transform={`rotate(${now / 4} 132 132)`} />}

@@ -1,5 +1,5 @@
 import { addDays, weekDays, weekday } from '../lib/dates'
-import { logKey, NO_DAY, type Book, type Goal, type LifeState, type Workout } from './types'
+import { logKey, NO_DAY, type Book, type Goal, type GoalSource, type LifeState, type Run, type Workout } from './types'
 
 /* ---------- Metas ---------- */
 const days = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00Z`) - Date.parse(`${a}T12:00Z`)) / 86_400_000)
@@ -8,6 +8,12 @@ const days = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00Z`) - D
 export function expected(g: Goal, today: string): number {
   return Math.min(1, Math.max(0, days(g.startsOn, today) / days(g.startsOn, g.dueOn)))
 }
+const inGoal = (g: Goal, day: string) => day >= g.startsOn && day <= g.dueOn
+/** Corridas dentro do prazo da meta, da mais nova para a mais antiga. */
+export const runsOf = (s: LifeState, g: Goal) => sortedRuns(s).filter((r) => inGoal(g, r.day))
+/** Unidade das metas que se preenchem sozinhas. */
+const UNIT: Partial<Record<GoalSource, string>> = { livros: 'livros', habito: 'vezes', corrida: 'km', km: 'km', treinos: 'treinos', agua: 'dias', sono: 'noites' }
+export const goalUnit = (g: Pick<Goal, 'source' | 'unit'>) => (g.source === 'manual' ? g.unit : g.unit || UNIT[g.source] || '')
 /** Andamento atual. `null`: depende do Financeiro, que ainda não respondeu (ou está sem internet). */
 export function goalValue(s: LifeState, g: Goal, savedCents: number | null): number | null {
   switch (g.source) {
@@ -20,6 +26,19 @@ export function goalValue(s: LifeState, g: Goal, savedCents: number | null): num
         const [id, day] = k.split('|')
         return v === 'feito' && id === g.habitId && day >= g.startsOn && day <= g.dueOn
       }).length
+    case 'corrida':
+      return Math.max(0, ...runsOf(s, g).map((r) => r.meters)) / 1000
+    case 'km':
+      return runsOf(s, g).reduce((a, r) => a + r.meters, 0) / 1000
+    case 'treinos': // dias diferentes: o treino montado e a tarefa do mesmo dia contam uma vez
+      return new Set([
+        ...Object.entries(s.workoutLogs).filter(([, l]) => l.completed).map(([k]) => k.split('|')[1]),
+        ...s.tasks.filter((t) => t.health === 'treino' && t.doneAt && t.dueOn).map((t) => t.dueOn!),
+      ].filter((d) => inGoal(g, d))).size
+    case 'agua':
+      return Object.entries(s.water).filter(([d, ml]) => inGoal(g, d) && ml >= s.settings.water).length
+    case 'sono':
+      return Object.entries(s.days).filter(([d, l]) => inGoal(g, d) && (l.sleep ?? 0) >= s.settings.sleepGoal).length
     case 'guardado':
       return savedCents === null ? null : savedCents / 100
   }
@@ -35,13 +54,16 @@ export function goalView(s: LifeState, g: Goal, today: string, savedCents: numbe
   const value = goalValue(s, g, savedCents)
   const ratio = (value ?? 0) / g.target
   const exp = expected(g, today)
-  const unit = isMoney(g) || isPercent(g) ? '' : g.source === 'livros' ? ' livros' : g.unit ? ` ${g.unit}` : g.source === 'habito' ? ' vezes' : ''
+  const unit = isMoney(g) || isPercent(g) || !goalUnit(g) ? '' : ` ${goalUnit(g)}`
   const text = value === null ? 'Conecte à internet para ver' : isPercent(g) ? `${goalAmount(g, value)} concluído` : `${goalAmount(g, value)} de ${goalAmount(g, g.target)}${unit}`
   let pace = ''
   if (value !== null) {
     const gap = (exp - ratio) * g.target
+    const left = Math.round((g.target - value) * 100) / 100
     const behind = isMoney(g) ? Math.round(gap * 100) / 100 : Math.ceil(gap - 1e-9)
     pace = ratio >= 1 ? 'Concluída' : today < g.startsOn ? 'Ainda não começou' : today > g.dueOn ? 'Prazo encerrado'
+      // a maior distância não cresce todo dia: ritmo não faz sentido, falta quanto faz
+      : g.source === 'corrida' ? `${left === 1 ? 'Falta' : 'Faltam'} ${goalAmount(g, left)} km`
       : behind > 0 && gap / g.target > 0.01 ? `${goalAmount(g, behind)}${unit} atrás do ritmo` : ratio - exp > 0.03 ? 'À frente do ritmo' : 'No ritmo'
   }
   return { goal: g, value, ratio, expected: exp, text, pace }
@@ -69,6 +91,14 @@ export function trainingWeek(s: LifeState, day: string) {
 /** Refeições marcadas que ainda existem nas preferências. */
 export const mealsDone = (s: LifeState, day: string) => s.settings.meals.filter((m) => dayLog(s, day).meals.includes(m)).length
 export const nights = (s: LifeState, day: string) => Array.from({ length: 7 }, (_, i) => addDays(day, i - 6)).map((d) => ({ day: d, minutes: dayLog(s, d).sleep }))
+
+/* ---------- Corridas ---------- */
+export const sortedRuns = (s: LifeState): Run[] => [...s.runs].sort((a, b) => b.day.localeCompare(a.day))
+export const formatKm = (meters: number) => `${(meters / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} km`
+const clock = (sec: number) => `${Math.floor(sec / 60)}:${String(Math.round(sec) % 60).padStart(2, '0')}`
+export const formatTime = (sec: number) => (sec % 60 ? `${clock(sec)} min` : `${sec / 60} min`)
+/** Minutos por quilômetro. */
+export const formatPace = (r: Pick<Run, 'meters' | 'seconds'>) => (r.seconds ? `${clock(Math.round(r.seconds / (r.meters / 1000)))} por km` : '')
 
 /* ---------- Leituras ---------- */
 export const reading = (s: LifeState) => s.books.filter((b) => b.status === 'lendo')

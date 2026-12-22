@@ -28,7 +28,7 @@
 - **Provisória:** transferência, compra, fatura, guardar e resgatar pedem uma conferência. Despesa e receita gravam direto, como no Raiz.
 - **Provisória:** cadastros (contas, cartões, cofrinhos, contas fixas, investimentos) continuam só no Raiz.
 - **Definida (pedido do usuário, 22/12/2026):** Metas e Hábitos no formato do vídeo. Metas: círculo geral e uma barra por área; ritmo, próximo passo e ligações ficam dentro da meta. Hábitos: grade dos últimos 7 dias e círculo de hoje, sem meta semanal, para "meta" querer dizer uma coisa só.
-- **Provisória:** a média das metas limita cada uma a 100%. O ritmo esperado é proporcional ao prazo. Em dezembro, uma meta nova já nasce para o ano seguinte.
+- **Provisória:** a média das metas limita cada uma a 100%. O ritmo esperado é proporcional ao prazo. Em dezembro, uma meta nova vai até o fim do ano seguinte e já conta a partir de hoje.
 - **Provisória:** treinos sem carga nem descanso e refeições só para marcar, como no DIEM.
 - **Provisória:** na anotação rápida, só vira dinheiro o que tem centavos, "R$", "reais" ou um verbo claro (`recebi 200`). `estudar capítulo 3` continua tarefa.
 - **Definida (pedido do usuário, 22/12/2026):** Arquivos do Raiz também no LIFE. São as mesmas pastas, no mesmo armazenamento: o que muda em um aparece no outro. Sem migração.
@@ -36,11 +36,22 @@
 - **Provisória:** excluir avisa quando o arquivo é material de Estudos, como no Raiz.
 - **Pendente:** limite mensal de Lazer, revisão de domingo e lembretes não foram feitos nesta etapa.
 
+## Etapa 3 (22/12/2026)
+
+- **Definida (pedido do usuário):** a área Treino virou Saúde. No banco, a chave continua `treino`, para nenhum registro antigo mudar. A tarefa de Saúde diz o que é (água, treino, corrida, sono ou outra coisa) e concluí-la já faz o registro.
+- **Definida (pedido do usuário):** corridas com distância e tempo alimentam as metas.
+- **Definida (pedido do usuário):** dá para criar áreas. Ficam em `life_settings.areas`, e o item guarda o nome. Tirar da lista não muda o que já usa a área.
+- **Provisória:** "Correr 5 km" vale pela maior corrida (2 km = 40%). Para somar tudo, use *Km somados*; acima de 42,2 km, o nome já sugere a soma.
+- **Provisória:** reabrir a tarefa desfaz o registro de água, treino e corrida. O sono anotado fica.
+- **Provisória:** meta de treinos conta dias, então o treino montado e a tarefa do mesmo dia contam uma vez.
+- **Provisória:** tarefa de Saúde atrasada, adiantada ou sem data passa para o dia em que foi feita.
+- **Provisória:** anotar uma corrida conclui a tarefa e o hábito de corrida que estavam em aberto no dia.
+
 ## Pendências
 
 | Tema | Situação |
 |---|---|
-| Aplicar `20261222010000_life_base.sql` e `20261222150000_life_areas.sql` no 2027-dev | Copiadas para o Raiz. Falta rodar o `db push` (docs/BANCOS.md) |
+| Aplicar `20261222180000_life_saude.sql` no 2027-dev | Copiada para o Raiz. Falta rodar o `db push` (docs/BANCOS.md). As duas anteriores já estão aplicadas |
 | Publicação em https | Destino a definir. Sem ela, o LIFE não instala no celular |
 | Criar o `2027-prod` | Bloqueado pelo limite de 2 projetos gratuitos ativos (docs/BANCOS.md) |
 | Lembretes com o app fechado | O DIEM agenda no próprio celular; um site não consegue. Exige Web Push com servidor |

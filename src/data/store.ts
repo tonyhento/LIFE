@@ -184,7 +184,7 @@ export class LifeStore {
 }
 
 function rejectedMessage(c: Change): string {
-  const list = { goals: 'uma meta', workouts: 'um treino', books: 'um livro', notes: 'uma nota' }
+  const list = { goals: 'uma meta', workouts: 'um treino', books: 'um livro', notes: 'uma nota', runs: 'uma corrida' }
   const what = 'list' in c ? list[c.list] : c.t.startsWith('task') ? 'uma tarefa' : c.t.startsWith('habit') || c.t === 'log' ? 'um hábito'
     : c.t === 'wlog' ? 'um treino' : c.t === 'settings' ? 'uma configuração' : 'um registro de saúde'
   return `O banco recusou a mudança em ${what}. Os dados voltaram ao que estava salvo.`

@@ -1,8 +1,9 @@
-import { activeHabits, todayHabits } from '../data/day'
+import { activeHabits, habitItem, todayHabits } from '../data/day'
 import { useLife } from '../data/LifeProvider'
 import { logKey } from '../data/types'
 import { addDays, dayName, formatMinutes } from '../lib/dates'
-import { AREA_COLOR, Icon, Ring } from '../ui/kit'
+import { useHealth } from '../ui/Health'
+import { areaColor, Icon, Ring } from '../ui/kit'
 import { useDialogs } from '../ui/useDialogs'
 import { Header } from './Header'
 
@@ -11,6 +12,7 @@ const SHORT = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb']
 export function Habitos() {
   const { state, today, act } = useLife()
   const dialogs = useDialogs()
+  const health = useHealth()
   const habits = activeHabits(state)
   const now = todayHabits(state, today)
   const done = now.filter((h) => state.logs[logKey(h.id, today)] === 'feito').length
@@ -33,7 +35,7 @@ export function Habitos() {
                     const s = state.logs[logKey(h.id, d)]
                     return <button key={d} type="button" className="sq" role="checkbox" aria-checked={s === 'feito'} data-hoje={d === today || undefined} data-pulado={s === 'pulado' || undefined}
                       aria-label={`${h.name}, ${d === today ? 'hoje' : dayName(d)}${s === 'pulado' ? ', pulado' : ''}`}
-                      onClick={() => act(null, { t: 'log', habitId: h.id, day: d, status: s === 'feito' ? null : 'feito' })} />
+                      onClick={() => health.toggle(habitItem(state, h, d), d, s !== 'feito', null)} />
                   })}</div>
                 </div>
               ))}
@@ -53,7 +55,7 @@ export function Habitos() {
       {routines.length > 0 && (
         <section className="card"><h2>Rotinas</h2><p className="muted">Ocupam o dia, mas não contam nos círculos de hábitos.</p>
           <ul style={{ marginTop: 6 }}>{routines.map((h) => (
-            <li className="row" key={h.id}><span className="dot" style={{ background: AREA_COLOR[h.area] }} />
+            <li className="row" key={h.id}><span className="dot" style={{ background: areaColor(h.area) }} />
               <button type="button" className="grow" onClick={() => dialogs.habit(h)} aria-label={`Editar ${h.name}`}><span>{h.name}</span><small>{[[1, 2, 3, 4, 5, 6, 0].filter((d) => h.days.includes(d)).map((d) => SHORT[d]).join(', '), h.time, h.duration && formatMinutes(h.duration)].filter(Boolean).join(' · ')}</small></button></li>
           ))}</ul>
         </section>

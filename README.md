@@ -13,9 +13,10 @@ React 19 · TypeScript · Vite 8 · Supabase
 - **Hoje:** tarefas do dia, atrasadas e sem data; concluir, levar para amanhã, editar, excluir, navegar entre os dias.
 - **Foco:** toque no nome da tarefa. 15, 25, 50 minutos ou o tempo que você digitar.
 - **Hábitos e rotinas:** o que você repete. Grade dos últimos 7 dias e o círculo de hoje. Rotina ocupa o dia, mas não conta nos círculos.
-- **Metas:** o que você quer alcançar. Um círculo geral e uma barra por meta; tocar na meta abre o andamento. Pode ser em número, em porcentagem, ou se atualizar sozinha por um hábito, pelos livros lidos ou pelo dinheiro guardado.
+- **Metas:** o que você quer alcançar. Um círculo geral e uma barra por meta; tocar na meta abre o andamento. Pode ser em número, em porcentagem, ou se atualizar sozinha: corridas, treinos, água, sono, um hábito, livros lidos ou dinheiro guardado. "Correr 5 km" já se preenche pelo nome.
 - **Dinheiro:** o Financeiro do Raiz, com Resumo, Lançamentos, Contas, Reservas e Projeção. Lança despesa, receita, transferência, compra no crédito, pagamento de fatura, guardar e resgatar. Precisa de internet. Contas, cartões, cofrinhos e contas fixas são cadastrados no Raiz.
-- **Saúde:** água, sono, treinos montados e refeições do dia. O treino concluído pode marcar um hábito.
+- **Saúde:** água, sono, treinos montados, corridas (distância e tempo) e refeições do dia. Uma tarefa de Saúde pode ser água, treino, corrida ou sono, e concluí-la já faz o registro. Na anotação rápida: `corrida 2km 20min`.
+- **Áreas:** além das de fábrica, você cria as suas em *+ Nova área* (lista em Perfil).
 - **Leituras:** página atual, livros do ano e lista do que quer ler.
 - **Notas:** texto livre, salvo sozinho.
 - **Arquivos:** as mesmas pastas e arquivos do Raiz. Enviar, abrir, baixar, renomear, mover, favoritar, buscar e excluir. Até 50 MB por arquivo. Precisa de internet.

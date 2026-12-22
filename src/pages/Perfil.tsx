@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useAuth } from '../auth/context'
 import { useLife } from '../data/LifeProvider'
-import type { Settings } from '../data/types'
+import { findArea, type Settings } from '../data/types'
 import { formatMinutes } from '../lib/dates'
 import { install, isInstalled, usePwa } from '../lib/pwa'
 import { applyTheme, savedTheme } from '../lib/theme'
@@ -30,6 +30,14 @@ export function Perfil() {
     setMeals(list.join('\n'))
     if (list.join() !== state.settings.meals.join()) set({ meals: list })
   }
+  const [areas, setAreas] = useState(state.settings.areas.join('\n'))
+  function saveAreas() {
+    const list: string[] = []
+    for (const line of areas.split('\n')) { const n = line.trim().replace(/\s+/g, ' ').slice(0, 24); if (n && !findArea(n, list)) list.push(n) }
+    const next = list.slice(0, 30)
+    setAreas(next.join('\n'))
+    if (next.join('\n') !== state.settings.areas.join('\n')) set({ areas: next })
+  }
   function saveBooks() {
     const n = Math.round(Number(books))
     if (n >= 1 && n <= 365) { if (n !== state.settings.books) set({ books: n }) } else setBooks(String(state.settings.books))
@@ -48,6 +56,8 @@ export function Perfil() {
           <Pills label="Meta de sono por noite" options={[360, 420, 450, 480, 540].map((n) => ({ value: n, label: formatMinutes(n) }))} value={state.settings.sleepGoal} onChange={(sleepGoal) => set({ sleepGoal })} />
           <label className="field">Livros por ano<input className="input" type="number" inputMode="numeric" min={1} max={365} value={books} onChange={(e) => setBooks(e.target.value)} onBlur={saveBooks} /></label>
           <label className="field">Refeições do dia, uma por linha<textarea className="input" rows={4} value={meals} onChange={(e) => setMeals(e.target.value)} onBlur={saveMeals} /></label>
+          <label className="field">Suas áreas, uma por linha<textarea className="input" rows={3} value={areas} onChange={(e) => setAreas(e.target.value)} onBlur={saveAreas} placeholder={'Igreja\nFamília'} /></label>
+          <p className="muted" style={{ marginTop: -12 }}>Aparecem junto de Trabalho, Estudo, Saúde e das outras. Tirar da lista não muda o que já usa a área.</p>
         </section>
         <div className="stack">
           <section className="card stack">

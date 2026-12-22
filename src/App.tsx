@@ -19,6 +19,7 @@ import { Notas } from './pages/Notas'
 import { Perfil } from './pages/Perfil'
 import { Saude } from './pages/Saude'
 import { Capture } from './ui/Capture'
+import { HealthProvider } from './ui/Health'
 import { Dialog, Icon, Logo } from './ui/kit'
 
 const NAV = [
@@ -90,7 +91,7 @@ function Private() {
   if (status === 'carregando') return <div className="auth"><p className="muted" role="status">Abrindo…</p></div>
   if (!user) return <Navigate to={pathname === '/' ? '/entrar' : `/entrar?voltar=${encodeURIComponent(pathname)}`} replace />
   // a chave refaz tudo quando muda a conta: nada de uma aparece na outra
-  return <LifeProvider key={user.id}><MoneyProvider><FilesProvider><Shell /></FilesProvider></MoneyProvider></LifeProvider>
+  return <LifeProvider key={user.id}><MoneyProvider><FilesProvider><HealthProvider><Shell /></HealthProvider></FilesProvider></MoneyProvider></LifeProvider>
 }
 
 export function AppRoutes() {

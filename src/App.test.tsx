@@ -136,3 +136,33 @@ it('arquivos: pasta, envio, renomear, mover, favoritar, buscar e excluir', async
   await u.click(await button('Ações de recibo.pdf')); await u.click(await button('Excluir')); await u.click(await button('Confirmar exclusão'))
   expect(await screen.findByText(/Nenhum favorito ainda/)).toBeInTheDocument()
 })
+
+it('correr 5 km: a meta se preenche pelo nome e anda quando a corrida é anotada', async () => {
+  const u = open('/metas')
+  await u.click(screen.getByRole('button', { name: 'Nova meta' })); await u.type(screen.getByLabelText('Meta'), 'Correr 5km')
+  expect(screen.getByLabelText('Quero chegar em (km)')).toHaveValue('5'); expect(screen.queryByLabelText('De quê')).toBeNull(); expect(screen.getByRole('radio', { name: 'Saúde' })).toBeChecked()
+  await u.click(screen.getByRole('button', { name: 'Salvar' }))
+  await u.type(screen.getByRole('textbox', { name: 'Anotar' }), 'corrida 2km - 20min'); expect(screen.getByText('Saúde: corrida de 2 km em 20 min, feita hoje')).toBeInTheDocument(); await u.keyboard('{Enter}')
+  expect(screen.getByText('2 km em 20 min. Correr 5km: 40%')).toBeInTheDocument()
+  await u.click(screen.getByRole('button', { name: 'Correr 5km, Saúde, 40%' })); expect(screen.getByText('2 de 5 km')).toBeInTheDocument(); expect(screen.getByText(/10:00 por km/)).toBeInTheDocument()
+  await u.click(screen.getByRole('button', { name: 'Anotar corrida' })); const d = within(screen.getByRole('dialog', { name: 'Anotar corrida' }))
+  await u.click(d.getByRole('button', { name: 'Salvar' })); expect(d.getByRole('alert')).toHaveTextContent('Quantos quilômetros')
+  await u.type(d.getByLabelText('Quantos km'), '5'); await u.type(d.getByLabelText('Minutos'), '32'); await u.click(d.getByRole('button', { name: 'Salvar' })); expect(screen.getByText('Concluída')).toBeInTheDocument()
+})
+it('tarefa de saúde: água soma, corrida pergunta e sono anota', async () => {
+  const u = open('/hoje')
+  const add = async (kind: string, more?: () => Promise<void>) => { await u.click(screen.getByRole('button', { name: 'Nova tarefa' })); await u.click(screen.getByRole('radio', { name: 'Saúde' })); await u.click(screen.getByRole('radio', { name: kind })); await more?.(); await u.click(screen.getByRole('button', { name: 'Salvar' })) }
+  await add('Água', () => u.click(screen.getByRole('radio', { name: '500 ml' }))); await add('Corrida', () => u.type(screen.getByLabelText(/Quantos km/), '3')); await add('Sono')
+  await u.click(screen.getByRole('checkbox', { name: 'Concluir: Beber água' })); expect(screen.getByText('Feita: +500 ml de água')).toBeInTheDocument()
+  await u.click(screen.getByRole('checkbox', { name: 'Concluir: Correr' })); expect(screen.getByLabelText('Quantos km')).toHaveValue('3'); await u.click(screen.getByRole('button', { name: 'Cancelar' })); expect(screen.getByRole('checkbox', { name: 'Concluir: Correr' })).not.toBeChecked()
+  await u.click(screen.getByRole('checkbox', { name: 'Concluir: Correr' })); await u.type(screen.getByLabelText('Minutos'), '20'); await u.click(screen.getByRole('button', { name: 'Salvar' })); expect(screen.getByRole('checkbox', { name: 'Reabrir: Correr' })).toBeChecked()
+  await u.click(screen.getByRole('checkbox', { name: 'Concluir: Anotar o sono' })); const h = screen.getByLabelText('Horas'); await u.clear(h); await u.type(h, '7'); await u.click(screen.getByRole('button', { name: 'Salvar' }))
+  await u.click(screen.getAllByRole('link', { name: 'Saúde' })[0]); expect(screen.getByText('0,5 L de 2 L')).toBeInTheDocument(); expect(screen.getByText('3 km em 20 min')).toBeInTheDocument(); expect(screen.getByText('7h de 8h')).toBeInTheDocument()
+})
+it('área nova: criada na tarefa, aparece nas metas', async () => {
+  const u = open('/hoje')
+  await u.click(screen.getByRole('button', { name: 'Nova tarefa' })); await u.type(screen.getByLabelText('Nome'), 'Visitar a avó')
+  await u.click(screen.getByRole('radio', { name: '+ Nova área' })); await u.type(screen.getByLabelText('Nome da nova área'), 'Família{Enter}'); expect(screen.getByRole('radio', { name: 'Família' })).toBeChecked()
+  await u.click(screen.getByRole('button', { name: 'Salvar' })); expect(screen.getByText('Família')).toBeInTheDocument()
+  await u.click(screen.getAllByRole('link', { name: 'Metas' })[0]); await u.click(screen.getByRole('button', { name: 'Nova meta' })); expect(screen.getByRole('radio', { name: 'Família' })).toBeInTheDocument()
+})

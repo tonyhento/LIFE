@@ -1,9 +1,10 @@
 import { useState } from 'react'
-import { dayItems, overdue, progress, undated } from '../data/day'
+import { dayItems, overdue, progress, taskItem, undated } from '../data/day'
 import { useLife } from '../data/LifeProvider'
 import type { Task } from '../data/types'
 import { addDays, longDate, relativeDay, shortDate } from '../lib/dates'
 import { DayClock } from '../ui/DayClock'
+import { useHealth } from '../ui/Health'
 import { ItemRow } from '../ui/ItemRow'
 import { Check, Icon, Ring } from '../ui/kit'
 import { useDialogs } from '../ui/useDialogs'
@@ -15,6 +16,7 @@ export function Hoje() {
   const [offset, setOffset] = useState(0)
   const day = addDays(today, offset)
   const dialogs = useDialogs()
+  const health = useHealth()
   const items = dayItems(state, day)
   const p = progress(items)
   const late = offset === 0 ? overdue(state, today) : []
@@ -22,7 +24,7 @@ export function Hoje() {
 
   const extra = (t: Task, sub: string, action: string, run: () => void) => (
     <li className="row" key={t.id}>
-      <Check on={false} label={`Concluir: ${t.title}`} onToggle={() => act('Feita', { t: 'task.set', id: t.id, patch: { doneAt: new Date().toISOString() } })} />
+      <Check on={false} label={`Concluir: ${t.title}`} onToggle={() => health.toggle(taskItem(t), today, true)} />
       <button type="button" className="grow" onClick={() => dialogs.task(t, t.dueOn ?? '')} aria-label={`Editar: ${t.title}`}><span>{t.title}</span>{sub && <small>{sub}</small>}</button>
       <button type="button" className="btn quiet" onClick={run}>{action}</button>
     </li>

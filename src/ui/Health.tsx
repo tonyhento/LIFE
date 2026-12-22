@@ -1,0 +1,129 @@
+import { createContext, use, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { completion, logRun } from '../data/actions'
+import { activeGoals, dayLog, formatKm, formatPace, formatTime, goalView } from '../data/areas'
+import { apply } from '../data/changes'
+import type { DayItem } from '../data/day'
+import { useLife } from '../data/LifeProvider'
+import type { Change, LifeState, Run } from '../data/types'
+import { readNumber } from '../lib/number'
+import { Dialog } from './kit'
+
+type Open = { k: 'run'; day: string; item?: DayItem; run?: Run } | { k: 'sleep'; day: string; item: DayItem }
+interface HealthActions {
+  /** Conclui ou reabre. Corrida pede distância e tempo; sono pede quanto dormiu. */
+  toggle(item: DayItem, day: string, done: boolean, text?: string | null): void
+  /** Anota uma corrida, ou corrige uma já anotada. */
+  run(run?: Run): void
+}
+const Context = createContext<HealthActions | null>(null)
+export function useHealth(): HealthActions {
+  const v = use(Context)
+  if (!v) throw new Error('useHealth fora do HealthProvider')
+  return v
+}
+
+/** Aviso depois de anotar: a corrida e quanto cada meta ligada a corridas andou. */
+export function runToast(s: LifeState, today: string, r: Pick<Run, 'day' | 'meters' | 'seconds'>, changes: Change[]): string {
+  const next = changes.reduce(apply, s)
+  const moved = activeGoals(next).filter((g) => (g.source === 'corrida' || g.source === 'km') && r.day >= g.startsOn && r.day <= g.dueOn)
+    .map((g) => `${g.title}: ${Math.round(Math.min(1, goalView(next, g, today, null).ratio) * 100)}%`)
+  return [`${formatKm(r.meters)}${r.seconds ? ` em ${formatTime(r.seconds)}` : ''}`, ...moved].join('. ')
+}
+
+export function HealthProvider({ children }: { children: ReactNode }) {
+  const { state, today, act } = useLife()
+  const [open, setOpen] = useState<Open | null>(null)
+  const value = useMemo<HealthActions>(() => ({
+    toggle(item, day, done, text) {
+      // ainda não chegou o dia: o que se faz agora conta para hoje
+      const when = day > today ? today : day
+      if (done && item.health === 'corrida') return setOpen({ k: 'run', day: when, item })
+      if (done && item.health === 'sono' && item.source.kind === 'task') return setOpen({ k: 'sleep', day: when, item })
+      const amount = item.health === 'agua' && item.source.kind === 'task' ? item.source.task.amount ?? 250 : 0
+      act(done && amount ? `Feita: +${amount} ml de água` : text === undefined ? (done ? 'Feita' : 'Reaberta') : text, ...completion(state, item, item.health || item.source.kind === 'habit' ? when : day, done))
+    },
+    run: (run) => setOpen({ k: 'run', day: run?.day ?? today, run }),
+  }), [state, today, act])
+  const close = () => setOpen(null)
+  return (
+    <Context value={value}>
+      {children}
+      {open?.k === 'run' && <RunDialog day={open.day} item={open.item} run={open.run} onClose={close} />}
+      {open?.k === 'sleep' && <SleepDialog day={open.day} item={open.item} onClose={close} />}
+    </Context>
+  )
+}
+
+const show = (n: number) => String(n).replace('.', ',')
+function RunDialog({ day: first, item, run, onClose }: { day: string; item?: DayItem; run?: Run; onClose(): void }) {
+  const { state, today, act } = useLife()
+  const planned = item?.source.kind === 'task' ? item.source.task.amount : null
+  const [day, setDay] = useState(first)
+  const [km, setKm] = useState(run ? show(run.meters / 1000) : planned ? show(planned / 1000) : '')
+  const [min, setMin] = useState(run?.seconds ? String(Math.floor(run.seconds / 60)) : '')
+  const [sec, setSec] = useState(run?.seconds && run.seconds % 60 ? String(run.seconds % 60) : '')
+  const [error, setError] = useState('')
+  const [confirm, setConfirm] = useState(false)
+  const meters = Math.round((readNumber(km) ?? 0) * 1000)
+  const seconds = Number(min || 0) * 60 + Number(sec || 0) || null
+
+  function save(e: FormEvent) {
+    e.preventDefault()
+    if (!(meters >= 1 && meters <= 1_000_000)) return setError('Quantos quilômetros você correu?')
+    if (!/^\d{0,4}$/.test(min) || !/^\d{0,2}$/.test(sec) || Number(sec) > 59) return setError('Confira o tempo: minutos inteiros e segundos até 59.')
+    if (!day || day > today) return setError('Escolha um dia que já chegou.')
+    const data = { day, meters, seconds }
+    if (run) act('Corrida corrigida', { t: 'set', list: 'runs', id: run.id, patch: data })
+    else { const changes = logRun(state, data, item); act(runToast(state, today, data, changes), ...changes) }
+    onClose()
+  }
+  const label = run ? 'Editar corrida' : item ? item.title : 'Anotar corrida'
+  return (
+    <Dialog label={label} onClose={onClose}>
+      <form className="sheet" onSubmit={save} noValidate>
+        <div className="cardhead"><h2 style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{label}</h2><button type="button" className="btn quiet" onClick={onClose}>Cancelar</button></div>
+        <div className="two">
+          <label className="field">Quantos km<input className="input num" inputMode="decimal" autoComplete="off" value={km} onChange={(e) => setKm(e.target.value)} placeholder="2" autoFocus={!run} /></label>
+          <label className="field">Dia<input className="input" type="date" max={today} value={day} onChange={(e) => setDay(e.target.value)} /></label>
+        </div>
+        <div className="two">
+          <label className="field">Minutos<input className="input num" inputMode="numeric" autoComplete="off" maxLength={4} value={min} onChange={(e) => setMin(e.target.value.trim())} placeholder="20" /></label>
+          <label className="field">Segundos<input className="input num" inputMode="numeric" autoComplete="off" maxLength={2} value={sec} onChange={(e) => setSec(e.target.value.trim())} placeholder="0" /></label>
+        </div>
+        <p className="muted" style={{ minHeight: 20 }}>{meters > 0 && seconds ? `Ritmo: ${formatPace({ meters, seconds })}` : 'O tempo pode ficar em branco.'}</p>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="btn pri">Salvar</button>
+        {run && <button type="button" className="btn quiet danger" onClick={() => { if (!confirm) return setConfirm(true); act('Corrida excluída', { t: 'del', list: 'runs', id: run.id }); onClose() }}>{confirm ? 'Confirmar exclusão' : 'Excluir corrida'}</button>}
+      </form>
+    </Dialog>
+  )
+}
+
+function SleepDialog({ day, item, onClose }: { day: string; item: DayItem; onClose(): void }) {
+  const { state, act } = useLife()
+  const start = dayLog(state, day).sleep ?? state.settings.sleepGoal
+  const [h, setH] = useState(String(Math.floor(start / 60)))
+  const [m, setM] = useState(String(start % 60))
+  const [error, setError] = useState('')
+  function save(e: FormEvent) {
+    e.preventDefault()
+    const minutes = Number(h || 0) * 60 + Number(m || 0)
+    if (!/^\d*$/.test(h + m) || Number(m) > 59 || minutes < 1 || minutes > 1440) return setError('Confira as horas e os minutos.')
+    act('Sono anotado', ...completion(state, item, day, true), { t: 'day', day, patch: { sleep: minutes } })
+    onClose()
+  }
+  return (
+    <Dialog label={item.title} onClose={onClose}>
+      <form className="sheet" onSubmit={save} noValidate>
+        <div className="cardhead"><h2 style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{item.title}</h2><button type="button" className="btn quiet" onClick={onClose}>Cancelar</button></div>
+        <p className="muted">Quanto você dormiu na última noite?</p>
+        <div className="two">
+          <label className="field">Horas<input className="input num" inputMode="numeric" maxLength={2} value={h} onChange={(e) => setH(e.target.value.trim())} autoFocus /></label>
+          <label className="field">Minutos<input className="input num" inputMode="numeric" maxLength={2} value={m} onChange={(e) => setM(e.target.value.trim())} /></label>
+        </div>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button className="btn pri">Salvar</button>
+      </form>
+    </Dialog>
+  )
+}

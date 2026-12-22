@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { addDays } from '../lib/dates'
-import { AREAS, DEFAULT_SETTINGS, logKey, type Book, type Change, type Goal, type Habit, type LifeState, type ListName, type Note, type Task, type Workout } from './types'
+import { DEFAULT_SETTINGS, logKey, type Book, type Change, type Goal, type Habit, type LifeState, type ListName, type Note, type Run, type Task, type Workout } from './types'
 
 /** `rede`: tentar de novo depois. `esquema`: falta a migração. `recusada`: o banco não aceita a mudança. */
 export type FailKind = 'rede' | 'esquema' | 'recusada'
@@ -39,18 +39,19 @@ const hm = (t: string | null) => (t ? t.slice(0, 5) : null)
 
 const toTask = (r: Row): Task => ({
   id: r.id, title: r.title, notes: r.notes, dueOn: r.due_on, dueTime: hm(r.due_time), duration: r.duration_minutes,
-  area: AREAS.includes(r.area) ? r.area : null, doneAt: r.done_at, focus: r.focus_minutes, postponed: r.postponed, createdAt: r.created_at,
+  area: r.area, health: r.health, amount: r.health_amount, workoutId: r.workout_id, doneAt: r.done_at, focus: r.focus_minutes, postponed: r.postponed, createdAt: r.created_at,
 })
 const toHabit = (r: Row): Habit => ({
-  id: r.id, kind: r.kind, name: r.name, area: r.area, goal: r.weekly_goal, days: r.weekdays, time: hm(r.start_time),
+  id: r.id, kind: r.kind, name: r.name, area: r.area, health: r.health, goal: r.weekly_goal, days: r.weekdays, time: hm(r.start_time),
   duration: r.duration_minutes, startsOn: r.starts_on, archived: r.archived, position: r.position,
 })
 const TASK_COLS = {
   title: 'title', notes: 'notes', dueOn: 'due_on', dueTime: 'due_time', duration: 'duration_minutes',
   area: 'area', doneAt: 'done_at', focus: 'focus_minutes', postponed: 'postponed',
+  health: 'health', amount: 'health_amount', workoutId: 'workout_id',
 } as const
 const HABIT_COLS = {
-  kind: 'kind', name: 'name', area: 'area', goal: 'weekly_goal', days: 'weekdays', time: 'start_time',
+  kind: 'kind', name: 'name', area: 'area', health: 'health', goal: 'weekly_goal', days: 'weekdays', time: 'start_time',
   duration: 'duration_minutes', startsOn: 'starts_on', archived: 'archived', position: 'position',
 } as const
 const LISTS: Record<ListName, { table: string; cols: Record<string, string> }> = {
@@ -60,8 +61,9 @@ const LISTS: Record<ListName, { table: string; cols: Record<string, string> }> =
   workouts: { table: 'life_workouts', cols: { name: 'name', exercises: 'exercises', days: 'weekdays', habitId: 'habit_id', archived: 'archived', position: 'position' } },
   books: { table: 'life_books', cols: { title: 'title', author: 'author', pages: 'pages', page: 'page', status: 'status', finishedOn: 'finished_on' } },
   notes: { table: 'life_notes', cols: { title: 'title', body: 'body' } },
+  runs: { table: 'life_runs', cols: { day: 'day', meters: 'meters', seconds: 'seconds', source: 'source' } },
 }
-const SETTINGS_COLS = { wake: 'wake_time', sleep: 'sleep_time', water: 'water_goal_ml', sleepGoal: 'sleep_goal_minutes', meals: 'meals', books: 'books_goal' }
+const SETTINGS_COLS = { wake: 'wake_time', sleep: 'sleep_time', water: 'water_goal_ml', sleepGoal: 'sleep_goal_minutes', meals: 'meals', books: 'books_goal', areas: 'areas' }
 /** Linha do banco -> objeto da tela, pelo mesmo mapa usado para gravar. */
 function fromRow<T>(cols: Record<string, string>, r: Row): T {
   return Object.fromEntries([['id', r.id], ...Object.entries(cols).map(([k, c]) => [k, r[c]])]) as T
@@ -88,15 +90,16 @@ export class SupabaseRemote implements Remote {
   }
 
   async pull(today: string): Promise<LifeState> {
-    const since = addDays(today, -62)
     const yearStart = `${today.slice(0, 4)}-01-01`
     const list = (l: ListName) => this.all((a, b) => this.db.from(LISTS[l].table).select('*').order('created_at').order('id').range(a, b))
     // metas ligadas a hábitos contam desde o começo delas, não só os últimos dois meses
     const goals = (await list('goals')).map((r): Goal => ({ ...fromRow<Goal>(LISTS.goals.cols, r), target: Number(r.target), progress: Number(r.progress) }))
+    // o mesmo vale para metas de treino, água e sono
+    const since = [addDays(today, -62), ...goals.filter((g) => ['treinos', 'agua', 'sono'].includes(g.source)).map((g) => g.startsOn)].sort()[0]
     const logsSince = [since, yearStart, ...goals.filter((g) => g.source === 'habito').map((g) => g.startsOn)].sort()[0]
-    const [tasks, habits, logs, water, settings, workouts, workoutLogs, days, books, notes] = await Promise.all([
+    const [tasks, habits, logs, water, settings, workouts, workoutLogs, days, books, notes, runs] = await Promise.all([
       this.all((a, b) => this.db.from('agenda_tasks')
-        .select('id,title,notes,due_on,due_time,duration_minutes,area,done_at,focus_minutes,postponed,created_at')
+        .select('id,title,notes,due_on,due_time,duration_minutes,area,done_at,focus_minutes,postponed,health,health_amount,workout_id,created_at')
         .or(`done_at.is.null,due_on.gte.${since}`).order('created_at').order('id').range(a, b)),
       this.all((a, b) => this.db.from('life_habits').select('*').order('created_at').order('id').range(a, b)),
       this.all((a, b) => this.db.from('life_habit_logs').select('habit_id,logged_on,status').gte('logged_on', logsSince)
@@ -109,6 +112,7 @@ export class SupabaseRemote implements Remote {
       this.all((a, b) => this.db.from('life_days').select('day,sleep_minutes,meals').gte('day', since).order('day').range(a, b)),
       list('books'),
       list('notes'),
+      list('runs'),
     ])
     check(settings)
     const cfg = settings.data as unknown as Row | null
@@ -118,7 +122,7 @@ export class SupabaseRemote implements Remote {
       logs: Object.fromEntries(logs.map((l) => [logKey(l.habit_id, l.logged_on), l.status])),
       water: Object.fromEntries(water.map((w) => [w.day, w.ml])),
       settings: cfg
-        ? { wake: hm(cfg.wake_time)!, sleep: hm(cfg.sleep_time)!, water: cfg.water_goal_ml, sleepGoal: cfg.sleep_goal_minutes, meals: cfg.meals, books: cfg.books_goal }
+        ? { wake: hm(cfg.wake_time)!, sleep: hm(cfg.sleep_time)!, water: cfg.water_goal_ml, sleepGoal: cfg.sleep_goal_minutes, meals: cfg.meals, books: cfg.books_goal, areas: cfg.areas }
         : DEFAULT_SETTINGS,
       goals,
       workouts: workouts.map((r) => fromRow<Workout>(LISTS.workouts.cols, r)),
@@ -126,6 +130,7 @@ export class SupabaseRemote implements Remote {
       days: Object.fromEntries(days.map((d) => [d.day, { sleep: d.sleep_minutes, meals: d.meals }])),
       books: books.map((r) => fromRow<Book>(LISTS.books.cols, r)),
       notes: notes.map((r): Note => ({ ...fromRow<Note>(LISTS.notes.cols, r), updatedAt: r.updated_at })),
+      runs: runs.map((r) => fromRow<Run>(LISTS.runs.cols, r)),
     }
   }
 

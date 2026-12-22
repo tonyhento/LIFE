@@ -1,8 +1,9 @@
 import { useState } from 'react'
-import { activeWorkouts, dayLog, mealsDone, nights, trainingWeek, workoutLog, workoutOf } from '../data/areas'
+import { activeWorkouts, dayLog, formatKm, formatPace, formatTime, mealsDone, nights, sortedRuns, trainingWeek, workoutLog, workoutOf } from '../data/areas'
 import { useLife } from '../data/LifeProvider'
 import { logKey, type Change, type Workout } from '../data/types'
-import { dayName, formatMinutes } from '../lib/dates'
+import { dayName, formatMinutes, monthName, shortDate } from '../lib/dates'
+import { useHealth } from '../ui/Health'
 import { Check, Icon, Ring } from '../ui/kit'
 import { liters, Water } from '../ui/Water'
 import { WorkoutDialog } from '../ui/WorkoutDialog'
@@ -25,19 +26,40 @@ export function Saude() {
   ]
   return (
     <>
-      <Header title="Saúde" sub="Água, sono, treinos e refeições" />
+      <Header title="Saúde" sub="Água, sono, treinos, corridas e refeições" />
       <div className="rings">{rings.map((x) => <div key={x.t} className="card ringcard"><Ring ratio={x.r} color={x.c} size={84} font={18} /><span><b>{x.t}</b><span className="muted">{x.s}</span></span></div>)}</div>
       <div className="half"><Water /><Sleep /></div>
       <Training />
-      <section className="card">
-        <h2>Refeições de hoje</h2>
-        {settings.meals.length === 0 ? <p className="muted" style={{ marginTop: 6 }}>Escolha suas refeições em Perfil.</p>
-          : <ul style={{ marginTop: 6 }}>{settings.meals.map((m) => {
-            const on = log.meals.includes(m)
-            return <li className="row" data-s={on ? 'feito' : undefined} key={m}><Check on={on} label={m} onToggle={() => act(null, { t: 'day', day: today, patch: { meals: on ? log.meals.filter((x) => x !== m) : [...log.meals, m] } })} /><span className="grow"><span>{m}</span></span></li>
-          })}</ul>}
-      </section>
+      <div className="half">
+        <Runs />
+        <section className="card">
+          <h2>Refeições de hoje</h2>
+          {settings.meals.length === 0 ? <p className="muted" style={{ marginTop: 6 }}>Escolha suas refeições em Perfil.</p>
+            : <ul style={{ marginTop: 6 }}>{settings.meals.map((m) => {
+              const on = log.meals.includes(m)
+              return <li className="row" data-s={on ? 'feito' : undefined} key={m}><Check on={on} label={m} onToggle={() => act(null, { t: 'day', day: today, patch: { meals: on ? log.meals.filter((x) => x !== m) : [...log.meals, m] } })} /><span className="grow"><span>{m}</span></span></li>
+            })}</ul>}
+        </section>
+      </div>
     </>
+  )
+}
+
+function Runs() {
+  const { state, today } = useLife()
+  const health = useHealth()
+  const runs = sortedRuns(state)
+  const month = runs.filter((r) => r.day.slice(0, 7) === today.slice(0, 7)).reduce((a, r) => a + r.meters, 0)
+  return (
+    <section className="card">
+      <div className="cardhead"><h2>Corridas</h2>{month > 0 && <span className="muted">{formatKm(month)} em {monthName(today)}</span>}</div>
+      {runs.length === 0 ? <p className="muted" style={{ marginTop: 6 }}>Anote a distância e o tempo. As metas de corrida andam sozinhas.</p>
+        : <ul style={{ marginTop: 6 }}>{runs.slice(0, 5).map((r) => (
+          <li className="row" key={r.id}><button type="button" className="grow" onClick={() => health.run(r)} aria-label={`Editar corrida de ${shortDate(r.day)}`}><span style={{ fontWeight: 600 }}>{formatKm(r.meters)}{r.seconds ? ` em ${formatTime(r.seconds)}` : ''}</span>
+            <small>{[r.day === today ? 'hoje' : shortDate(r.day), formatPace(r)].filter(Boolean).join(' · ')}</small></button></li>
+        ))}</ul>}
+      <button type="button" className="btn" style={{ marginTop: 14 }} onClick={() => health.run()}><Icon name="mais" />&nbsp;Anotar corrida</button>
+    </section>
   )
 }
 

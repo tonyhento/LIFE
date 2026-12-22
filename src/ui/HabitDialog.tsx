@@ -1,9 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { useLife } from '../data/LifeProvider'
 import { newHabit } from '../data/make'
-import type { Area, Habit } from '../data/types'
+import { HEALTH_AREA, type Area, type Habit } from '../data/types'
 import { formatMinutes } from '../lib/dates'
-import { AreaPills, Dialog, DURATIONS, Pills } from './kit'
+import { AreaPicker } from './AreaPicker'
+import { Dialog, DURATIONS, Pills } from './kit'
 
 export const DAYS = [[1, 'Seg'], [2, 'Ter'], [3, 'Qua'], [4, 'Qui'], [5, 'Sex'], [6, 'Sáb'], [0, 'Dom']] as const
 
@@ -12,6 +13,7 @@ export function HabitDialog({ habit, onClose }: { habit: Habit | null; onClose()
   const [kind, setKind] = useState<Habit['kind']>(habit?.kind ?? 'habito')
   const [name, setName] = useState(habit?.name ?? '')
   const [area, setArea] = useState<Area>(habit?.area ?? 'pessoal')
+  const [runs, setRuns] = useState(habit?.health === 'corrida')
   const [days, setDays] = useState<number[]>(habit?.days ?? [])
   const [time, setTime] = useState(habit?.time ?? '')
   const [duration, setDuration] = useState(habit?.duration ? String(habit.duration) : '')
@@ -28,7 +30,7 @@ export function HabitDialog({ habit, onClose }: { habit: Habit | null; onClose()
     if (kind === 'rotina' && !days.length) return setError('Escolha em quais dias a rotina acontece.')
     if (time && !days.length) return setError('Para ter horário, escolha os dias da semana.')
     const fields = {
-      kind, name: name.trim(), area, days, goal: days.length || 7,
+      kind, name: name.trim(), area, health: kind === 'habito' && area === HEALTH_AREA && runs ? 'corrida' as const : null, days, goal: days.length || 7,
       time: days.length && time ? time : null, duration: days.length && duration ? Number(duration) : null,
     }
     if (habit) act('Salvo', { t: 'habit.set', id: habit.id, patch: fields })
@@ -43,7 +45,10 @@ export function HabitDialog({ habit, onClose }: { habit: Habit | null; onClose()
         <Pills<Habit['kind']> label="Tipo" options={[{ value: 'habito', label: 'Hábito' }, { value: 'rotina', label: 'Rotina' }]} value={kind} onChange={setKind} />
         <p className="muted">{kind === 'habito' ? 'Você marca quando faz. Ex.: treinar, ler, estudar.' : 'Só ocupa espaço no seu dia. Ex.: trabalho, faculdade.'}</p>
         <label className="field">Nome<input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoFocus={!habit} /></label>
-        <AreaPills value={area} onChange={setArea} />
+        <AreaPicker value={area} onChange={setArea} />
+        {kind === 'habito' && area === HEALTH_AREA && (
+          <Pills label="Ao marcar" options={[{ value: 'nao', label: 'Só marcar' }, { value: 'sim', label: 'Anotar km e tempo' }]} value={runs ? 'sim' : 'nao'} onChange={(v) => setRuns(v === 'sim')} />
+        )}
         <div className="field">
           <span aria-hidden="true">Dias da semana{kind === 'habito' && ' (opcional)'}</span>
           <div className="pills" role="group" aria-label="Dias da semana">

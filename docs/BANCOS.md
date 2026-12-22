@@ -26,7 +26,7 @@ Só siga para a produção depois disso.
 O plano gratuito permite **2 projetos ativos por pessoa**, somando todas as organizações. Se o limite estiver cheio, pause um projeto que você não usa (dá para reativar em até 90 dias) ou assine o plano Pro.
 
 1. **Criar:** nome `2027-prod`, região *South America (São Paulo)*. Guarde a senha do banco no gerenciador de senhas.
-2. **Aplicar as 16 migrações** (14 do Raiz e 2 do LIFE), na pasta do Raiz:
+2. **Aplicar as 17 migrações** (14 do Raiz e 3 do LIFE), na pasta do Raiz:
    ```powershell
    npx supabase db push --remote=REF_DO_PROD --dry-run   # deve listar as 16
    npx supabase db push --remote=REF_DO_PROD

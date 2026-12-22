@@ -1,10 +1,12 @@
 import { useEffect, useRef, type ReactNode } from 'react'
-import { AREA_LABEL, AREAS, type Area, type GoalArea } from '../data/types'
+import type { Area } from '../data/types'
 
-export const AREA_COLOR: Record<Area, string> = {
-  trabalho: 'var(--sol)', estudo: 'var(--mar)', treino: 'var(--agua)', casa: 'var(--rosa)', leitura: 'var(--lilas)', pessoal: 'var(--verde)',
+const AREA_COLOR: Record<string, string> = {
+  trabalho: 'var(--sol)', estudo: 'var(--mar)', treino: 'var(--agua)', casa: 'var(--rosa)', leitura: 'var(--lilas)', pessoal: 'var(--verde)', dinheiro: 'var(--mar)',
 }
-export const goalColor = (a: GoalArea) => (a === 'dinheiro' ? 'var(--mar)' : AREA_COLOR[a])
+const PALETTE = ['var(--lilas)', 'var(--mar)', 'var(--rosa)', 'var(--sol)', 'var(--verde)', 'var(--agua)']
+/** Área criada por você ganha uma cor fixa, tirada do nome. */
+export const areaColor = (a: Area) => (Object.hasOwn(AREA_COLOR, a) ? AREA_COLOR[a] : PALETTE[[...a].reduce((n, c) => (n * 31 + c.codePointAt(0)!) % 997, 0) % PALETTE.length])
 const PATHS = {
   arquivos: 'M3 6h7l2 2h9v11H3z',
   metas: 'M5 21V4h12l-2.5 4L17 12H5', dinheiro: 'M3 7h18v12H3zM3 7l12-4v4M16 13h2', saude: 'M12 3c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z',
@@ -98,7 +100,4 @@ export function Tiles<T extends string>({ label, hideLabel, options, value, onCh
 export function Bar({ ratio, color, mark }: { ratio: number; color: string; mark?: number }) {
   return <span className="bar" aria-hidden="true"><b style={{ width: `${Math.min(1, Math.max(0, ratio)) * 100}%`, background: color }} />{mark !== undefined && <u style={{ left: `${mark * 100}%` }} />}</span>
 }
-export const AreaPills = ({ value, onChange }: { value: Area; onChange(a: Area): void }) => (
-  <Pills label="Área" options={AREAS.map((a) => ({ value: a, label: AREA_LABEL[a] }))} value={value} onChange={onChange} />
-)
 export const DURATIONS = [15, 30, 45, 60, 90, 120, 180, 240, 300, 360, 420, 480, 540, 600, 720]

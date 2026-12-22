@@ -60,7 +60,7 @@ await as('authenticated', A, async () => {
   const add = `insert into public.agenda_tasks (id, title, due_on, due_time, duration_minutes, area, focus_minutes, postponed) values ('${T}', 'Dentista', '2027-01-05', '15:00', 60, 'pessoal', 0, 0) on conflict (id) do nothing`
   await db.query(add); await db.query(add)
   check('reenviar a mesma tarefa não duplica', (await rows(`select 1 from public.agenda_tasks where id = '${T}'`)).length === 1)
-  check('área desconhecida recusada', !!(await fails(`update public.agenda_tasks set area = 'x' where id = '${T}'`)))
+  check('área vazia recusada', !!(await fails(`update public.agenda_tasks set area = ' ' where id = '${T}'`)))
   await db.query(`insert into public.life_habits (id, name, area, weekly_goal, weekdays, start_time, duration_minutes) values ('${H}', 'Treinar', 'treino', 4, '{1,2,4,6}', '18:30', 60)`)
   const log = (s) => `insert into public.life_habit_logs (habit_id, logged_on, status) values ('${H}', '2027-01-05', '${s}') on conflict (habit_id, logged_on) do update set habit_id = excluded.habit_id, logged_on = excluded.logged_on, status = excluded.status`
   await db.query(log('feito')); await db.query(log('pulado'))
@@ -113,6 +113,23 @@ await as('authenticated', B, async () => {
 })
 await as('authenticated', A, async () => check('mudanças de B não afetam A', (await rows(`select 1 from public.life_notes where body like 'água%'`)).length === 1 && (await rows('select 1 from public.life_goals')).length === 1))
 await as('anon', null, async () => { for (const t of NEW) check(`visitante não lê ${t}`, !!(await fails(`select 1 from public.${t}`))) })
+
+// --- Etapa 3: saúde nas tarefas, corridas e áreas novas
+await as('authenticated', A, async () => {
+  check('área nova aceita em tarefa, hábito e meta', !(await fails(`update public.agenda_tasks set area = 'Família' where id = '${T}'`)) && !(await fails(`update public.life_goals set area = 'Igreja'`)) && !(await fails(`insert into public.life_habits (name, area) values ('Ligar', 'Família')`)))
+  check('quantidade sem tipo de saúde recusada', !!(await fails(`update public.agenda_tasks set health_amount = 500 where id = '${T}'`)))
+  await db.query(`update public.agenda_tasks set health = 'treino', workout_id = '${W}' where id = '${T}'`)
+  await db.query(`insert into public.life_runs (day, meters, seconds, source) values ('2027-01-05', 2000, 1200, '${T}')`)
+  check('corrida sem distância recusada', !!(await fails(`insert into public.life_runs (day, meters) values ('2027-01-05', 0)`)))
+  check('meta de corrida aceita', !(await fails(`insert into public.life_goals (title, area, source, target, starts_on, due_on) values ('Correr 5 km', 'treino', 'corrida', 5, '2027-01-01', '2027-12-31')`)))
+})
+await as('authenticated', B, async () => {
+  check('B não vê corridas de A', (await rows('select 1 from public.life_runs')).length === 0)
+  check('B não apaga corridas de A', (await db.query('delete from public.life_runs')).affectedRows === 0)
+  check('B não cria corrida em nome de A', !!(await fails(`insert into public.life_runs (owner_id, day, meters) values ('${A}', '2027-01-05', 1)`)))
+  check('B não liga tarefa ao treino de A', !!(await fails(`insert into public.agenda_tasks (title, health, workout_id) values ('x', 'treino', '${W}')`)))
+})
+await as('anon', null, async () => check('visitante não lê life_runs', !!(await fails('select 1 from public.life_runs'))))
 
 // --- Cópia de segurança: toda tabela de conta está na lista, e restaurar devolve os mesmos dados
 const source = readFileSync(join(here, '..', 'src', 'data', 'backup.ts'), 'utf8')

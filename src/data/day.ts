@@ -1,5 +1,5 @@
 import { minutesOf, weekday } from '../lib/dates'
-import { logKey, type Area, type Habit, type LifeState, type Task } from './types'
+import { logKey, type Area, type Habit, type Health, type LifeState, type Task } from './types'
 
 /** O que aparece num dia: tarefa avulsa ou hábito/rotina marcado para aquele dia da semana. */
 export interface DayItem {
@@ -10,22 +10,25 @@ export interface DayItem {
   time: string | null
   duration: number | null
   status: 'aberto' | 'feito' | 'pulado'
+  health: Health | null
 }
+export const taskItem = (t: Task): DayItem => ({
+  key: t.id, source: { kind: 'task', task: t }, title: t.title, area: t.area ?? 'pessoal',
+  time: t.dueTime, duration: t.duration, status: t.doneAt ? 'feito' : 'aberto', health: t.health ?? null,
+})
+export const habitItem = (s: LifeState, h: Habit, day: string): DayItem => ({
+  key: h.id, source: { kind: 'habit', habit: h }, title: h.name, area: h.area,
+  time: h.time, duration: h.duration, status: s.logs[logKey(h.id, day)] ?? 'aberto', health: h.health ?? null,
+})
 
 export function dayItems(s: LifeState, day: string): DayItem[] {
   const tasks = s.tasks
     .filter((t) => t.dueOn === day)
-    .map((t): DayItem => ({
-      key: t.id, source: { kind: 'task', task: t }, title: t.title, area: t.area ?? 'pessoal',
-      time: t.dueTime, duration: t.duration, status: t.doneAt ? 'feito' : 'aberto',
-    }))
+    .map(taskItem)
   const habits = s.habits
     // um registro já feito continua visível no dia dele, mesmo que a regra mude depois
     .filter((h) => (!h.archived && h.startsOn <= day && h.days.includes(weekday(day))) || (h.days.length > 0 && !!s.logs[logKey(h.id, day)]))
-    .map((h): DayItem => ({
-      key: h.id, source: { kind: 'habit', habit: h }, title: h.name, area: h.area,
-      time: h.time, duration: h.duration, status: s.logs[logKey(h.id, day)] ?? 'aberto',
-    }))
+    .map((h) => habitItem(s, h, day))
   return [...tasks, ...habits].sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99') || a.title.localeCompare(b.title))
 }
 
