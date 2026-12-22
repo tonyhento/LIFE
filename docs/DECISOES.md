@@ -46,6 +46,7 @@
 - **Provisória:** meta de treinos conta dias, então o treino montado e a tarefa do mesmo dia contam uma vez.
 - **Provisória:** tarefa de Saúde atrasada, adiantada ou sem data passa para o dia em que foi feita.
 - **Provisória:** anotar uma corrida conclui a tarefa e o hábito de corrida que estavam em aberto no dia.
+- **Definida (pedido do usuário):** o Resumo do Dinheiro segue o vídeo (para onde foi, últimas movimentações com desenho). O campo Anotar saiu desta página. Disponível, A pagar e Guardado ficam embaixo.
 
 ## Pendências
 

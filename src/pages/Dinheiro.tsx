@@ -4,7 +4,7 @@ import { useLife } from '../data/LifeProvider'
 import { CATEGORY_COLOR, loadMonth, monthTotals, nextMonths, savedCents, toPay, type MonthData } from '../data/money'
 import { moneyError, useMoney, useMoneyData } from '../data/MoneyProvider'
 import { TX_LABEL, txSign, type Purchase, type Transaction } from '../data/moneyTypes'
-import { monthName, shortDate } from '../lib/dates'
+import { addDays, monthName, shortDate } from '../lib/dates'
 import { accountCreditCard } from '../raiz/financeiro/domain/card'
 import { accountFlows, cardLimitEstimate, monthsLabel, parcelsLabel } from '../raiz/financeiro/domain/cards'
 import { addMonths, formatMonth, monthKey } from '../raiz/financeiro/domain/dates'
@@ -35,13 +35,13 @@ export function Dinheiro() {
 
   if (!money) {
     return (
-      <><Header title="Dinheiro" />
+      <><Header title="Dinheiro" capture={false} />
         <section className="card"><h2>O Dinheiro usa o Financeiro do Raiz</h2><p className="muted" style={{ marginTop: 6 }}>Entre com a sua conta para ver saldos e lançar. A demonstração não tem banco de dados.</p></section></>
     )
   }
   return (
     <>
-      <Header title="Dinheiro" sub={tab === 'reservas' ? 'Posição de hoje' : tab === 'projecao' ? 'Próximos seis meses' : cap(monthName(month))} />
+      <Header title="Dinheiro" capture={false} sub={tab === 'reservas' ? 'Posição de hoje' : tab === 'projecao' ? 'Próximos seis meses' : `${cap(monthName(month)).split(' de ')[0]} de ${month.slice(0, 4)}`} />
       <div className="moneytabs">
         <nav aria-label="Seções do Dinheiro">
           {(Object.keys(TABS) as Tab[]).map((t) => <NavLink key={t} end className="pill" to={t ? `/dinheiro/${t}` : '/dinheiro'}>{TABS[t]}</NavLink>)}
@@ -53,6 +53,7 @@ export function Dinheiro() {
           <button type="button" className="icon" aria-label="Mês anterior" onClick={() => setMonth(addMonths(month, -1))}><Icon name="antes" /></button>
           <strong aria-live="polite">{cap(monthName(month))}</strong>
           <button type="button" className="icon" aria-label="Próximo mês" onClick={() => setMonth(addMonths(month, 1))}><Icon name="depois" /></button>
+          {tab === '' && data && <span className="chip">Sobrou {formatCents(monthTotals(data, today).leftCents)}</span>}
         </div>
       )}
       {error && <div className="notice" role="alert"><p>{error}</p><button type="button" className="btn" onClick={reload}>Tentar de novo</button></div>}
@@ -72,9 +73,9 @@ export function Dinheiro() {
 export function Totals({ t }: { t: ReturnType<typeof monthTotals> }) {
   return (
     <div className="three" style={{ margin: '12px 0 4px' }}>
-      <div><div className="muted">Entrou</div><div className="num">{formatCents(t.inCents)}</div></div>
-      <div><div className="muted">Saiu</div><div className="num">{formatCents(t.outCents)}</div></div>
-      <div><div className="muted">Sobrou</div><div className="num" style={{ color: t.leftCents < 0 ? 'var(--rosa)' : 'var(--verde)' }}>{formatCents(t.leftCents)}</div></div>
+      <div><div className="muted">Entrou</div><div className="num" style={{ color: 'var(--verde)' }}>{formatCents(t.inCents)}</div></div>
+      <div><div className="muted">Saiu</div><div className="num" style={{ color: 'var(--erro)' }}>{formatCents(t.outCents)}</div></div>
+      <div><div className="muted">Sobrou</div><div className="num" style={{ color: t.leftCents < 0 ? 'var(--erro)' : undefined }}>{formatCents(t.leftCents)}</div></div>
     </div>
   )
 }
@@ -87,27 +88,30 @@ function Resumo({ data }: { data: MonthData }) {
   const piggies = data.piggies.filter((p) => !p.archived)
   const saved = savedCents(piggies)
   const goal = piggies.reduce((a, p) => a + (p.goalCents ?? 0), 0)
-  const recent = useRows(data).filter((r) => r.date <= today).slice(0, 5)
+  const recent = useRows(data).filter((r) => r.date <= today).slice(0, 6)
   return (
-    <div className="cols">
-      <div className="stack">
+    <>
+      <div className="moneyhome">
         <section className="card">
-          <h2>Para onde foi o dinheiro</h2>
+          <h2 className="dothead">Para onde foi o dinheiro</h2>
           <Totals t={t} />
           {t.categories.length === 0 ? <p className="muted" style={{ marginTop: 12 }}>Nenhuma despesa neste mês.</p>
             : <div style={{ marginTop: 12 }}>{t.categories.map((c) => (
-              <div className="spend" key={c.name}><span>{c.name}</span><Bar ratio={c.cents / t.categories[0].cents} color={CATEGORY_COLOR[c.name] ?? 'var(--muted)'} /><span className="muted">{formatCents(c.cents)}</span></div>
+              <div className="spend" key={c.name}><span>{c.name}</span><Bar ratio={c.cents / t.categories[0].cents} color={CATEGORY_COLOR[c.name] ?? 'var(--muted)'} /><span className="num">{formatCents(c.cents)}</span></div>
             ))}</div>}
-          <p className="muted" style={{ marginTop: 14 }}>Compra no crédito conta no mês da fatura.</p>
         </section>
         <section className="card">
-          <div className="cardhead"><h2>Últimos lançamentos</h2><NavLink className="btn quiet" to="/dinheiro/lancamentos">Ver todos</NavLink></div>
+          <div className="cardhead"><h2 className="dothead">Últimas movimentações</h2><NavLink className="btn quiet" to="/dinheiro/lancamentos">Ver todas</NavLink></div>
           {recent.length === 0 ? <p className="muted">Nada lançado neste mês.</p>
-            : <ul>{recent.map((r) => <li className="row" key={r.id}><span className="grow">{r.title}<small>{shortDate(r.date)} · {r.detail}</small></span><span className="num" style={{ fontSize: 15 }}>{r.value}</span></li>)}</ul>}
+            : <ul>{recent.map((r) => (
+              <li className="row move" key={r.id}><span className="emoji" aria-hidden="true">{moveEmoji(r.title, r.label)}</span>
+                <span className="grow">{r.title}<small>{r.date === today ? 'Hoje' : r.date === addDays(today, -1) ? 'Ontem' : shortDate(r.date)} · {r.label}</small></span>
+                <span className="num" style={{ fontSize: 15, color: r.income ? 'var(--verde)' : undefined }}>{r.income ? r.value : r.value.replace('− ', '')}</span></li>
+            ))}</ul>}
         </section>
       </div>
-      <div className="stack">
-        <section className="card"><h2>Disponível hoje</h2><p className="num bignum" style={{ marginTop: 8 }}>{formatCents(available)}</p><p className="muted">nas suas contas, fora o que está guardado</p></section>
+      <div className="moneyrest">
+        <section className="card"><h2>Disponível hoje</h2><p className="num" style={{ fontSize: 24, marginTop: 6 }}>{formatCents(available)}</p><p className="muted">nas suas contas, fora o que está guardado</p></section>
         <section className="card">
           <h2>A pagar</h2>
           {pay.invoices.length + pay.expenses.length === 0 ? <p className="muted" style={{ marginTop: 6 }}>Nada em aberto neste mês.</p> : (
@@ -117,18 +121,21 @@ function Resumo({ data }: { data: MonthData }) {
             </ul>
           )}
         </section>
-        {piggies.length > 0 && (
-          <section className="card" style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
-            {goal > 0 && <Ring ratio={saved / goal} color="var(--mar)" size={92} font={19} />}
-            <div><h2>Guardado</h2><p className="num" style={{ fontSize: 20, marginTop: 4 }}>{formatCents(saved)}</p>{goal > 0 && <p className="muted">de {formatCents(goal)} somando os cofrinhos</p>}</div>
-          </section>
-        )}
+        {piggies.length > 0 && <section className="card"><h2>Guardado</h2><p className="num" style={{ fontSize: 24, marginTop: 6 }}>{formatCents(saved)}</p>{goal > 0 && <p className="muted">de {formatCents(goal)} somando os cofrinhos</p>}</section>}
       </div>
-    </div>
+    </>
   )
 }
 
-interface Line { id: string; date: string; title: string; detail: string; value: string; income: boolean; tx?: Transaction; purchase?: Purchase }
+/** Desenho da movimentação: primeiro pelo nome, depois pela categoria ou tipo. */
+const EMOJI: [RegExp, string][] = [
+  [/uber|t[aá]xi|ônibus|onibus/i, '🚕'], [/gasolina|combust|posto/i, '⛽'], [/moto/i, '🏍️'], [/academia|treino/i, '🏋️'], [/cinema|filme/i, '🍿'], [/lanche|lache|pizza|restaurante|ifood|almo[cç]o/i, '🍔'],
+  [/netflix|spotify|streaming|assinatura/i, '📺'], [/sal[aá]rio/i, '💼'], [/farm[aá]cia|rem[eé]dio/i, '💊'], [/^luz|energia/i, '💡'], [/internet|celular/i, '📱'], [/curso|p[oó]s-|faculdade|livro/i, '📚'],
+]
+const LABEL_EMOJI: Record<string, string> = { Mercado: '🛒', Transporte: '🚗', Casa: '🏠', Estudos: '📚', Saúde: '🩺', Lazer: '🎉', Receita: '💰', [TX_LABEL.transferencia]: '🔁', [TX_LABEL.pagamento_fatura]: '💳', [TX_LABEL.guardar]: '🐷', [TX_LABEL.resgatar]: '🐷', Crédito: '💳' }
+const moveEmoji = (title: string, label: string) => EMOJI.find(([re]) => re.test(title))?.[1] ?? LABEL_EMOJI[label] ?? '🧾'
+
+interface Line { id: string; date: string; title: string; detail: string; /** Só a categoria ou o tipo. */ label: string; value: string; income: boolean; tx?: Transaction; purchase?: Purchase }
 /** Lançamentos e compras no crédito do mês, cada um uma vez. */
 function useRows(data: MonthData): Line[] {
   const { today } = useLife()
@@ -140,11 +147,12 @@ function useRows(data: MonthData): Line[] {
     const sign = t.kind === 'receita' ? '+ ' : t.kind === 'despesa' ? '− ' : ''
     return {
       id: t.id, date: t.occurredOn, title: t.description || TX_LABEL[t.kind], value: sign + formatCents(t.amountCents), income: txSign(t.kind) > 0, tx: t,
+      label: t.kind === 'despesa' ? t.category || 'Outros' : TX_LABEL[t.kind],
       detail: [t.kind === 'despesa' ? t.category || 'Despesa' : t.kind === 'pagamento_fatura' ? `Fatura de ${monthName(t.invoiceMonth!)}` : TX_LABEL[t.kind], where, state].filter(Boolean).join(' · '),
     }
   })
   const buys = data.purchases.map((p): Line => ({
-    id: p.id, date: p.purchaseDate!, title: p.description, income: false, purchase: p,
+    id: p.id, date: p.purchaseDate!, title: p.description, income: false, purchase: p, label: 'Crédito',
     value: formatCents(p.installments.reduce((a, i) => a + i.amountCents, 0)),
     detail: `Crédito, ${card(p.cardId)} · ${parcelsLabel(p)} · fatura ${monthsLabel(p.installments.map((i) => i.invoiceMonth))}`,
   }))

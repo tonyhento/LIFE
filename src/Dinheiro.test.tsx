@@ -146,6 +146,8 @@ describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
     expect(await screen.findByText(/^Limite usado/)).toBeInTheDocument(); expect(text(document.body.textContent)).toContain('R$ 66,66 de R$ 2.500,00')
     await u.click(screen.getByRole('link', { name: 'Reservas' })); expect(await screen.findByRole('heading', { name: 'Emergência' })).toBeInTheDocument(); expect(screen.getByText('20%')).toBeInTheDocument()
     await u.click(screen.getByRole('link', { name: 'Projeção' })); expect(await screen.findByRole('table')).toBeInTheDocument(); expect(screen.getAllByRole('row')).toHaveLength(7)
+    // o Dinheiro não tem o campo Anotar; ele continua no botão + do celular
+    expect(screen.queryByRole('textbox', { name: 'Anotar' })).toBeNull(); await u.click(screen.getByRole('button', { name: 'Anotar' }))
     await u.type(screen.getByRole('textbox', { name: 'Anotar' }), 'uber 23,50{Enter}')
     const d = within(await screen.findByRole('dialog', { name: 'Novo lançamento' }))
     expect(d.getByLabelText('Valor')).toHaveValue('23,50'); expect(d.getByLabelText('Descrição')).toHaveValue('Uber'); expect(d.getByRole('radio', { name: 'Transporte' })).toBeChecked()
