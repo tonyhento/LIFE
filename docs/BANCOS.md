@@ -54,7 +54,7 @@ Não rode `supabase:validar` do Raiz na produção: ele cria e apaga dados de te
 1. Crie a conta em *Authentication > Users* e copie o ID dela.
 2. Na pasta do LIFE:
    ```powershell
-   node scripts/restaurar-copia.mjs life-copia-2027-01-31.json ID_DA_CONTA | Set-Content restaurar.sql -Encoding utf8
+   node scripts/restaurar-copia.mjs life-copia-2027-01-31.json ID_DA_CONTA
    ```
 3. No projeto de **destino**, abra o *SQL Editor*, cole o conteúdo de `restaurar.sql` e rode.
 

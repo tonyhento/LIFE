@@ -1,13 +1,14 @@
 // Transforma uma cópia baixada em Perfil > Cópia de segurança num arquivo SQL, para
 // recolocar os dados num banco que já tem as mesmas migrações (ex.: um projeto novo).
 //
-//   node scripts/restaurar-copia.mjs life-copia-2027-01-31.json ID_DA_CONTA > restaurar.sql
+//   node scripts/restaurar-copia.mjs life-copia-2027-01-31.json ID_DA_CONTA
 //
+// Grava restaurar.sql na pasta atual.
 // ID_DA_CONTA: Authentication > Users, no projeto de DESTINO. Rode o SQL no SQL Editor dele.
 // Só acrescenta: linhas que já existem lá são mantidas. Arquivos enviados (Storage) não fazem
 // parte da cópia, então `files` e `study_materials` ficam de fora.
 import { randomBytes } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
 const SKIP = ['profiles', 'files', 'study_materials']
@@ -43,8 +44,10 @@ export function toSql(copy, uid) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   const [file, uid] = process.argv.slice(2)
   try {
-    if (!file) throw new Error('Uso: node scripts/restaurar-copia.mjs ARQUIVO.json ID_DA_CONTA > restaurar.sql')
-    process.stdout.write(toSql(JSON.parse(readFileSync(file, 'utf8')), uid))
+    if (!file) throw new Error('Uso: node scripts/restaurar-copia.mjs ARQUIVO.json ID_DA_CONTA')
+    // grava direto: o redirecionamento do PowerShell estraga os acentos
+    writeFileSync('restaurar.sql', toSql(JSON.parse(readFileSync(file, 'utf8')), uid))
+    console.log('Pronto: restaurar.sql')
   } catch (e) {
     console.error(e.message)
     process.exit(1)
