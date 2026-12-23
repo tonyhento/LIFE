@@ -190,7 +190,7 @@ const EMOJI: [RegExp, string][] = [
 const LABEL_EMOJI: Record<string, string> = { Mercado: '🛒', Transporte: '🚗', Casa: '🏠', Estudos: '📚', Saúde: '🩺', Lazer: '🎉', Receita: '💰', [TX_LABEL.transferencia]: '🔁', [TX_LABEL.pagamento_fatura]: '💳', [TX_LABEL.guardar]: '🐷', [TX_LABEL.resgatar]: '🐷', Crédito: '💳' }
 const moveEmoji = (title: string, label: string) => EMOJI.find(([re]) => re.test(title))?.[1] ?? LABEL_EMOJI[label] ?? '🧾'
 
-interface Line { id: string; date: string; title: string; detail: string; /** Só a categoria ou o tipo. */ label: string; value: string; income: boolean; tx?: Transaction; purchase?: Purchase; /** Excluir apaga esta compra. */ bought?: { id: string; monthly?: { recurrenceId: string; month: string } | null } }
+interface Line { id: string; date: string; title: string; detail: string; /** Só a categoria ou o tipo. */ label: string; /** Categoria do gasto; vazio no que não é gasto (receita, transferência, fatura paga). */ group: string; cents: number; value: string; income: boolean; tx?: Transaction; purchase?: Purchase; /** Excluir apaga esta compra. */ bought?: { id: string; monthly?: { recurrenceId: string; month: string } | null } }
 /** Lançamentos e compras no crédito do mês, e o que foi comprado antes e cai na fatura deste mês. */
 function useRows(data: MonthData): Line[] {
   const { today } = useLife()
@@ -202,15 +202,16 @@ function useRows(data: MonthData): Line[] {
     const where = t.kind === 'transferencia' ? `${account(t.accountId)} para ${account(t.toAccountId)}` : account(t.accountId)
     const sign = t.kind === 'receita' ? '+ ' : t.kind === 'despesa' ? '− ' : ''
     return {
-      id: t.id, date: t.occurredOn, title: t.description || TX_LABEL[t.kind], value: sign + formatCents(t.amountCents), income: txSign(t.kind) > 0, tx: t,
+      id: t.id, date: t.occurredOn, title: t.description || TX_LABEL[t.kind], value: sign + formatCents(t.amountCents), income: txSign(t.kind) > 0, tx: t, cents: t.amountCents, group: t.kind === 'despesa' ? t.category?.trim() || 'Outros' : '',
       label: t.kind === 'despesa' ? t.category || 'Outros' : TX_LABEL[t.kind],
       detail: [t.kind === 'despesa' ? t.category || 'Despesa' : t.kind === 'pagamento_fatura' ? `Fatura de ${monthName(t.invoiceMonth!)}` : TX_LABEL[t.kind], where, state].filter(Boolean).join(' · '),
     }
   })
   const buys = data.purchases.map((p): Line => ({
+    group: data.purchaseCategory.get(p.id) ?? 'Outros', cents: p.installments.reduce((a, i) => a + i.amountCents, 0),
     id: p.id, date: p.purchaseDate!, title: p.description, income: false, purchase: p, bought: { id: p.id, monthly: data.monthly.get(p.id) }, label: 'Crédito',
     value: formatCents(p.installments.reduce((a, i) => a + i.amountCents, 0)),
-    detail: `Crédito, ${card(p.cardId)?.name ?? 'cartão'} · ${data.monthly.has(p.id) ? 'todo mês' : parcelsLabel(p)} · fatura ${monthsLabel(p.installments.map((i) => i.invoiceMonth))}${due(p)}`,
+    detail: `${data.purchaseCategory.get(p.id) ?? 'Outros'} · Crédito, ${card(p.cardId)?.name ?? 'cartão'} · ${data.monthly.has(p.id) ? 'todo mês' : parcelsLabel(p)} · fatura ${monthsLabel(p.installments.map((i) => i.invoiceMonth))}${due(p)}`,
   }))
   const here = new Set(data.purchases.map((p) => p.id))
   // fica no dia do vencimento, que é quando pesa neste mês
@@ -218,15 +219,20 @@ function useRows(data: MonthData): Line[] {
     const c = card(i.cardId)
     const day = c?.dueDay ? invoiceDue(c.dueDay, data.month) : `${data.month}-01`
     return {
-      id: `${i.purchaseId}#${i.number}`, date: day, title: i.title, income: false, label: 'Crédito', value: formatCents(i.cents), bought: i.total === 1 ? { id: i.purchaseId, monthly: i.monthly } : undefined,
-      detail: ['fatura vence nesse dia', c?.name, i.total > 1 && `parcela ${i.number} de ${i.total}`, i.monthly && 'todo mês', i.boughtOn && `compra de ${shortDate(i.boughtOn)}`].filter(Boolean).join(' · '),
+      id: `${i.purchaseId}#${i.number}`, date: day, title: i.title, income: false, label: 'Crédito', group: i.category, cents: i.cents, value: formatCents(i.cents), bought: i.total === 1 ? { id: i.purchaseId, monthly: i.monthly } : undefined,
+      detail: [i.category, 'fatura vence nesse dia', c?.name, i.total > 1 && `parcela ${i.number} de ${i.total}`, i.monthly && 'todo mês', i.boughtOn && `compra de ${shortDate(i.boughtOn)}`].filter(Boolean).join(' · '),
     }
   })
   return [...txs, ...buys, ...billed].sort((a, b) => b.date.localeCompare(a.date))
 }
 
 function Lancamentos({ data }: { data: MonthData }) {
-  const rows = useRows(data)
+  const all = useRows(data)
+  // só as categorias usadas no mês
+  const groups = [...new Set(all.map((r) => r.group).filter(Boolean))].sort((a, b) => a.localeCompare(b, 'pt-BR'))
+  const [picked, setPicked] = useState('')
+  const group = groups.includes(picked) ? picked : ''
+  const rows = group ? all.filter((r) => r.group === group) : all
   const { say, today } = useLife()
   const { service } = useMoney()!
   const waiting = (kind: Transaction['kind']) => data.transactions.filter((t) => t.kind === kind && isOpen(t, today)).reduce((x, t) => x + t.amountCents, 0)
@@ -241,8 +247,14 @@ function Lancamentos({ data }: { data: MonthData }) {
   }
   return (
     <section className="card">
-      <h2>Lançamentos</h2>
-      {(toPay > 0 || toGet > 0) && <p className="muted" style={{ marginTop: 6 }}>{[toPay > 0 && `Falta pagar ${formatCents(toPay)}`, toGet > 0 && `Falta receber ${formatCents(toGet)}`].filter(Boolean).join(' · ')} neste mês, sem contar faturas.</p>}
+      <div className="filterhead">
+        <h2>Lançamentos</h2>
+        {groups.length > 0 && <div className="pills" role="radiogroup" aria-label="Filtrar por categoria">
+          {['', ...groups].map((g) => <button key={g} type="button" role="radio" aria-checked={g === group} className="pill" onClick={() => setPicked(g)}>{g || 'Todas'}</button>)}
+        </div>}
+      </div>
+      {group && <p className="muted" role="status" style={{ marginTop: 10 }}>{group}: {rows.length === 1 ? '1 lançamento' : `${rows.length} lançamentos`}, {formatCents(rows.reduce((x, r) => x + r.cents, 0))}</p>}
+      {!group && (toPay > 0 || toGet > 0) && <p className="muted" style={{ marginTop: 6 }}>{[toPay > 0 && `Falta pagar ${formatCents(toPay)}`, toGet > 0 && `Falta receber ${formatCents(toGet)}`].filter(Boolean).join(' · ')} neste mês, sem contar faturas.</p>}
       {error && <p className="error" role="alert" style={{ marginTop: 8 }}>{error}</p>}
       {rows.length === 0 && <p className="muted" style={{ marginTop: 6 }}>Nada lançado neste mês.</p>}
       <ul style={{ marginTop: 6 }}>

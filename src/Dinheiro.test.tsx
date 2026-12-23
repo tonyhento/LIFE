@@ -343,6 +343,23 @@ describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
     await u.click(screen.getByRole('button', { name: 'Mês anterior' })); expect(await screen.findByText('Sobrou')).toBeInTheDocument(); expect(screen.queryByText('Saldo hoje')).toBeNull()
   })
 
+  it('filtra os lançamentos pelas categorias do mês', async () => {
+    const ids = [crypto.randomUUID(), crypto.randomUUID()]
+    await s.createTransaction({ id: ids[0], kind: 'despesa', accountId: bb, amountCents: 1500, occurredOn: today, description: 'Banho do cão', category: 'Pets' })
+    await s.createTransaction({ id: ids[1], kind: 'despesa', accountId: bb, amountCents: 2500, occurredOn: today, description: 'Areia', category: 'Pets' })
+    // compra no crédito entra pela categoria dela
+    const buy = crypto.randomUUID(); await s.registerPurchase({ id: buy, cardId: card, description: 'Coleira', category: 'Acessórios', installmentsTotal: 1, totalCents: 900, purchaseDate: today, firstInvoiceMonth: `${addMonths(month, 1)}-01` })
+    const u = open('/financeiro/lancamentos')
+    const f = within(await screen.findByRole('radiogroup', { name: 'Filtrar por categoria' })); expect(f.getByRole('radio', { name: 'Todas' })).toBeChecked()
+    await u.click(f.getByRole('radio', { name: 'Acessórios' })); expect(screen.getByText('Coleira')).toBeInTheDocument(); expect(screen.getAllByRole('button', { name: /^Excluir: / })).toHaveLength(1); await u.click(f.getByRole('radio', { name: 'Todas' }))
+    const before = screen.getAllByRole('button', { name: /^Excluir: / }).length
+    await u.click(f.getByRole('radio', { name: 'Pets' })); expect(screen.getAllByRole('button', { name: /^Excluir: / })).toHaveLength(2); expect(text(screen.getByText(/^Pets: /).textContent)).toBe('Pets: 2 lançamentos, R$ 40,00')
+    // sem mais nada na categoria, volta para Todas
+    for (const name of ['Areia', 'Banho do cão']) { await u.click(screen.getByRole('button', { name: `Excluir: ${name}` })); await u.click(screen.getByRole('button', { name: `Confirmar exclusão: ${name}` })); await waitFor(() => expect(screen.queryByText(name)).toBeNull()) }
+    await waitFor(() => expect(screen.queryByRole('radio', { name: 'Pets' })).toBeNull()); expect(f.getByRole('radio', { name: 'Todas' })).toBeChecked()
+    expect(screen.getAllByRole('button', { name: /^Excluir: / })).toHaveLength(before - 2); await s.deletePurchase(buy)
+  }, 30_000)
+
   it('paga antes da data: passa a valer hoje', async () => {
     const id = crypto.randomUUID(); await s.createTransaction({ id, kind: 'despesa', accountId: bb, amountCents: 1000, occurredOn: addDays(today, 20), status: 'pendente', description: 'Adiantada' })
     await settle(s, (await s.transactionById(id))!, today)

@@ -34,6 +34,8 @@ export interface MonthData {
   recurrences: Recurrence[]
   /** Compras do mês que vieram de uma compra mensal. */
   monthly: Map<string, { recurrenceId: string; month: string }>
+  /** Categoria de cada compra feita no mês. */
+  purchaseCategory: Map<string, string>
 }
 
 /** Parcelas da fatura do mês com os dados da compra de cada uma. */
@@ -79,22 +81,26 @@ async function ownCategories(db: SupabaseClient): Promise<string[]> {
   return found.sort((a, b) => a.localeCompare(b, 'pt-BR'))
 }
 
-async function monthlyOf(db: SupabaseClient, from: string, to: string): Promise<MonthData['monthly']> {
-  const r = await db.from('fin_card_purchases').select('id, recurrence_id, recurrence_month').gte('purchase_date', from).lte('purchase_date', to)
+/** O que a lista de compras do Raiz não traz: a categoria e a recorrência de cada uma. */
+async function purchaseExtras(db: SupabaseClient, from: string, to: string): Promise<Pick<MonthData, 'monthly' | 'purchaseCategory'>> {
+  const r = await db.from('fin_card_purchases').select('id, category, recurrence_id, recurrence_month').gte('purchase_date', from).lte('purchase_date', to)
   if (r.error) throw new FinanceError('Não foi possível carregar as compras mensais.')
-  const rows = r.data as { id: string; recurrence_id: string | null; recurrence_month: string | null }[]
-  return new Map(rows.filter((x) => x.recurrence_id).map((x) => [x.id, { recurrenceId: x.recurrence_id!, month: monthStart(String(x.recurrence_month)) }]))
+  const rows = r.data as { id: string; category: string | null; recurrence_id: string | null; recurrence_month: string | null }[]
+  return {
+    monthly: new Map(rows.filter((x) => x.recurrence_id).map((x) => [x.id, { recurrenceId: x.recurrence_id!, month: monthStart(String(x.recurrence_month)) }])),
+    purchaseCategory: new Map(rows.map((x) => [x.id, x.category?.trim() || 'Outros'])),
+  }
 }
 
 export async function loadMonth(s: FinanceService, db: SupabaseClient, month: string, today: string): Promise<MonthData> {
   const from = monthStart(month)
   const to = lastDayOfMonth(month)
-  const [balances, accounts, cards, invoices, piggies, investments, transactions, purchases, installments, recurrences, monthly, own] = await Promise.all([
+  const [balances, accounts, cards, invoices, piggies, investments, transactions, purchases, installments, recurrences, extras, own] = await Promise.all([
     s.balances(today), s.accounts(), s.cards(), s.allInvoices(), s.piggies(today), s.investments(today),
     s.transactions(from, to), s.purchasesBetween(from, to), monthInstallments(db, month),
-    s.recurrences(), monthlyOf(db, from, to), ownCategories(db),
+    s.recurrences(), purchaseExtras(db, from, to), ownCategories(db),
   ])
-  return { recurrences, monthly, ownCategories: own, month, balances, accounts, cards, invoices, piggies, investments, transactions, purchases, installments }
+  return { recurrences, ...extras, ownCategories: own, month, balances, accounts, cards, invoices, piggies, investments, transactions, purchases, installments }
 }
 
 /**

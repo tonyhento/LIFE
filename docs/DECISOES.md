@@ -76,6 +76,7 @@
 - **Definida (pedido do usuário):** conta negativa e fatura vencida em aberto aparecem em Atenção, no Resumo, e no Início. Sem problema, o quadro não aparece.
 - **Definida (pedido do usuário):** o quadro Atenção pode ser minimizado. Fica o número de avisos, e a escolha é guardada no aparelho.
 - **Definida (pedido do usuário):** no mês atual, o Resumo e o Início mostram "Saldo hoje", a soma das contas, no lugar de "Sobrou". Nos outros meses continua entrou menos saiu.
+- **Definida (pedido do usuário):** Lançamentos tem filtro com as categorias usadas no mês. Receita, transferência e pagamento de fatura não são gasto e aparecem só em Todas.
 
 ## Pendências
 
