@@ -6,6 +6,27 @@ import { logKey, type Change, type LifeState, type Run, type Workout } from './t
 
 const sourceOf = (item: DayItem, day: string) => (item.source.kind === 'task' ? item.source.task.id : logKey(item.source.habit.id, day))
 
+/* ---------- Água ---------- */
+const clampMl = (ml: number) => Math.min(20000, Math.max(0, ml))
+/** Muda a água do dia e leva junto o hábito de água: bateu a meta, marca; caiu abaixo, desmarca. */
+export function waterTo(s: LifeState, day: string, ml: number, goal = s.settings.water): Change[] {
+  const next = clampMl(ml)
+  const status = next >= goal ? 'feito' as const : null
+  return [
+    ...(next === (s.water[day] ?? 0) ? [] : [{ t: 'water' as const, day, ml: next }]),
+    ...s.habits.filter((h) => h.health === 'agua' && !h.archived && h.startsOn <= day && (s.logs[logKey(h.id, day)] === 'feito') !== !!status)
+      .map((h) => ({ t: 'log' as const, habitId: h.id, day, status })),
+  ]
+}
+/** Marcar o hábito completa a meta do dia; desmarcar tira o último copo. */
+function waterHabit(s: LifeState, id: string, day: string, done: boolean): Change[] {
+  const [cur, goal] = [s.water[day] ?? 0, s.settings.water]
+  const out = waterTo(s, day, done ? Math.max(cur, goal) : cur >= goal ? goal - 250 : cur)
+  // dia anterior ao começo do hábito, ou pulado: o próprio registro ainda precisa mudar
+  if (!out.some((c) => c.t === 'log' && c.habitId === id)) out.push({ t: 'log', habitId: id, day, status: done ? 'feito' : null })
+  return out
+}
+
 /* ---------- Treino: um registro só, visto em vários lugares ---------- */
 const linked = (s: LifeState, habitId: string) => activeWorkouts(s).filter((w) => w.habitId === habitId)
 /** O item mexe no treino do dia? Treino em si, ou hábito que um treino montado marca. */
@@ -68,12 +89,12 @@ export function completion(s: LifeState, item: DayItem, day: string, done: boole
     for (const x of gone) out.push({ t: 'wlog', workoutId: x.id, day, log: null })
     return [...out, ...spreadTraining(s, day, done, w, gone, item)]
   }
+  if (src.kind === 'habit' && item.health === 'agua') return waterHabit(s, src.habit.id, day, done)
   out.push(src.kind === 'habit'
     ? { t: 'log', habitId: src.habit.id, day, status: done ? 'feito' : null }
     : { t: 'task.set', id: src.task.id, patch: { doneAt: done ? new Date().toISOString() : null, ...(done && item.health && src.task.dueOn !== day ? { dueOn: day } : {}) } })
   if (src.kind === 'task' && item.health === 'agua') {
-    const ml = (s.water[day] ?? 0) + (src.task.amount ?? 250) * (done ? 1 : -1)
-    out.push({ t: 'water', day, ml: Math.min(20000, Math.max(0, ml)) })
+    out.push(...waterTo(s, day, (s.water[day] ?? 0) + (src.task.amount ?? 250) * (done ? 1 : -1)))
   }
   return out
 }

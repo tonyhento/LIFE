@@ -205,3 +205,12 @@ it('horário só de hoje: o padrão do hábito não muda', async () => {
   await u.click(screen.getByRole('button', { name: 'Próximo dia' })); expect(screen.getByRole('button', { name: 'Mudar horário: 19:00, Treinar' })).toBeInTheDocument(); await u.click(screen.getByRole('button', { name: 'Voltar para hoje' }))
   await u.click(screen.getByRole('button', { name: 'Mudar horário: 17:30, Treinar' })); await u.click(screen.getByRole('button', { name: 'Voltar para 19:00' })); expect(screen.getByRole('button', { name: 'Mudar horário: 19:00, Treinar' })).toBeInTheDocument()
 })
+it('Beber água como hábito: os copos marcam o hábito e o hábito completa os copos', async () => {
+  const u = open('/habitos')
+  const go = (name: string) => u.click(screen.getAllByRole('link', { name })[0])
+  await u.click(screen.getByRole('button', { name: 'Novo hábito' })); await u.type(screen.getByLabelText('Nome'), 'Beber 2 litros de água'); expect(screen.getByRole('radio', { name: 'Meta de água' })).toBeChecked(); await u.click(screen.getByRole('button', { name: 'Salvar' }))
+  const box = () => screen.getByRole('checkbox', { name: 'Beber 2 litros de água, hoje' })
+  await go('Saúde'); await u.click(screen.getByRole('button', { name: '2000 ml' })); await go('Hábitos'); expect(box()).toBeChecked()
+  await go('Saúde'); await u.click(screen.getByRole('button', { name: '500 ml' })); await go('Hábitos'); expect(box()).not.toBeChecked()
+  await u.click(box()); await go('Saúde'); expect(screen.getByRole('button', { name: '2000 ml' })).toHaveAttribute('aria-pressed', 'true')
+})

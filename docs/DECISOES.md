@@ -56,6 +56,8 @@
 - **Definida (pedido do usuário):** treino é um registro só. Hábito de treino, exercícios em Saúde, tarefa de academia e Início marcam e desmarcam juntos no mesmo dia.
 - **Provisória:** dia sem treino montado marca só o hábito e a tarefa. Se o treino do dia está ligado a um hábito de corrida, marcar pede km e tempo.
 - **Definida (pedido do usuário):** dá para mudar o horário de um hábito só num dia (`life_habit_times`); o padrão não muda. Tocar no horário abre a troca. Sem a migração, o resto sincroniza normalmente.
+- **Definida (pedido do usuário):** hábito do tipo Meta de água é o mesmo registro dos copos: bater a meta marca, cair abaixo desmarca, e marcar completa a água do dia.
+- **Provisória:** desmarcar o hábito de água tira o último copo (volta a 250 ml abaixo da meta).
 
 ## Pendências
 

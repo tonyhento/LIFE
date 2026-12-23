@@ -1,5 +1,6 @@
 import { useState } from 'react'
 import { useAuth } from '../auth/context'
+import { waterTo } from '../data/actions'
 import { useLife } from '../data/LifeProvider'
 import { findArea, type Settings } from '../data/types'
 import { formatMinutes } from '../lib/dates'
@@ -11,7 +12,7 @@ import { Header } from './Header'
 
 export function Perfil() {
   const { user, mode, signOut } = useAuth()
-  const { state, act, pending, wipe } = useLife()
+  const { state, today, act, pending, wipe } = useLife()
   const { canInstall } = usePwa()
   const [theme, setTheme] = useState(savedTheme)
   const [ask, setAsk] = useState(false)
@@ -52,7 +53,7 @@ export function Perfil() {
             <label className="field">Acordar<input className="input" type="time" value={state.settings.wake} onChange={(e) => { if (e.target.value) set({ wake: e.target.value }) }} /></label>
             <label className="field">Dormir<input className="input" type="time" value={state.settings.sleep} onChange={(e) => { if (e.target.value) set({ sleep: e.target.value }) }} /></label>
           </div>
-          <Pills label="Meta de água por dia" options={[1500, 2000, 2500, 3000].map((n) => ({ value: n, label: `${(n / 1000).toLocaleString('pt-BR')} L` }))} value={state.settings.water} onChange={(water) => set({ water })} />
+          <Pills label="Meta de água por dia" options={[1500, 2000, 2500, 3000].map((n) => ({ value: n, label: `${(n / 1000).toLocaleString('pt-BR')} L` }))} value={state.settings.water} onChange={(water) => act('Salvo', { t: 'settings', settings: { ...state.settings, water } }, ...waterTo(state, today, state.water[today] ?? 0, water))} />
           <Pills label="Meta de sono por noite" options={[360, 420, 450, 480, 540].map((n) => ({ value: n, label: formatMinutes(n) }))} value={state.settings.sleepGoal} onChange={(sleepGoal) => set({ sleepGoal })} />
           <label className="field">Livros por ano<input className="input" type="number" inputMode="numeric" min={1} max={365} value={books} onChange={(e) => setBooks(e.target.value)} onBlur={saveBooks} /></label>
           <label className="field">Refeições do dia, uma por linha<textarea className="input" rows={4} value={meals} onChange={(e) => setMeals(e.target.value)} onBlur={saveMeals} /></label>

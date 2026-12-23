@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { activeWorkouts, dayLog, formatKm, formatPace, formatTime, mealsDone, nights, sortedRuns, trainingWeek, workoutLog, workoutOf } from '../data/areas'
-import { markExercises } from '../data/actions'
+import { markExercises, waterTo } from '../data/actions'
 import { useLife } from '../data/LifeProvider'
 import type { Workout } from '../data/types'
 import { formatMinutes, monthName, shortDate } from '../lib/dates'
@@ -22,7 +22,7 @@ export function Saude() {
   const health = useHealth()
   const [workout, setWorkout] = useState<{ w: Workout | null } | null>(null)
   usePageMenu({ title: 'Saúde', actions: [
-    { label: '+250 ml de água', run: () => act('+250 ml de água', { t: 'water', day: today, ml: Math.min(20000, ml + 250) }) },
+    { label: '+250 ml de água', run: () => act('+250 ml de água', ...waterTo(state, today, ml + 250)) },
     { label: 'Anotar corrida', run: () => health.run() }, { label: 'Novo treino', run: () => setWorkout({ w: null }) },
   ] })
   const log = dayLog(state, today)

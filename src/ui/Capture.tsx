@@ -4,7 +4,7 @@ import { formatKm, formatTime, reading, turnPages } from '../data/areas'
 import { capture } from '../data/capture'
 import { useLife } from '../data/LifeProvider'
 import { newTask } from '../data/make'
-import { logRun } from '../data/actions'
+import { logRun, waterTo } from '../data/actions'
 import { areaLabel } from '../data/types'
 import { formatMinutes, relativeDay } from '../lib/dates'
 import { runToast } from './Health'
@@ -22,8 +22,7 @@ export function Capture({ onDone }: { onDone(): void }) {
     e.preventDefault()
     if (!got) return
     if (got.kind === 'water') {
-      const ml = Math.min(20000, (life.state.water[life.today] ?? 0) + got.ml)
-      life.act(`+${got.ml} ml de água`, { t: 'water', day: life.today, ml })
+      life.act(`+${got.ml} ml de água`, ...waterTo(life.state, life.today, (life.state.water[life.today] ?? 0) + got.ml))
     } else if (got.kind === 'sleep') {
       life.act('Sono anotado', { t: 'day', day: life.today, patch: { sleep: got.minutes } })
     } else if (got.kind === 'pages') {

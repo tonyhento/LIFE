@@ -1,3 +1,4 @@
+import { waterTo } from '../data/actions'
 import { useLife } from '../data/LifeProvider'
 
 export const liters = (ml: number) => `${(ml / 1000).toLocaleString('pt-BR', { maximumFractionDigits: 2 })} L`
@@ -12,7 +13,7 @@ export function Cups() {
       {Array.from({ length: Math.min(12, Math.ceil(goal / 250)) }, (_, i) => {
         const level = Math.min((i + 1) * 250, goal)
         return <button key={i} type="button" className="cup" aria-pressed={ml >= level} aria-label={`${level} ml`}
-          onClick={() => act(null, { t: 'water', day: today, ml: ml === level ? i * 250 : level })} />
+          onClick={() => act(null, ...waterTo(state, today, ml === level ? i * 250 : level))} />
       })}
     </div>
   )

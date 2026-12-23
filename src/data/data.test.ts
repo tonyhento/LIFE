@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { apply, undo } from './changes'
 import { capture, guessGoal, guessHealth } from './capture'
-import { completion, logRun, markExercises } from './actions'
+import { completion, logRun, markExercises, waterTo } from './actions'
 import { dayItems, habitItem, itemOpens, taskItem, moment, progress, slices } from './day'
 import { classify, columns, RemoteError, type Remote } from './remote'
 import { LifeStore } from './store'
@@ -333,6 +333,15 @@ describe('saúde ligada às tarefas e às metas', () => {
     const s0 = state({ habits: [gym, c], workouts: [w] }); const s = run(s0, logRun(s0, { day: D, meters: 5000, seconds: null }))
     expect(s.workoutLogs[`w|${D}`]?.completed).toBe(true); expect(s.logs).toEqual({ [logKey('c', D)]: 'feito', [logKey('g', D)]: 'feito' })
     const off = run(s, completion(s, habitItem(s, c, D), D, false)); expect(off).toMatchObject({ workoutLogs: {}, logs: {}, runs: [] })
+  })
+  it('hábito de água: marca na meta, desmarca abaixo dela, e marcar completa os copos', () => {
+    const h = habit({ id: 'a', health: 'agua', days: [] }); const s0 = state({ habits: [h], water: { [D]: 1750 } }); const key = logKey('a', D)
+    const full = run(s0, waterTo(s0, D, 2000)); expect(full.logs[key]).toBe('feito'); expect(run(full, waterTo(full, D, 1750)).logs).toEqual({})
+    expect(waterTo(full, D, 2250)).toEqual([{ t: 'water', day: D, ml: 2250 }]) // já marcado: só a água muda
+    const on = run(s0, completion(s0, habitItem(s0, h, D), D, true)); expect(on).toMatchObject({ water: { [D]: 2000 }, logs: { [key]: 'feito' } })
+    expect(run(on, completion(on, habitItem(on, h, D), D, false))).toMatchObject({ water: { [D]: 1750 }, logs: {} })
+    const t = task({ health: 'agua', amount: 250 }); const s1 = { ...s0, tasks: [t] }; expect(run(s1, completion(s1, taskItem(t), D, true)).logs[key]).toBe('feito')
+    expect(waterTo(s0, D, 1750, 1500)).toEqual([{ t: 'log', habitId: 'a', day: D, status: 'feito' }]) // meta menor em Perfil
   })
   it('área nova não repete as que já existem', () => { expect(findArea(' saúde ', [])).toBe('treino'); expect(findArea('igreja', ['Igreja'])).toBe('Igreja'); expect(findArea('Família', ['Igreja'])).toBeUndefined() })
 })
