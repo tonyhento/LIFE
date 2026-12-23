@@ -74,6 +74,7 @@
 - **Definida (pedido do usuário):** em Outros dá para criar uma categoria. Ela existe enquanto algum lançamento a usa; não há cadastro separado.
 - **Definida:** compra feita em outro mês aparece em Lançamentos e no Resumo do mês em que cai na fatura, no dia do vencimento. A lista e o "Saiu" passam a falar do mesmo dinheiro.
 - **Definida (pedido do usuário):** conta negativa e fatura vencida em aberto aparecem em Atenção, no Resumo, e no Início. Sem problema, o quadro não aparece.
+- **Definida (pedido do usuário):** o quadro Atenção pode ser minimizado. Fica o número de avisos, e a escolha é guardada no aparelho.
 
 ## Pendências
 

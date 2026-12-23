@@ -313,3 +313,7 @@ dialog.focus { width: 100vw; height: 100dvh; max-width: none; max-height: none; 
 @media (max-width: 899px) { .monthpick { margin-top: -6px; } }
 .alerts .row:first-child { border-top: 0; }
 .dothead + .alerts, .cardhead + .alerts { margin-top: 6px; }
+.attention .cardhead { margin: -8px -10px -8px 0; }
+.attention small { font-size: 14px; font-weight: 450; }
+.attention .icon, .attention .iconbtn svg { transition: transform .15s; }
+.attention [aria-expanded='true'] svg { transform: rotate(180deg); }

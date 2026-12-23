@@ -128,6 +128,23 @@ export function Alerts({ alerts: { negative, late }, pay }: { alerts: MoneyAlert
   )
 }
 
+const FOLDED = 'life:atencao-minimizada'
+/** O quadro Atenção, que dá para minimizar. A escolha fica neste aparelho. */
+function AttentionCard({ alerts, pay }: { alerts: MoneyAlerts; pay(i: MoneyAlerts['late'][number]): void }) {
+  const [folded, setFolded] = useState(() => { try { return localStorage.getItem(FOLDED) === '1' } catch { return false } })
+  const toggle = () => { setFolded(!folded); try { localStorage.setItem(FOLDED, folded ? '0' : '1') } catch { /* sem armazenamento: vale só agora */ } }
+  const n = alerts.negative.length + alerts.late.length
+  return (
+    <section className="card attention">
+      <div className="cardhead">
+        <h2 className="dothead">Atenção{folded && <small className="muted"> · {n === 1 ? '1 aviso' : `${n} avisos`}</small>}</h2>
+        <button type="button" className="iconbtn" aria-expanded={!folded} aria-label={folded ? 'Mostrar avisos' : 'Minimizar avisos'} onClick={toggle}><Icon name="baixo" size={18} /></button>
+      </div>
+      {!folded && <Alerts alerts={alerts} pay={pay} />}
+    </section>
+  )
+}
+
 function Resumo({ data, open }: { data: MonthData; open(l: LaunchStart): void }) {
   const { today } = useLife()
   const t = monthTotals(data, today)
@@ -136,7 +153,7 @@ function Resumo({ data, open }: { data: MonthData; open(l: LaunchStart): void })
   const pay = (i: MoneyAlerts['late'][number]) => { const c = data.cards.find((x) => x.id === i.cardId); open({ kind: 'fatura', cardId: i.cardId, accountId: c?.paymentAccountId ?? c?.accountId ?? undefined, invoiceMonth: i.month, value: centsToInput(i.openCents) }) }
   return (
     <>
-      {(alerts.negative.length > 0 || alerts.late.length > 0) && <section className="card"><h2 className="dothead">Atenção</h2><Alerts alerts={alerts} pay={pay} /></section>}
+      {(alerts.negative.length > 0 || alerts.late.length > 0) && <AttentionCard alerts={alerts} pay={pay} />}
       <div className="moneyhome">
         <section className="card">
           <h2 className="dothead">Para onde foi o dinheiro</h2>

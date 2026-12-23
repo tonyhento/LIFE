@@ -324,6 +324,8 @@ describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
     await s.registerPurchase({ cardId: c.id, description: 'Fatura Santander', category: 'Lazer', installmentsTotal: 1, totalCents: 26000, purchaseDate: `${before}-10`, firstInvoiceMonth: `${month}-01` })
     const u = open('/financeiro')
     expect(await screen.findByText('Santander está negativo')).toBeInTheDocument()
+    await u.click(screen.getByRole('button', { name: 'Minimizar avisos' })); expect(screen.queryByText('Santander está negativo')).toBeNull(); expect(screen.getByRole('heading', { name: /^Atenção/ })).toHaveTextContent('aviso')
+    await u.click(screen.getByRole('button', { name: 'Mostrar avisos' })); expect(screen.getByText('Santander está negativo')).toBeInTheDocument()
     await u.click(screen.getByRole('link', { name: 'Lançamentos' }))
     const row = (await screen.findByText('Fatura Santander')).closest('li')!; expect(row).toHaveTextContent(`compra de ${shortDate(`${before}-10`)}`)
     // a lista e o Saiu falam do mesmo dinheiro
