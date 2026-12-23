@@ -289,3 +289,11 @@ dialog.focus { width: 100vw; height: 100dvh; max-width: none; max-height: none; 
 .tap th button { min-height: 44px; font-weight: 600; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
 .inside { margin: -4px 0 8px; padding: 0 0 0 14px; border-left: 2px solid var(--line); font-size: 14px; color: var(--muted); }
 .inside li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }
+.bill { margin: 0; display: grid; grid-template-columns: repeat(auto-fit, minmax(110px, 1fr)); gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--raise); }
+.bill dt { color: var(--muted); font-size: 13px; }
+.bill dd { margin: 2px 0 0; font-weight: 650; font-variant-numeric: tabular-nums; }
+/* no celular, Paguei e Excluir descem para a linha de baixo */
+@media (max-width: 699px) {
+  .owed .grow { flex: 1 1 55%; }
+  .owed .btn:not(.quiet, .danger) { margin-left: auto; }
+}

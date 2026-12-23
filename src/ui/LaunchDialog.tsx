@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useLife } from '../data/LifeProvider'
-import { CATEGORIES, saveOnce, type MonthData } from '../data/money'
+import { CATEGORIES, invoiceDue, saveOnce, type MonthData } from '../data/money'
 import { moneyError, useMoney } from '../data/MoneyProvider'
 import { activeCreditCards, suggestInvoiceMonth } from '../raiz/financeiro/domain/card'
 import { cardLimitEstimate, splitInstallments } from '../raiz/financeiro/domain/cards'
@@ -8,7 +8,7 @@ import { addMonths, monthStart } from '../raiz/financeiro/domain/dates'
 import { centsToInput, formatCents, parseMoney } from '../raiz/financeiro/domain/money'
 import type { NewPurchase, NewTransaction } from '../raiz/financeiro/service'
 import { monthName, shortDate } from '../lib/dates'
-import { Dialog, Tiles } from './kit'
+import { Dialog, Pills, Tiles } from './kit'
 
 export const LAUNCH = {
   despesa: 'Despesa', receita: 'Receita', compra: 'Compra no crédito', fatura: 'Pagar fatura', guardar: 'Guardar', resgatar: 'Resgatar', transferencia: 'Transferência',
@@ -18,6 +18,10 @@ export interface LaunchStart { kind: LaunchKind; value?: string; text?: string; 
 
 /** Mexem com dinheiro entre lugares ou criam dívida: pedem uma conferência antes de gravar. */
 const CONFIRM: LaunchKind[] = ['compra', 'fatura', 'guardar', 'resgatar', 'transferencia']
+
+/** Despesa e receita podem ser lançadas antes de acontecer. */
+export const STATUS = [{ value: 'efetivado', label: 'Realizada' }, { value: 'pendente', label: 'Pendente' }] as const
+export type Status = (typeof STATUS)[number]['value']
 
 type Entry = { tx: NewTransaction } | { purchase: NewPurchase }
 /** `before`: compra que completa a fatura, gravada antes do pagamento dela. */
@@ -39,6 +43,9 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
   const [cardId, setCard] = useState(start.cardId ?? cards[0]?.id ?? '')
   const [month, setMonth] = useState<string | null>(start.invoiceMonth ?? null)
   const [parts, setParts] = useState('1')
+  const [chosen, setChosen] = useState<Status | null>(null)
+  // data futura já começa como pendente, até a pessoa escolher
+  const status: Status = chosen ?? (date > today ? 'pendente' : 'efetivado')
   const [piggyId, setPiggy] = useState(start.piggyId ?? piggies[0]?.id ?? '')
   const [step, setStep] = useState<'editar' | 'conferir' | 'gravando'>('editar')
   const [error, setError] = useState('')
@@ -62,6 +69,11 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
   const openCents = data.invoices.find((i) => i.cardId === cardId && i.month === payMonth)?.openCents ?? 0
   const missing = kind === 'fatura' ? Math.max(0, (parseMoney(value) ?? 0) - openCents) : 0
 
+  // compra no crédito: vencimento e valor da fatura em que ela cai
+  const first = splitInstallments(parseMoney(value) ?? 0, Number(parts))[0] ?? 0
+  const bill = kind === 'compra' && card && buyMonth
+    ? { due: invoiceDue(card.dueDay, buyMonth), had: data.invoices.find((i) => i.cardId === cardId && i.month === buyMonth)?.totalCents ?? 0, part: first } : null
+
   function check(): Checked {
     const no = (e: string): Checked => ({ error: e })
     if (!accounts.length) return no('Crie uma conta em Contas antes de lançar.')
@@ -79,8 +91,9 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
         if (kind === 'despesa' && !text.trim()) return no('Diga o que foi. Ex.: Mercado da semana')
         const ref = accounts.find((a) => a.id === from)!.referenceDate
         const known = date <= ref ? ` O saldo informado de ${name(from)} já inclui esse dia, então ele não muda.` : ''
-        return { error: null, entry: { tx: { ...tx, kind, description: text, category: kind === 'despesa' ? category : null } },
-          text: `${v} ${kind === 'despesa' ? 'saindo de' : 'entrando em'} ${name(from)}.${later}${known}`, done: kind === 'despesa' ? 'Despesa lançada' : 'Receita lançada' }
+        return { error: null, entry: { tx: { ...tx, kind, status, description: text, category: kind === 'despesa' ? category : null } },
+          text: status === 'pendente' ? `${v} ${kind === 'despesa' ? 'a pagar' : 'a receber'} em ${shortDate(date)}. O saldo de ${name(from)} só muda quando você marcar como ${kind === 'despesa' ? 'paga' : 'recebida'}.`
+            : `${v} ${kind === 'despesa' ? 'saindo de' : 'entrando em'} ${name(from)}.${later}${known}`, done: kind === 'despesa' ? 'Despesa lançada' : 'Receita lançada' }
       }
       case 'transferencia':
         if (!toId) return no('Escolha para qual conta vai.')
@@ -96,7 +109,7 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
         const left = cardLimitEstimate(card!, data.invoices).availableCents
         const limit = left === null ? '' : left - cents < 0 ? ` Passa do limite em ${formatCents(cents - left)}.` : ` Sobra ${formatCents(left - cents)} de limite.`
         return { error: null, entry: { purchase: { cardId, description: text, installmentsTotal: n, totalCents: cents, purchaseDate: date, firstInvoiceMonth: buyMonth!, category } },
-          text: `${v} ${n === 1 ? 'à vista' : `em ${n} parcelas, a 1ª de ${formatCents(split[0])}`}, a partir da fatura de ${monthName(buyMonth!)}.${limit}`, done: 'Compra lançada na fatura' }
+          text: `${v} ${n === 1 ? 'à vista' : `em ${n} parcelas, a 1ª de ${formatCents(split[0])}`}, a partir da fatura de ${monthName(buyMonth!)}, que vence em ${shortDate(bill!.due)}.${limit}`, done: 'Compra lançada na fatura' }
       }
       case 'fatura':
         return { error: null, entry: { tx: { ...tx, kind: 'pagamento_fatura', cardId, invoiceMonth: payMonth, description: `Fatura ${card!.name}` } },
@@ -142,9 +155,10 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
         <div className="cardhead"><h2>Novo lançamento</h2><button type="button" className="btn quiet" onClick={onClose}>Cancelar</button></div>
         <Tiles label="Tipo" hideLabel options={(Object.keys(LAUNCH) as LaunchKind[]).map((k) => ({ value: k, label: LAUNCH[k] }))} value={kind}
           onChange={edit((k: LaunchKind) => { setKind(k); setMonth(null); if (k === 'fatura') setCategory('Outros'); if (k === 'fatura' && !value && openInvoices[0]) setValue(centsToInput(openInvoices[0].openCents)) })} />
+        {(kind === 'despesa' || kind === 'receita') && <Pills<Status> label="Situação" options={STATUS} value={status} onChange={edit(setChosen)} />}
         <div className="two">
           <label className="field">Valor<input className="input num" inputMode="decimal" value={value} onChange={(e) => edit(setValue)(e.target.value)} placeholder="0,00" autoComplete="off" /></label>
-          <label className="field">Data<input className="input" type="date" value={date} onChange={(e) => { edit(setDate)(e.target.value); if (kind === 'compra') setMonth(null) }} /></label>
+          <label className="field">{kind === 'compra' ? 'Data da compra' : status === 'pendente' && (kind === 'despesa' || kind === 'receita') ? (kind === 'despesa' ? 'Vence em' : 'Previsto para') : 'Data'}<input className="input" type="date" value={date} onChange={(e) => { edit(setDate)(e.target.value); if (kind === 'compra') setMonth(null) }} /></label>
           {(kind === 'despesa' || kind === 'receita' || kind === 'compra') && (
             <label className="field" style={kind === 'compra' ? undefined : { gridColumn: '1 / -1' }}>Descrição<input className="input" value={text} onChange={(e) => edit(setText)(e.target.value)} maxLength={120}
               placeholder={{ despesa: 'Mercado da semana', receita: 'Salário', compra: 'Fone de ouvido' }[kind]} /></label>
@@ -160,7 +174,14 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
         )}
         {kind === 'compra' && suggested && (
           <Tiles label="Fatura da 1ª parcela" value={buyMonth} onChange={edit(setMonth)}
-            options={[0, 1, 2].map((i) => { const m = monthStart(addMonths(suggested, i)); return { value: m, label: monthName(m) + (i ? '' : ' (sugerida)') } })} />
+            options={[0, 1, 2].map((i) => { const m = monthStart(addMonths(suggested, i)); return { value: m, label: `${monthName(m)}, vence ${shortDate(invoiceDue(card!.dueDay, m))}` } })} />
+        )}
+        {bill && (
+          <dl className="bill" aria-label="Fatura desta compra">
+            <div><dt>Vencimento</dt><dd>{shortDate(bill.due)}</dd></div>
+            <div><dt>{bill.part ? 'Esta compra na fatura' : 'Já na fatura'}</dt><dd>{formatCents(bill.part || bill.had)}</dd></div>
+            {bill.part > 0 && <div><dt>Total da fatura</dt><dd>{formatCents(bill.had + bill.part)}</dd></div>}
+          </dl>
         )}
         {kind === 'fatura' && card && (
           <Tiles label="Fatura que vence em" value={payMonth} options={payMonths.map((m) => { const i = openInvoices.find((x) => x.month === m); return { value: m, label: i ? `${monthName(m)}, ${formatCents(i.openCents)}` : monthName(m) } })}

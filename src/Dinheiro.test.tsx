@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from './App'
 import { AuthProvider } from './auth/AuthProvider'
-import { loadMonth, monthTotals, saveOnce } from './data/money'
+import { invoiceDue, loadMonth, monthTotals, saveOnce, settle } from './data/money'
 import { addDays, today as deviceToday } from './lib/dates'
 import { suggestInvoiceMonth } from './raiz/financeiro/domain/card'
 import { FinanceService } from './raiz/financeiro/service'
@@ -234,6 +234,32 @@ describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
     // as linhas que contam somam o total da tabela
     for (const m of months) expect(items.filter((i) => i.month === m.month && i.counts && i.kind === 'despesa').reduce((x, i) => x + i.amountCents, 0)).toBe(m.commitmentsCents)
   }, 30_000)
+
+  it('despesa pendente só sai do saldo quando é paga; compra mostra o vencimento da fatura', async () => {
+    const gross = async () => (await s.balances(today)).find((x) => x.accountId === bb)!.grossCents
+    const start = await gross()
+    const u = open('/financeiro/lancamentos')
+    let d = await launch(u, 'Despesa')
+    expect(d.getByRole('radio', { name: 'Realizada' })).toBeChecked(); await u.click(d.getByRole('radio', { name: 'Pendente' }))
+    await u.type(d.getByLabelText('Valor'), '143,10'); await u.type(d.getByLabelText('Descrição'), 'Faculdade'); expect(d.getByLabelText('Vence em')).toHaveValue(today)
+    await u.click(d.getByRole('button', { name: 'Salvar lançamento' })); await gone()
+    expect(await gross()).toBe(start); expect(text((await screen.findByText(/^Falta pagar/)).textContent)).toContain('R$ 143,10')
+    await u.click(await screen.findByRole('button', { name: 'Paguei: Faculdade' })); await waitFor(async () => expect(await gross()).toBe(start - 14310))
+    // dá para voltar atrás na edição
+    await u.click(await screen.findByRole('button', { name: 'Editar Faculdade' })); await u.click(screen.getByRole('radio', { name: 'Pendente' })); await u.click(screen.getByRole('button', { name: 'Salvar' })); await gone()
+    expect(await gross()).toBe(start)
+    d = await launch(u, 'Compra no crédito'); await u.click(d.getByRole('radio', { name: 'BB Visa' })); await u.type(d.getByLabelText('Valor'), '80')
+    const due = `${suggestInvoiceMonth({ closingDay: 8, dueDay: 16 }, today)}-16`
+    const fact = within(d.getByLabelText('Fatura desta compra'))
+    expect(fact.getByText(`${due.slice(8)}/${due.slice(5, 7)}`)).toBeInTheDocument(); expect(text(fact.getByText('Total da fatura').parentElement!.textContent)).toContain('R$ 113,34')
+  }, 30_000)
+
+  it('paga antes da data: passa a valer hoje', async () => {
+    const id = crypto.randomUUID(); await s.createTransaction({ id, kind: 'despesa', accountId: bb, amountCents: 1000, occurredOn: addDays(today, 20), status: 'pendente', description: 'Adiantada' })
+    await settle(s, (await s.transactionById(id))!, today)
+    expect(await s.transactionById(id)).toMatchObject({ occurredOn: today, status: 'efetivado' }); await s.deleteTransaction(id)
+    expect([invoiceDue(31, '2027-02-01'), invoiceDue(8, '2027-01-01')]).toEqual(['2027-02-28', '2027-01-08'])
+  })
 
   it('outra conta não vê nada', async () => {
     cleanup(); localStorage.clear()

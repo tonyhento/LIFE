@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { NavLink, useLocation, useNavigate, useParams } from 'react-router'
 import { useLife } from '../data/LifeProvider'
-import { CATEGORY_COLOR, loadMonth, monthTotals, nextMonths, type MonthData } from '../data/money'
+import { CATEGORY_COLOR, invoiceDue, isOpen, loadMonth, monthTotals, nextMonths, settle, type MonthData } from '../data/money'
 import { moneyError, useMoney, useMoneyData } from '../data/MoneyProvider'
 import { TX_LABEL, txSign, type Account, type PiggyBalance, type Purchase, type Transaction } from '../data/moneyTypes'
 import { addDays, monthName, shortDate } from '../lib/dates'
@@ -10,8 +10,8 @@ import { accountFlows, cardLimitEstimate, monthsLabel, parcelsLabel } from '../r
 import { addMonths, formatMonth, monthKey } from '../raiz/financeiro/domain/dates'
 import { isOverdue } from '../raiz/financeiro/domain/invoices'
 import { centsToInput, formatCents, parseMoney } from '../raiz/financeiro/domain/money'
-import { Bar, Dialog, Icon, Ring } from '../ui/kit'
-import { LAUNCH, LaunchDialog, type LaunchKind, type LaunchStart } from '../ui/LaunchDialog'
+import { Bar, Dialog, Icon, Pills, Ring } from '../ui/kit'
+import { LAUNCH, LaunchDialog, STATUS, type Status, type LaunchKind, type LaunchStart } from '../ui/LaunchDialog'
 import { AccountDialog, MonthDialog, ReserveDialog } from '../ui/MoneyDialogs'
 import { usePageMenu } from '../ui/PageMenu'
 import { Header } from './Header'
@@ -127,7 +127,7 @@ function Resumo({ data }: { data: MonthData }) {
           {recent.length === 0 ? <p className="muted">Nada lançado neste mês.</p>
             : <ul>{recent.map((r) => (
               <li className="row move" key={r.id}><span className="emoji" aria-hidden="true">{moveEmoji(r.title, r.label)}</span>
-                <span className="grow">{r.title}<small>{r.date === today ? 'Hoje' : r.date === addDays(today, -1) ? 'Ontem' : shortDate(r.date)} · {r.label}</small></span>
+                <span className="grow">{r.title}<small>{r.date === today ? 'Hoje' : r.date === addDays(today, -1) ? 'Ontem' : shortDate(r.date)} · {r.label}{r.tx?.status === 'pendente' && ' · pendente'}</small></span>
                 <span className="num" style={{ fontSize: 15, color: r.income ? 'var(--verde)' : undefined }}>{r.income ? r.value : r.value.replace('− ', '')}</span></li>
             ))}</ul>}
         </section>
@@ -148,7 +148,8 @@ interface Line { id: string; date: string; title: string; detail: string; /** S�
 function useRows(data: MonthData): Line[] {
   const { today } = useLife()
   const account = (id: string | null) => data.accounts.find((a) => a.id === id)?.name ?? ''
-  const card = (id: string | null) => data.cards.find((c) => c.id === id)?.name ?? 'cartão'
+  const card = (id: string | null) => data.cards.find((c) => c.id === id)
+  const due = (p: Purchase) => { const c = card(p.cardId); const m = p.installments[0]?.invoiceMonth; return c?.dueDay && m ? `, vence ${shortDate(invoiceDue(c.dueDay, m))}` : '' }
   const txs = data.transactions.map((t): Line => {
     const state = t.status === 'pendente' ? 'pendente' : t.occurredOn > today ? 'agendado' : ''
     const where = t.kind === 'transferencia' ? `${account(t.accountId)} para ${account(t.toAccountId)}` : account(t.accountId)
@@ -162,7 +163,7 @@ function useRows(data: MonthData): Line[] {
   const buys = data.purchases.map((p): Line => ({
     id: p.id, date: p.purchaseDate!, title: p.description, income: false, purchase: p, label: 'Crédito',
     value: formatCents(p.installments.reduce((a, i) => a + i.amountCents, 0)),
-    detail: `Crédito, ${card(p.cardId)} · ${parcelsLabel(p)} · fatura ${monthsLabel(p.installments.map((i) => i.invoiceMonth))}`,
+    detail: `Crédito, ${card(p.cardId)?.name ?? 'cartão'} · ${parcelsLabel(p)} · fatura ${monthsLabel(p.installments.map((i) => i.invoiceMonth))}${due(p)}`,
   }))
   return [...txs, ...buys].sort((a, b) => b.date.localeCompare(a.date))
 }
@@ -171,6 +172,8 @@ function Lancamentos({ data }: { data: MonthData }) {
   const rows = useRows(data)
   const { say, today } = useLife()
   const { service } = useMoney()!
+  const waiting = (kind: Transaction['kind']) => data.transactions.filter((t) => t.kind === kind && isOpen(t, today)).reduce((x, t) => x + t.amountCents, 0)
+  const [toPay, toGet] = [waiting('despesa'), waiting('receita')]
   const [ask, setAsk] = useState<string | null>(null)
   const [edit, setEdit] = useState<Transaction | null>(null)
   const [busy, setBusy] = useState(false)
@@ -182,6 +185,7 @@ function Lancamentos({ data }: { data: MonthData }) {
   return (
     <section className="card">
       <h2>Lançamentos</h2>
+      {(toPay > 0 || toGet > 0) && <p className="muted" style={{ marginTop: 6 }}>{[toPay > 0 && `Falta pagar ${formatCents(toPay)}`, toGet > 0 && `Falta receber ${formatCents(toGet)}`].filter(Boolean).join(' · ')} neste mês, sem contar faturas.</p>}
       {error && <p className="error" role="alert" style={{ marginTop: 8 }}>{error}</p>}
       {rows.length === 0 && <p className="muted" style={{ marginTop: 6 }}>Nada lançado neste mês.</p>}
       <ul style={{ marginTop: 6 }}>
@@ -189,10 +193,11 @@ function Lancamentos({ data }: { data: MonthData }) {
           const editable = r.tx && (r.tx.kind === 'receita' || r.tx.kind === 'despesa') && r.tx.source === 'manual' ? r.tx : null
           const body = <><span>{r.title}</span><small>{shortDate(r.date)} · {r.detail}</small></>
           return (
-            <li className="row" key={r.id} style={{ flexWrap: 'wrap' }}>
+            <li className={editable && isOpen(editable, today) ? 'row owed' : 'row'} key={r.id} style={{ flexWrap: 'wrap' }}>
               {editable ? <button type="button" className="grow" aria-label={`Editar ${r.title}`} onClick={() => setEdit(editable)}>{body}</button> : <span className="grow">{body}</span>}
               <span className="num" style={{ fontSize: 15, color: r.income ? 'var(--verde)' : undefined }}>{r.value}</span>
-              {r.tx?.status === 'pendente' && r.date <= today && <button type="button" className="btn quiet" disabled={busy} onClick={() => void run('Efetivado', () => service.setTransactionStatus(r.id, 'efetivado'))}>Efetivar</button>}
+              {editable && isOpen(editable, today) ? <button type="button" className="btn" disabled={busy} aria-label={`${editable.kind === 'despesa' ? 'Paguei' : 'Recebi'}: ${r.title}`} onClick={() => void run(editable.kind === 'despesa' ? 'Marcada como paga' : 'Marcada como recebida', () => settle(service, editable, today))}>{editable.kind === 'despesa' ? 'Paguei' : 'Recebi'}</button>
+                : r.tx?.status === 'pendente' && r.date <= today && <button type="button" className="btn quiet" disabled={busy} onClick={() => void run('Efetivado', () => service.setTransactionStatus(r.id, 'efetivado'))}>Efetivar</button>}
               <button type="button" className={ask === r.id ? 'btn danger' : 'btn quiet'} disabled={busy} aria-label={`${ask === r.id ? 'Confirmar exclusão' : 'Excluir'}: ${r.title}`} onBlur={() => setAsk((a) => (a === r.id ? null : a))}
                 onClick={() => (ask === r.id ? void run('Lançamento excluído', () => (r.purchase ? service.deletePurchase(r.id) : service.deleteTransaction(r.id))) : setAsk(r.id))}>{ask === r.id ? 'Confirmar' : 'Excluir'}</button>
             </li>
@@ -206,7 +211,8 @@ function Lancamentos({ data }: { data: MonthData }) {
 
 function EditDialog({ tx, onClose }: { tx: Transaction; onClose(): void }) {
   const { service } = useMoney()!
-  const { say } = useLife()
+  const { say, today } = useLife()
+  const [status, setStatus] = useState<Status>(tx.status)
   const [text, setText] = useState(tx.description ?? '')
   const [value, setValue] = useState(centsToInput(tx.amountCents))
   const [date, setDate] = useState(tx.occurredOn)
@@ -218,17 +224,20 @@ function EditDialog({ tx, onClose }: { tx: Transaction; onClose(): void }) {
     if (!cents || cents <= 0) return setError('Digite o valor. Ex.: 45,90')
     if (!date) return setError('Escolha a data.')
     setBusy(true)
-    try { await service.updateTransaction(tx.id, { description: text, amountCents: cents, occurredOn: date }); say('Salvo'); onClose() } catch (err) { setError(moneyError(err)); setBusy(false) }
+    try { await service.updateTransaction(tx.id, { description: text, amountCents: cents, occurredOn: date }); if (status !== tx.status) await service.setTransactionStatus(tx.id, status); say('Salvo'); onClose() } catch (err) { setError(moneyError(err)); setBusy(false) }
   }
   return (
     <Dialog label="Editar lançamento" onClose={onClose}>
       <form className="sheet" onSubmit={(e) => void save(e)} noValidate>
         <div className="cardhead"><h2>Editar {TX_LABEL[tx.kind].toLowerCase()}</h2><button type="button" className="btn quiet" onClick={onClose}>Cancelar</button></div>
+        <Pills<Status> label="Situação" options={STATUS} value={status} onChange={setStatus} />
         <label className="field">Descrição<input className="input" value={text} onChange={(e) => setText(e.target.value)} maxLength={120} /></label>
         <div className="two">
           <label className="field">Valor<input className="input num" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} /></label>
           <label className="field">Data<input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
         </div>
+        {status === 'pendente' ? <p className="muted">Fica fora do saldo até você marcar como {tx.kind === 'despesa' ? 'paga' : 'recebida'}.</p>
+          : date > today && <p className="muted">Como a data ainda não chegou, entra no saldo sozinha em {shortDate(date)}.</p>}
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn pri" disabled={busy}>{busy ? 'Gravando…' : 'Salvar'}</button>
       </form>

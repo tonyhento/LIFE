@@ -74,6 +74,21 @@ export async function loadTotals(s: FinanceService, db: SupabaseClient, today: s
   return monthTotals({ transactions, installments }, today)
 }
 
+/** Dia em que vence a fatura do mês informado (dia 31 vira o último dia do mês). */
+export const invoiceDue = (dueDay: number, month: string) => {
+  const last = lastDayOfMonth(month.slice(0, 7))
+  return `${month.slice(0, 7)}-${String(Math.min(dueDay, Number(last.slice(8)))).padStart(2, '0')}`
+}
+
+/** Ainda não aconteceu: marcado como pendente ou com data futura. */
+export const isOpen = (t: Pick<Transaction, 'status' | 'occurredOn'>, today: string) => t.status === 'pendente' || t.occurredOn > today
+
+/** Marca como paga ou recebida. Se a data ainda não chegou, passa a valer hoje. */
+export async function settle(s: FinanceService, t: Transaction, today: string) {
+  if (t.occurredOn > today) await s.updateTransaction(t.id, { description: t.description, amountCents: t.amountCents, occurredOn: today })
+  if (t.status === 'pendente') await s.setTransactionStatus(t.id, 'efetivado')
+}
+
 export const savedCents = (p: PiggyBalance[]) => p.filter((x) => !x.archived).reduce((a, x) => a + x.balanceCents, 0)
 
 /** Meses da projeção a partir do próximo, com os itens que formam cada número. */

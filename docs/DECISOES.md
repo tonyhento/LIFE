@@ -63,6 +63,9 @@
 - **Definida:** conta com histórico não é excluída, só arquivada.
 - **Provisória:** pagar uma fatura acima do que está lançado cria uma compra única ("Compras da fatura", categoria à escolha) com a diferença e, depois, o pagamento. O gasto conta uma vez, no mês da fatura.
 - **Definida (pedido do usuário):** tocar num mês da Projeção mostra as linhas que formam os valores.
+- **Definida (pedido do usuário):** despesa e receita têm situação Realizada ou Pendente. Pendente não mexe no saldo nem em Entrou/Saiu; "Paguei" ou "Recebi" realiza. Data futura começa como pendente.
+- **Provisória:** marcar como paga antes da data muda a data para hoje; depois da data, ela fica como está.
+- **Definida (pedido do usuário):** compra no crédito mostra sozinha o vencimento e o valor da fatura em que cai.
 
 ## Pendências
 
