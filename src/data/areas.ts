@@ -131,6 +131,20 @@ export function turnPages(b: Book, n: number, today: string): Partial<Omit<Book,
   return b.pages && page === b.pages ? { page, status: 'lido', finishedOn: today } : { page }
 }
 
+/** "Ler 20 páginas" na área Leitura: quantas páginas valem ao concluir. 0: não mexe no livro. */
+export const pagesIn = (name: string, area: string) => (area === 'leitura' ? Number(/(\d{1,3})\s*p[aá]g/i.exec(name)?.[1] ?? 0) : 0)
+/**
+ * Leitura do dia no livro aberto: concluir avança, reabrir volta. Reabrir o dia em que
+ * o livro acabou traz ele de volta para Lendo agora.
+ */
+export function readDay(s: LifeState, n: number, day: string, done: boolean): { book: Book; patch: Partial<Omit<Book, 'id'>> } | null {
+  if (!n) return null
+  const ended = done ? undefined : s.books.find((b) => b.status === 'lido' && b.finishedOn === day)
+  const book = ended ?? reading(s)[0]
+  if (!book) return null
+  return { book, patch: done ? turnPages(book, n, day) : { page: Math.max(0, book.page - n), ...(ended ? { status: 'lendo' as const, finishedOn: null } : {}) } }
+}
+
 /* ---------- Notas ---------- */
 export const recentNotes = (s: LifeState) => [...s.notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
 export const noteTitle = (n: { title: string; body: string }) => n.title.trim() || n.body.trim().split('\n')[0].slice(0, 60) || 'Sem título'

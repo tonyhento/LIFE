@@ -1,6 +1,6 @@
 import { createContext, use, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import { completion, logRun, workoutFor } from '../data/actions'
-import { activeGoals, dayLog, formatKm, formatPace, formatTime, goalView } from '../data/areas'
+import { activeGoals, dayLog, formatKm, formatPace, formatTime, goalView, pagesIn, readDay } from '../data/areas'
 import { apply } from '../data/changes'
 import { habitItem, isTraining, type DayItem } from '../data/day'
 import { useLife } from '../data/LifeProvider'
@@ -47,7 +47,10 @@ export function HealthProvider({ children }: { children: ReactNode }) {
       }
       if (done && item.health === 'sono' && item.source.kind === 'task') return setOpen({ k: 'sleep', day: when, item })
       const amount = item.health === 'agua' && item.source.kind === 'task' ? item.source.task.amount ?? 250 : 0
-      act(done && amount ? `Feita: +${amount} ml de água` : text === undefined ? (done ? 'Feita' : 'Reaberta') : text, ...completion(state, item, item.health || isTraining(item) || item.source.kind === 'habit' ? when : day, done))
+      const on = item.health || isTraining(item) || item.source.kind === 'habit' ? when : day
+      const read = readDay(state, pagesIn(item.title, item.area), on, done)
+      act(read ? (read.patch.status === 'lido' ? `Você terminou ${read.book.title}!` : `${read.book.title}: ${done ? 'agora' : 'de volta'} na página ${read.patch.page}${read.book.pages ? ` de ${read.book.pages}` : ''}`)
+        : done && amount ? `Feita: +${amount} ml de água` : text === undefined ? (done ? 'Feita' : 'Reaberta') : text, ...completion(state, item, on, done))
     },
     run: (run) => setOpen({ k: 'run', day: run?.day ?? today, run }),
   }), [state, today, act])

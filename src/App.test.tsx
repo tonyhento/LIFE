@@ -90,6 +90,15 @@ it('meta sem número: só alcançar, sem pedir valor', async () => {
   await u.click(screen.getByRole('radio', { name: 'Metade' })); expect(screen.getByText('50% concluído')).toBeInTheDocument()
   await u.click(screen.getByRole('radio', { name: 'Alcançada' })); expect(screen.getByRole('button', { name: 'Inglês fluente, Pessoal, 100%' })).toBeInTheDocument()
 })
+it('marcar "Ler 20 páginas" atualiza o livro em Leituras', async () => {
+  const u = open('/leituras')
+  await u.click(screen.getByRole('button', { name: /^Livro/ })); const d = within(screen.getByRole('dialog'))
+  await u.type(d.getByLabelText(/^(Título|Nome|Livro)/), 'A Nuvem'); await u.type(d.getByLabelText(/^(Total de páginas|Páginas)/), '490'); await u.type(d.getByLabelText(/^(Página atual|Estou na página|Parei)/), '199'); await u.click(d.getByRole('button', { name: 'Salvar' }))
+  await u.click(screen.getAllByRole('link', { name: 'Hábitos' })[0]); await u.click(screen.getByRole('button', { name: 'Novo hábito' })); await u.type(screen.getByLabelText('Nome'), 'Ler 20 páginas'); await u.click(screen.getByRole('radio', { name: 'Leitura' }))
+  expect(screen.getByText(/A Nuvem avança 20 páginas/)).toBeInTheDocument(); await u.click(screen.getByRole('button', { name: 'Salvar' }))
+  await u.click(screen.getByRole('checkbox', { name: 'Ler 20 páginas, hoje' })); expect(screen.getByText('A Nuvem: agora na página 219 de 490')).toBeInTheDocument()
+  await u.click(screen.getAllByRole('link', { name: 'Leituras' })[0]); expect(screen.getByText('página 219 de 490')).toBeInTheDocument()
+})
 it('meta ligada a um hábito não exige número', async () => {
   const u = open('/habitos')
   await u.click(screen.getByRole('button', { name: 'Novo hábito' })); await u.type(screen.getByLabelText('Nome'), 'CyberSecurity'); await u.click(screen.getByRole('button', { name: 'Salvar' }))

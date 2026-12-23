@@ -5,7 +5,7 @@ import { completion, logRun, markExercises, waterTo } from './actions'
 import { dayItems, habitItem, itemOpens, taskItem, moment, progress, slices } from './day'
 import { classify, columns, RemoteError, type Remote } from './remote'
 import { LifeStore } from './store'
-import { activeGoals, expected, goalsAverage, goalView, trainingWeek, turnPages, splitExercise } from './areas'
+import { activeGoals, expected, pagesIn, goalsAverage, goalView, trainingWeek, turnPages, splitExercise } from './areas'
 import { newBook, newGoal, newRun, newWorkout } from './make'
 import { DEFAULT_SETTINGS, EMPTY, findArea, logKey, type Change, type Habit, type LifeState, type Task } from './types'
 import { addDays, dayOfYear, weekStart } from '../lib/dates'
@@ -342,6 +342,17 @@ describe('saúde ligada às tarefas e às metas', () => {
     expect(run(on, completion(on, habitItem(on, h, D), D, false))).toMatchObject({ water: { [D]: 1750 }, logs: {} })
     const t = task({ health: 'agua', amount: 250 }); const s1 = { ...s0, tasks: [t] }; expect(run(s1, completion(s1, taskItem(t), D, true)).logs[key]).toBe('feito')
     expect(waterTo(s0, D, 1750, 1500)).toEqual([{ t: 'log', habitId: 'a', day: D, status: 'feito' }]) // meta menor em Perfil
+  })
+  it('ler N páginas: marcar avança o livro aberto e desmarcar volta', () => {
+    const h = habit({ id: 'l', name: 'Ler 20 paginas', area: 'leitura' }); const b = newBook({ id: 'b', title: 'A Nuvem', pages: 490, page: 199, status: 'lendo' })
+    const s0 = state({ habits: [h], books: [b] }); const mark = (s: LifeState, d: boolean) => run(s, completion(s, habitItem(s, h, D), D, d))
+    const on = mark(s0, true); expect(on.books[0]).toMatchObject({ page: 219, status: 'lendo' }); expect(on.logs[logKey('l', D)]).toBe('feito')
+    expect(mark(on, true).books[0].page).toBe(219) // já marcado não soma de novo
+    expect(mark(on, false)).toMatchObject({ logs: {}, books: [{ page: 199 }] })
+    const end = mark({ ...s0, books: [{ ...b, page: 470 }] }, true); expect(end.books[0]).toMatchObject({ page: 490, status: 'lido', finishedOn: D })
+    expect(mark(end, false).books[0]).toMatchObject({ page: 470, status: 'lendo', finishedOn: null })
+    expect([pagesIn('Ler', 'leitura'), pagesIn('Escrever 2 páginas', 'estudo'), pagesIn('Ler 15 págs', 'leitura')]).toEqual([0, 0, 15])
+    expect(mark({ ...s0, books: [] }, true).logs[logKey('l', D)]).toBe('feito')
   })
   it('área nova não repete as que já existem', () => { expect(findArea(' saúde ', [])).toBe('treino'); expect(findArea('igreja', ['Igreja'])).toBe('Igreja'); expect(findArea('Família', ['Igreja'])).toBeUndefined() })
 })

@@ -1,4 +1,4 @@
-import { activeWorkouts, workoutLog } from './areas'
+import { activeWorkouts, pagesIn, readDay, workoutLog } from './areas'
 import { activeHabits, dayItems, habitItem, isTraining, taskItem, type DayItem } from './day'
 import { weekday } from '../lib/dates'
 import { newRun } from './make'
@@ -93,6 +93,8 @@ export function completion(s: LifeState, item: DayItem, day: string, done: boole
   out.push(src.kind === 'habit'
     ? { t: 'log', habitId: src.habit.id, day, status: done ? 'feito' : null }
     : { t: 'task.set', id: src.task.id, patch: { doneAt: done ? new Date().toISOString() : null, ...(done && item.health && src.task.dueOn !== day ? { dueOn: day } : {}) } })
+  const read = done !== (item.status === 'feito') ? readDay(s, pagesIn(item.title, item.area), day, done) : null
+  if (read) out.push({ t: 'set', list: 'books', id: read.book.id, patch: read.patch })
   if (src.kind === 'task' && item.health === 'agua') {
     out.push(...waterTo(s, day, (s.water[day] ?? 0) + (src.task.amount ?? 250) * (done ? 1 : -1)))
   }
