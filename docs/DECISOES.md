@@ -68,6 +68,8 @@
 - **Definida (pedido do usuário):** compra no crédito mostra sozinha o vencimento e o valor da fatura em que cai.
 - **Definida (pedido do usuário):** datas em DD/MM/AA em todo o app, com campo e calendário próprios (o nativo segue o idioma do navegador).
 - **Definida (pedido do usuário):** o mês do Financeiro troca com uma seta de cada lado, como no Raiz. Substitui a lista do subtítulo.
+- **Definida (pedido do usuário):** compra aberta pelo cartão de uma conta já vem com o cartão escolhido, sem as outras opções. Vale também para Pagar fatura, Guardar e Resgatar.
+- **Provisória:** compra "Todo mês" usa a recorrência do Raiz. Quando o dia chega, o LIFE lança a compra na fatura ao ser aberto (uma por mês, garantido pelo banco). Encerrar fica em Contas. Excluir um mês pula só aquele mês; excluir pelo Raiz sem pular faz a compra voltar.
 
 ## Pendências
 

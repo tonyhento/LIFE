@@ -2,8 +2,9 @@ import { useState, type FormEvent } from 'react'
 import { NavLink, useLocation, useNavigate, useParams } from 'react-router'
 import { useLife } from '../data/LifeProvider'
 import { CATEGORY_COLOR, invoiceDue, isOpen, loadMonth, monthTotals, nextMonths, settle, type MonthData } from '../data/money'
+import { deleteMonthly } from '../data/monthly'
 import { moneyError, useMoney, useMoneyData } from '../data/MoneyProvider'
-import { TX_LABEL, txSign, type Account, type PiggyBalance, type Purchase, type Transaction } from '../data/moneyTypes'
+import { TX_LABEL, txSign, type Account, type PiggyBalance, type Purchase, type Recurrence, type Transaction } from '../data/moneyTypes'
 import { addDays, monthName, monthTitle, shortDate } from '../lib/dates'
 import { accountCreditCard } from '../raiz/financeiro/domain/card'
 import { accountFlows, cardLimitEstimate, monthsLabel, parcelsLabel } from '../raiz/financeiro/domain/cards'
@@ -164,7 +165,7 @@ function useRows(data: MonthData): Line[] {
   const buys = data.purchases.map((p): Line => ({
     id: p.id, date: p.purchaseDate!, title: p.description, income: false, purchase: p, label: 'Crédito',
     value: formatCents(p.installments.reduce((a, i) => a + i.amountCents, 0)),
-    detail: `Crédito, ${card(p.cardId)?.name ?? 'cartão'} · ${parcelsLabel(p)} · fatura ${monthsLabel(p.installments.map((i) => i.invoiceMonth))}${due(p)}`,
+    detail: `Crédito, ${card(p.cardId)?.name ?? 'cartão'} · ${data.monthly.has(p.id) ? 'todo mês' : parcelsLabel(p)} · fatura ${monthsLabel(p.installments.map((i) => i.invoiceMonth))}${due(p)}`,
   }))
   return [...txs, ...buys].sort((a, b) => b.date.localeCompare(a.date))
 }
@@ -200,7 +201,7 @@ function Lancamentos({ data }: { data: MonthData }) {
               {editable && isOpen(editable, today) ? <button type="button" className="btn" disabled={busy} aria-label={`${editable.kind === 'despesa' ? 'Paguei' : 'Recebi'}: ${r.title}`} onClick={() => void run(editable.kind === 'despesa' ? 'Marcada como paga' : 'Marcada como recebida', () => settle(service, editable, today))}>{editable.kind === 'despesa' ? 'Paguei' : 'Recebi'}</button>
                 : r.tx?.status === 'pendente' && r.date <= today && <button type="button" className="btn quiet" disabled={busy} onClick={() => void run('Efetivado', () => service.setTransactionStatus(r.id, 'efetivado'))}>Efetivar</button>}
               <button type="button" className={ask === r.id ? 'btn danger' : 'btn quiet'} disabled={busy} aria-label={`${ask === r.id ? 'Confirmar exclusão' : 'Excluir'}: ${r.title}`} onBlur={() => setAsk((a) => (a === r.id ? null : a))}
-                onClick={() => (ask === r.id ? void run('Lançamento excluído', () => (r.purchase ? service.deletePurchase(r.id) : service.deleteTransaction(r.id))) : setAsk(r.id))}>{ask === r.id ? 'Confirmar' : 'Excluir'}</button>
+                onClick={() => (ask === r.id ? void run('Lançamento excluído', () => (r.purchase ? (data.monthly.has(r.id) ? deleteMonthly(service, r.id, data.monthly.get(r.id)!) : service.deletePurchase(r.id)) : service.deleteTransaction(r.id))) : setAsk(r.id))}>{ask === r.id ? 'Confirmar' : 'Excluir'}</button>
             </li>
           )
         })}
@@ -277,6 +278,7 @@ function Contas({ data, open, edit }: { data: MonthData; open(l: LaunchStart): v
                   <button type="button" className="btn" onClick={() => open({ kind: 'compra', cardId: card.id })}>Nova compra</button>
                   <button type="button" className="btn" onClick={() => open({ kind: 'fatura', cardId: card.id, accountId: card.paymentAccountId ?? b.accountId, ...(due ? { invoiceMonth: due.month, value: centsToInput(due.openCents) } : {}) })}>Pagar fatura</button>
                 </div>
+                <MonthlyList items={data.recurrences.filter((r) => !r.archived && r.cardId === card.id)} />
               </>
             ) : <p className="muted" style={{ borderTop: '1px solid var(--line)', paddingTop: 16 }}>Sem cartão de crédito. Compra no débito é uma despesa desta conta.</p>}
           </section>
@@ -286,6 +288,26 @@ function Contas({ data, open, edit }: { data: MonthData; open(l: LaunchStart): v
     {archived.length > 0 && <section className="card"><h2>Arquivadas</h2>{error && <p className="error" role="alert">{error}</p>}
       <ul style={{ marginTop: 6 }}>{archived.map((a) => <li className="row" key={a.id}><span className="grow">{a.name}</span><button type="button" className="btn quiet" onClick={() => void back(a)}>Reativar</button></li>)}</ul></section>}
     </>
+  )
+}
+
+/** Compras que se repetem todo mês no cartão, com o botão de encerrar. */
+function MonthlyList({ items }: { items: Recurrence[] }) {
+  const { service } = useMoney()!
+  const { say } = useLife()
+  const [ask, setAsk] = useState<string | null>(null)
+  const [error, setError] = useState('')
+  if (!items.length) return null
+  const end = async (r: Recurrence) => { try { await service.setRecurrenceArchived(r.id, true); say('Encerrada. O que já foi cobrado continua') } catch (e) { setError(moneyError(e)) } finally { setAsk(null) } }
+  return (
+    <div style={{ borderTop: '1px solid var(--line)', paddingTop: 16 }}>
+      <div className="cardhead"><b style={{ fontWeight: 600 }}>Todo mês neste cartão</b><span className="num" style={{ fontSize: 15 }}>{formatCents(items.reduce((x, r) => x + r.amountCents, 0))}</span></div>
+      {error && <p className="error" role="alert">{error}</p>}
+      <ul>{items.map((r) => (
+        <li className="row" key={r.id}><span className="grow">{r.description}<small>dia {r.dayOfMonth}{r.endMonth && `, até ${formatMonth(r.endMonth)}`}</small></span><span className="num" style={{ fontSize: 15 }}>{formatCents(r.amountCents)}</span>
+          <button type="button" className={ask === r.id ? 'btn danger' : 'btn quiet'} aria-label={`${ask === r.id ? 'Confirmar encerramento' : 'Encerrar'}: ${r.description}`} onBlur={() => setAsk((a) => (a === r.id ? null : a))} onClick={() => (ask === r.id ? void end(r) : setAsk(r.id))}>{ask === r.id ? 'Confirmar' : 'Encerrar'}</button></li>
+      ))}</ul>
+    </div>
   )
 }
 

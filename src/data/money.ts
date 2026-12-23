@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { addMonths, lastDayOfMonth, monthKey, monthStart } from '../raiz/financeiro/domain/dates'
-import { type Account, type AccountBalance, type Card, type Invoice, type InvestmentPosition, type PiggyBalance, type Purchase, type Transaction } from './moneyTypes'
+import { type Account, type AccountBalance, type Card, type Invoice, type InvestmentPosition, type PiggyBalance, type Purchase, type Recurrence, type Transaction } from './moneyTypes'
 import { FinanceError, type FinanceService, type NewPurchase, type NewTransaction } from '../raiz/financeiro/service'
 
 /** Categorias sugeridas nos lançamentos. No banco a categoria é texto livre, como no Raiz. */
@@ -22,6 +22,10 @@ export interface MonthData {
   purchases: Purchase[]
   /** Categoria de cada parcela que cai na fatura deste mês. */
   installments: { cents: number; category: string }[]
+  /** Todas, inclusive encerradas. */
+  recurrences: Recurrence[]
+  /** Compras do mês que vieram de uma compra mensal. */
+  monthly: Map<string, { recurrenceId: string; month: string }>
 }
 
 /** Parcelas da fatura do mês com a categoria da compra. */
@@ -40,14 +44,22 @@ async function monthInstallments(db: SupabaseClient, month: string): Promise<Mon
   return rows.map((r) => ({ cents: Number(r.amount_cents), category: categories.get(r.purchase_id) || 'Outros' }))
 }
 
+async function monthlyOf(db: SupabaseClient, from: string, to: string): Promise<MonthData['monthly']> {
+  const r = await db.from('fin_card_purchases').select('id, recurrence_id, recurrence_month').gte('purchase_date', from).lte('purchase_date', to)
+  if (r.error) throw new FinanceError('Não foi possível carregar as compras mensais.')
+  const rows = r.data as { id: string; recurrence_id: string | null; recurrence_month: string | null }[]
+  return new Map(rows.filter((x) => x.recurrence_id).map((x) => [x.id, { recurrenceId: x.recurrence_id!, month: monthStart(String(x.recurrence_month)) }]))
+}
+
 export async function loadMonth(s: FinanceService, db: SupabaseClient, month: string, today: string): Promise<MonthData> {
   const from = monthStart(month)
   const to = lastDayOfMonth(month)
-  const [balances, accounts, cards, invoices, piggies, investments, transactions, purchases, installments] = await Promise.all([
+  const [balances, accounts, cards, invoices, piggies, investments, transactions, purchases, installments, recurrences, monthly] = await Promise.all([
     s.balances(today), s.accounts(), s.cards(), s.allInvoices(), s.piggies(today), s.investments(today),
     s.transactions(from, to), s.purchasesBetween(from, to), monthInstallments(db, month),
+    s.recurrences(), monthlyOf(db, from, to),
   ])
-  return { month, balances, accounts, cards, invoices, piggies, investments, transactions, purchases, installments }
+  return { recurrences, monthly, month, balances, accounts, cards, invoices, piggies, investments, transactions, purchases, installments }
 }
 
 /**

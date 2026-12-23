@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useLife } from '../data/LifeProvider'
 import { CATEGORIES, invoiceDue, saveOnce, type MonthData } from '../data/money'
+import { createMonthly, type MonthlyPurchase } from '../data/monthly'
 import { moneyError, useMoney } from '../data/MoneyProvider'
 import { activeCreditCards, suggestInvoiceMonth } from '../raiz/financeiro/domain/card'
 import { cardLimitEstimate, splitInstallments } from '../raiz/financeiro/domain/cards'
@@ -24,9 +25,12 @@ const CONFIRM: LaunchKind[] = ['compra', 'fatura', 'guardar', 'resgatar', 'trans
 export const STATUS = [{ value: 'efetivado', label: 'Realizada' }, { value: 'pendente', label: 'Pendente' }] as const
 export type Status = (typeof STATUS)[number]['value']
 
+const PAYMENT = [{ value: 'vista', label: 'À vista' }, { value: 'parcelada', label: 'Parcelada' }, { value: 'mensal', label: 'Todo mês' }] as const
+type Payment = (typeof PAYMENT)[number]['value']
+
 type Entry = { tx: NewTransaction } | { purchase: NewPurchase }
 /** `before`: compra que completa a fatura, gravada antes do pagamento dela. */
-type Checked = { error: string } | { error: null; entry: Entry; before?: Entry; text: string; done: string }
+type Checked = { error: string } | { error: null; entry: Entry | { monthly: MonthlyPurchase }; before?: Entry; text: string; done: string }
 
 export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; data: MonthData; onClose(): void }) {
   const { today, say } = useLife()
@@ -43,7 +47,9 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
   const [toId, setTo] = useState('')
   const [cardId, setCard] = useState(start.cardId ?? cards[0]?.id ?? '')
   const [month, setMonth] = useState<string | null>(start.invoiceMonth ?? null)
-  const [parts, setParts] = useState('1')
+  const [payment, setPayment] = useState<Payment>('vista')
+  const [installments, setParts] = useState('2')
+  const parts = payment === 'parcelada' ? installments : '1'
   const [chosen, setChosen] = useState<Status | null>(null)
   // data futura já começa como pendente, até a pessoa escolher
   const status: Status = chosen ?? (date > today ? 'pendente' : 'efetivado')
@@ -104,7 +110,12 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
       case 'compra': {
         const n = Number(parts)
         if (!text.trim()) return no('Diga o que foi. Ex.: Fone de ouvido')
-        if (!Number.isInteger(n) || n < 1 || n > 48) return no('Use de 1 a 48 parcelas.')
+        if (payment === 'mensal') {
+          if (text.trim().length > 80) return no('Use uma descrição de até 80 letras.')
+          return { error: null, entry: { monthly: { cardId, description: text, category, amountCents: cents, firstDate: date } },
+            text: `${v} todo mês, no dia ${Number(date.slice(8))}, no ${card!.name}. ${date > today ? 'A 1ª cobrança entra' : date.slice(0, 7) < today.slice(0, 7) ? 'As cobranças desde essa data entram agora, a 1ª' : 'A 1ª cobrança entra agora,'} na fatura de ${monthName(buyMonth!)}, que vence em ${shortDate(bill!.due)}. Continua até você encerrar, em Contas.`, done: 'Compra mensal criada' }
+        }
+        if (!Number.isInteger(n) || n < 1 || n > 48 || (payment === 'parcelada' && n < 2)) return no('Use de 2 a 48 parcelas.')
         const split = splitInstallments(cents, n)
         if (!split.length) return no('Valor muito baixo para esse número de parcelas.')
         const left = cardLimitEstimate(card!, data.invoices).availableCents
@@ -137,7 +148,8 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
     setStep('gravando')
     try {
       if (checked.before) await saveOnce(money.service, beforeId, checked.before)
-      await saveOnce(money.service, id, checked.entry)
+      if ('monthly' in checked.entry) await createMonthly(money.service, money.db, checked.entry.monthly, today)
+      else await saveOnce(money.service, id, checked.entry)
       say(checked.done)
       onClose()
     } catch (err) {
@@ -157,29 +169,32 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
         <Tiles label="Tipo" hideLabel options={(Object.keys(LAUNCH) as LaunchKind[]).map((k) => ({ value: k, label: LAUNCH[k] }))} value={kind}
           onChange={edit((k: LaunchKind) => { setKind(k); setMonth(null); if (k === 'fatura') setCategory('Outros'); if (k === 'fatura' && !value && openInvoices[0]) setValue(centsToInput(openInvoices[0].openCents)) })} />
         {(kind === 'despesa' || kind === 'receita') && <Pills<Status> label="Situação" options={STATUS} value={status} onChange={edit(setChosen)} />}
+        {kind === 'compra' && <Pills<Payment> label="Pagamento" options={PAYMENT} value={payment} onChange={edit((v: Payment) => { setPayment(v); setMonth(null) })} />}
         <div className="two">
-          <label className="field">Valor<input className="input num" inputMode="decimal" value={value} onChange={(e) => edit(setValue)(e.target.value)} placeholder="0,00" autoComplete="off" /></label>
-          <DateField label={kind === 'compra' ? 'Data da compra' : status === 'pendente' && (kind === 'despesa' || kind === 'receita') ? (kind === 'despesa' ? 'Vence em' : 'Previsto para') : 'Data'} value={date} onChange={(v) => { edit(setDate)(v); if (kind === 'compra') setMonth(null) }} />
+          <label className="field">{kind === 'compra' && payment === 'mensal' ? 'Valor por mês' : 'Valor'}<input className="input num" inputMode="decimal" value={value} onChange={(e) => edit(setValue)(e.target.value)} placeholder="0,00" autoComplete="off" /></label>
+          <DateField label={kind === 'compra' ? (payment === 'mensal' ? 'Primeira cobrança' : 'Data da compra') : status === 'pendente' && (kind === 'despesa' || kind === 'receita') ? (kind === 'despesa' ? 'Vence em' : 'Previsto para') : 'Data'} value={date} onChange={(v) => { edit(setDate)(v); if (kind === 'compra') setMonth(null) }} />
           {(kind === 'despesa' || kind === 'receita' || kind === 'compra') && (
-            <label className="field" style={kind === 'compra' ? undefined : { gridColumn: '1 / -1' }}>Descrição<input className="input" value={text} onChange={(e) => edit(setText)(e.target.value)} maxLength={120}
-              placeholder={{ despesa: 'Mercado da semana', receita: 'Salário', compra: 'Fone de ouvido' }[kind]} /></label>
+            <label className="field" style={kind === 'compra' && payment === 'parcelada' ? undefined : { gridColumn: '1 / -1' }}>Descrição<input className="input" value={text} onChange={(e) => edit(setText)(e.target.value)} maxLength={120}
+              placeholder={{ despesa: 'Mercado da semana', receita: 'Salário', compra: payment === 'mensal' ? 'Streaming' : 'Fone de ouvido' }[kind]} /></label>
           )}
-          {kind === 'compra' && <label className="field">Parcelas<input className="input" type="number" inputMode="numeric" min={1} max={48} value={parts} onChange={(e) => edit(setParts)(e.target.value)} /></label>}
+          {kind === 'compra' && payment === 'parcelada' && <label className="field">Parcelas<input className="input" type="number" inputMode="numeric" min={2} max={48} value={installments} onChange={(e) => edit(setParts)(e.target.value)} /></label>}
         </div>
-        {(kind === 'compra' || kind === 'fatura') && cards.length > 0 && (
-          <Tiles label="Cartão" options={pick(cards)} value={cardId} onChange={edit((c: string) => {
+        {(kind === 'compra' || kind === 'fatura') && cards.length > 0 && (start.cardId && card
+          // aberto pelo cartão da conta: o cartão já está escolhido
+          ? <p className="muted">Cartão: <strong style={{ color: 'var(--text)' }}>{card.name}</strong></p>
+          : <Tiles label="Cartão" options={pick(cards)} value={cardId} onChange={edit((c: string) => {
             setCard(c); setMonth(null)
             const due = data.invoices.filter((i) => i.cardId === c && i.openCents > 0).sort((a, b) => a.month.localeCompare(b.month))[0]
             if (kind === 'fatura') setValue(due ? centsToInput(due.openCents) : '')
           })} />
         )}
-        {kind === 'compra' && suggested && (
-          <Tiles label="Fatura da 1ª parcela" value={buyMonth} onChange={edit(setMonth)}
+        {kind === 'compra' && suggested && payment !== 'mensal' && (
+          <Tiles label={payment === 'parcelada' ? 'Fatura da 1ª parcela' : 'Fatura'} value={buyMonth} onChange={edit(setMonth)}
             options={[0, 1, 2].map((i) => { const m = monthStart(addMonths(suggested, i)); return { value: m, label: `${monthName(m)}, vence ${shortDate(invoiceDue(card!.dueDay, m))}` } })} />
         )}
         {bill && (
           <dl className="bill" aria-label="Fatura desta compra">
-            <div><dt>Vencimento</dt><dd>{shortDate(bill.due)}</dd></div>
+            <div><dt>{payment === 'mensal' ? '1º vencimento' : 'Vencimento'}</dt><dd>{shortDate(bill.due)}</dd></div>
             <div><dt>{bill.part ? 'Esta compra na fatura' : 'Já na fatura'}</dt><dd>{formatCents(bill.part || bill.had)}</dd></div>
             {bill.part > 0 && <div><dt>Total da fatura</dt><dd>{formatCents(bill.had + bill.part)}</dd></div>}
           </dl>
@@ -188,7 +203,7 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
           <Tiles label="Fatura que vence em" value={payMonth} options={payMonths.map((m) => { const i = openInvoices.find((x) => x.month === m); return { value: m, label: i ? `${monthName(m)}, ${formatCents(i.openCents)}` : monthName(m) } })}
             onChange={edit((m: string) => { const i = openInvoices.find((x) => x.month === m); setMonth(m); if (i) setValue(centsToInput(i.openCents)) })} />
         )}
-        {(kind === 'guardar' || kind === 'resgatar') && piggies.length > 0 && <Tiles label="Reserva" options={pick(piggies)} value={piggyId} onChange={edit(setPiggy)} />}
+        {(kind === 'guardar' || kind === 'resgatar') && piggies.length > 0 && (start.piggyId && piggy ? <p className="muted">Reserva: <strong style={{ color: 'var(--text)' }}>{piggy.name}</strong></p> : <Tiles label="Reserva" options={pick(piggies)} value={piggyId} onChange={edit(setPiggy)} />)}
         {kind !== 'compra' && accounts.length > 0 && (lockedAccount
           ? <p className="muted">{fromLabel}: <strong>{name(lockedAccount)}</strong>. Esta reserva fica dentro dela.</p>
           : <Tiles label={fromLabel} options={pick(accounts)} value={accountId} onChange={edit(setAccount)} />)}

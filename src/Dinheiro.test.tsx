@@ -7,8 +7,9 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from './App'
 import { AuthProvider } from './auth/AuthProvider'
 import { invoiceDue, loadMonth, monthTotals, saveOnce, settle } from './data/money'
+import { createMonthly, postDue } from './data/monthly'
 import { addDays, monthTitle, shortDate, today as deviceToday } from './lib/dates'
-import { addMonths } from './raiz/financeiro/domain/dates'
+import { addMonths, lastDayOfMonth } from './raiz/financeiro/domain/dates'
 import { suggestInvoiceMonth } from './raiz/financeiro/domain/card'
 import { FinanceService } from './raiz/financeiro/service'
 import { addUser, createTestDb, RAIZ, TestClient } from './test/pgSupabase'
@@ -79,7 +80,7 @@ describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
 
     d = await launch(u, 'Compra no crédito')
     await u.type(d.getByLabelText('Valor'), '100'); await u.type(d.getByLabelText('Descrição'), 'Fone')
-    await u.clear(d.getByLabelText('Parcelas')); await u.type(d.getByLabelText('Parcelas'), '3')
+    await u.click(d.getByRole('radio', { name: 'Parcelada' })); await u.clear(d.getByLabelText('Parcelas')); await u.type(d.getByLabelText('Parcelas'), '3')
     await u.click(d.getByRole('radio', { name: 'Lazer' }))
     await u.click(d.getByRole('button', { name: 'Conferir' }))
     expect(text(d.getByText(/^Confira: /).textContent)).toContain('em 3 parcelas, a 1ª de R$ 33,34'); expect(text(d.getByText(/^Confira: /).textContent)).toContain('Sobra R$ 2.400,00 de limite')
@@ -269,6 +270,30 @@ describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
     const c = within(screen.getByRole('dialog', { name: /^Calendário/ })); expect(c.getByRole('heading')).toHaveTextContent('Dezembro de 2026')
     await u.keyboard('{ArrowRight}{ArrowDown}{Enter}'); expect(f).toHaveValue('31/12/26'); expect(screen.getAllByRole('dialog')).toHaveLength(1)
   }, 30_000)
+
+  it('compra todo mês: aberta pelo cartão, lança sozinha uma vez por mês e dá para encerrar', async () => {
+    const u = open('/financeiro/contas')
+    const box = within((await screen.findByRole('heading', { name: 'Banco do Brasil' })).closest('section')!)
+    await u.click(box.getByRole('button', { name: 'Nova compra' })); const d = within(screen.getByRole('dialog', { name: 'Novo lançamento' }))
+    expect(d.queryByRole('radiogroup', { name: 'Cartão' })).toBeNull(); expect(d.getByText('BB Visa')).toBeInTheDocument()
+    await u.click(d.getByRole('radio', { name: 'Todo mês' })); await u.type(d.getByLabelText('Valor por mês'), '39,90'); await u.type(d.getByLabelText('Descrição'), 'Streaming')
+    await u.click(d.getByRole('button', { name: 'Conferir' })); expect(text(d.getByText(/^Confira: /).textContent)).toContain('R$ 39,90 todo mês')
+    await u.click(d.getByRole('button', { name: 'Confirmar' })); await gone()
+    const of = async () => (await s.purchases(card)).filter((p) => p.description === 'Streaming')
+    expect(await of()).toHaveLength(1); expect(await postDue(s, a.asSupabase(), today)).toBe(0)
+    // reenvio não cria outra; dois meses depois, faltam só as duas novas, mesmo com dois aparelhos ao mesmo tempo
+    await createMonthly(s, a.asSupabase(), { cardId: card, description: 'Streaming', category: 'Lazer', amountCents: 3990, firstDate: today }, today)
+    expect((await s.recurrences()).filter((r) => r.description === 'Streaming')).toHaveLength(1)
+    const later = lastDayOfMonth(addMonths(month, 2))
+    await Promise.all([postDue(s, a.asSupabase(), later), postDue(s, a.asSupabase(), later)]); expect(await of()).toHaveLength(3)
+    // excluir a deste mês não deixa ela voltar
+    await u.click(screen.getByRole('link', { name: 'Lançamentos' })); await u.click(await screen.findByRole('button', { name: 'Excluir: Streaming' })); await u.click(screen.getByRole('button', { name: 'Confirmar exclusão: Streaming' }))
+    await waitFor(async () => expect(await of()).toHaveLength(2)); expect(await postDue(s, a.asSupabase(), later)).toBe(0)
+    await u.click(screen.getByRole('link', { name: 'Contas' })); await u.click(await screen.findByRole('button', { name: 'Encerrar: Streaming' })); await u.click(screen.getByRole('button', { name: 'Confirmar encerramento: Streaming' }))
+    await waitFor(() => expect(screen.queryByText('Todo mês neste cartão')).toBeNull())
+    expect(await postDue(s, a.asSupabase(), lastDayOfMonth(addMonths(month, 4)))).toBe(0); expect(await of()).toHaveLength(2)
+    for (const p of await of()) await s.deletePurchase(p.id)
+  }, 60_000)
 
   it('paga antes da data: passa a valer hoje', async () => {
     const id = crypto.randomUUID(); await s.createTransaction({ id, kind: 'despesa', accountId: bb, amountCents: 1000, occurredOn: addDays(today, 20), status: 'pendente', description: 'Adiantada' })

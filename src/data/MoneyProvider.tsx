@@ -1,6 +1,8 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useAuth } from '../auth/context'
+import { today } from '../lib/dates'
+import { postDue } from './monthly'
 import { FinanceError, FinanceService, UNKNOWN_FAILURE } from '../raiz/financeiro/service'
 
 /** Acesso ao Financeiro do Raiz. `null` na demonstração, que não tem conta. */
@@ -11,6 +13,15 @@ export const useMoney = () => use(MoneyContext)
 export function MoneyProvider({ children }: { children: ReactNode }) {
   const { client, mode } = useAuth()
   const value = useMemo(() => (mode === 'supabase' && client ? { service: new FinanceService(client), db: client } : null), [client, mode])
+  // compras mensais: lança o que venceu ao abrir e ao voltar para o app; sem conexão, tenta na próxima
+  useEffect(() => {
+    if (!value) return
+    const post = () => { if (document.visibilityState === 'visible') postDue(value.service, value.db, today()).catch(() => undefined) }
+    post()
+    document.addEventListener('visibilitychange', post)
+    window.addEventListener('online', post)
+    return () => { document.removeEventListener('visibilitychange', post); window.removeEventListener('online', post) }
+  }, [value])
   return <MoneyContext value={value}>{children}</MoneyContext>
 }
 
