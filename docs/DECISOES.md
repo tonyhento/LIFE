@@ -72,6 +72,8 @@
 - **Provisória:** compra "Todo mês" usa a recorrência do Raiz. Quando o dia chega, o LIFE lança a compra na fatura ao ser aberto (uma por mês, garantido pelo banco). Encerrar fica em Contas. Excluir um mês pula só aquele mês; excluir pelo Raiz sem pular faz a compra voltar.
 - **Definida (pedido do usuário):** botões de opção com cantos pouco arredondados e mais próximos.
 - **Definida (pedido do usuário):** em Outros dá para criar uma categoria. Ela existe enquanto algum lançamento a usa; não há cadastro separado.
+- **Definida:** compra feita em outro mês aparece em Lançamentos e no Resumo do mês em que cai na fatura, no dia do vencimento. A lista e o "Saiu" passam a falar do mesmo dinheiro.
+- **Definida (pedido do usuário):** conta negativa e fatura vencida em aberto aparecem em Atenção, no Resumo, e no Início. Sem problema, o quadro não aparece.
 
 ## Pendências
 

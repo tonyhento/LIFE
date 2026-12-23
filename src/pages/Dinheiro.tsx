@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { NavLink, useLocation, useNavigate, useParams } from 'react-router'
 import { useLife } from '../data/LifeProvider'
-import { CATEGORY_COLOR, invoiceDue, isOpen, loadMonth, monthTotals, nextMonths, settle, type MonthData } from '../data/money'
+import { CATEGORY_COLOR, invoiceDue, isOpen, loadMonth, moneyAlerts, monthTotals, nextMonths, settle, type MoneyAlerts, type MonthData } from '../data/money'
 import { deleteMonthly } from '../data/monthly'
 import { moneyError, useMoney, useMoneyData } from '../data/MoneyProvider'
 import { TX_LABEL, txSign, type Account, type PiggyBalance, type Purchase, type Recurrence, type Transaction } from '../data/moneyTypes'
@@ -71,7 +71,7 @@ export function Dinheiro() {
       {!data ? !error && <p className="muted" role="status">Buscando seus dados…</p>
         : data.accounts.every((a) => a.archived) && tab !== 'contas'
           ? <section className="card"><h2>Nenhuma conta cadastrada</h2><p className="muted" style={{ margin: '6px 0 14px' }}>Comece pela conta em que você recebe. Se ela tiver cartão de crédito, ele entra junto.</p><button type="button" className="btn" onClick={() => setAccount({ a: null })}>Criar a primeira conta</button></section>
-          : tab === '' ? <Resumo data={data} />
+          : tab === '' ? <Resumo data={data} open={setForm} />
             : tab === 'lancamentos' ? <Lancamentos data={data} />
               : tab === 'contas' ? <Contas data={data} open={setForm} edit={(a) => setAccount({ a })} />
                 : tab === 'reservas' ? <Reservas data={data} open={setForm} edit={(p) => setReserve({ p })} />
@@ -113,11 +113,30 @@ export function SpendList({ items }: { items: ReturnType<typeof monthTotals>['ca
   )
 }
 
-function Resumo({ data }: { data: MonthData }) {
+/** Conta no vermelho e fatura vencida. Sem nada disso, não ocupa lugar. */
+export function Alerts({ alerts: { negative, late }, pay }: { alerts: MoneyAlerts; pay?(i: MoneyAlerts['late'][number]): void }) {
+  if (!negative.length && !late.length) return null
+  const line = (key: string, text: string, sub: string, cents: number, action?: () => void) => (
+    <li className="row" key={key}><span className="grow">{text}<small>{sub}</small></span><span className="num" style={{ fontSize: 15, color: 'var(--erro)' }}>{formatCents(cents)}</span>
+      {action && <button type="button" className="btn" aria-label={`Pagar: ${text}`} onClick={action}>Pagar</button>}</li>
+  )
+  return (
+    <ul className="alerts" aria-label="Atenção">
+      {negative.map((b) => line(b.accountId, `${b.name} está negativo`, 'saldo de hoje', b.availableCents))}
+      {late.map((i) => line(`${i.cardId}${i.month}`, `Fatura ${i.cardName} vencida`, `venceu ${shortDate(i.dueDate)}, falta pagar`, i.openCents, pay && (() => pay(i))))}
+    </ul>
+  )
+}
+
+function Resumo({ data, open }: { data: MonthData; open(l: LaunchStart): void }) {
   const { today } = useLife()
   const t = monthTotals(data, today)
   const recent = useRows(data).filter((r) => r.date <= today).slice(0, 6)
+  const alerts = moneyAlerts(data.balances, data.invoices, today)
+  const pay = (i: MoneyAlerts['late'][number]) => { const c = data.cards.find((x) => x.id === i.cardId); open({ kind: 'fatura', cardId: i.cardId, accountId: c?.paymentAccountId ?? c?.accountId ?? undefined, invoiceMonth: i.month, value: centsToInput(i.openCents) }) }
   return (
+    <>
+      {(alerts.negative.length > 0 || alerts.late.length > 0) && <section className="card"><h2 className="dothead">Atenção</h2><Alerts alerts={alerts} pay={pay} /></section>}
       <div className="moneyhome">
         <section className="card">
           <h2 className="dothead">Para onde foi o dinheiro</h2>
@@ -134,6 +153,7 @@ function Resumo({ data }: { data: MonthData }) {
             ))}</ul>}
         </section>
       </div>
+    </>
   )
 }
 
@@ -145,8 +165,8 @@ const EMOJI: [RegExp, string][] = [
 const LABEL_EMOJI: Record<string, string> = { Mercado: '🛒', Transporte: '🚗', Casa: '🏠', Estudos: '📚', Saúde: '🩺', Lazer: '🎉', Receita: '💰', [TX_LABEL.transferencia]: '🔁', [TX_LABEL.pagamento_fatura]: '💳', [TX_LABEL.guardar]: '🐷', [TX_LABEL.resgatar]: '🐷', Crédito: '💳' }
 const moveEmoji = (title: string, label: string) => EMOJI.find(([re]) => re.test(title))?.[1] ?? LABEL_EMOJI[label] ?? '🧾'
 
-interface Line { id: string; date: string; title: string; detail: string; /** Só a categoria ou o tipo. */ label: string; value: string; income: boolean; tx?: Transaction; purchase?: Purchase }
-/** Lançamentos e compras no crédito do mês, cada um uma vez. */
+interface Line { id: string; date: string; title: string; detail: string; /** Só a categoria ou o tipo. */ label: string; value: string; income: boolean; tx?: Transaction; purchase?: Purchase; /** Excluir apaga esta compra. */ bought?: { id: string; monthly?: { recurrenceId: string; month: string } | null } }
+/** Lançamentos e compras no crédito do mês, e o que foi comprado antes e cai na fatura deste mês. */
 function useRows(data: MonthData): Line[] {
   const { today } = useLife()
   const account = (id: string | null) => data.accounts.find((a) => a.id === id)?.name ?? ''
@@ -163,11 +183,21 @@ function useRows(data: MonthData): Line[] {
     }
   })
   const buys = data.purchases.map((p): Line => ({
-    id: p.id, date: p.purchaseDate!, title: p.description, income: false, purchase: p, label: 'Crédito',
+    id: p.id, date: p.purchaseDate!, title: p.description, income: false, purchase: p, bought: { id: p.id, monthly: data.monthly.get(p.id) }, label: 'Crédito',
     value: formatCents(p.installments.reduce((a, i) => a + i.amountCents, 0)),
     detail: `Crédito, ${card(p.cardId)?.name ?? 'cartão'} · ${data.monthly.has(p.id) ? 'todo mês' : parcelsLabel(p)} · fatura ${monthsLabel(p.installments.map((i) => i.invoiceMonth))}${due(p)}`,
   }))
-  return [...txs, ...buys].sort((a, b) => b.date.localeCompare(a.date))
+  const here = new Set(data.purchases.map((p) => p.id))
+  // fica no dia do vencimento, que é quando pesa neste mês
+  const billed = data.installments.filter((i) => !here.has(i.purchaseId)).map((i): Line => {
+    const c = card(i.cardId)
+    const day = c?.dueDay ? invoiceDue(c.dueDay, data.month) : `${data.month}-01`
+    return {
+      id: `${i.purchaseId}#${i.number}`, date: day, title: i.title, income: false, label: 'Crédito', value: formatCents(i.cents), bought: i.total === 1 ? { id: i.purchaseId, monthly: i.monthly } : undefined,
+      detail: ['fatura vence nesse dia', c?.name, i.total > 1 && `parcela ${i.number} de ${i.total}`, i.monthly && 'todo mês', i.boughtOn && `compra de ${shortDate(i.boughtOn)}`].filter(Boolean).join(' · '),
+    }
+  })
+  return [...txs, ...buys, ...billed].sort((a, b) => b.date.localeCompare(a.date))
 }
 
 function Lancamentos({ data }: { data: MonthData }) {
@@ -200,8 +230,8 @@ function Lancamentos({ data }: { data: MonthData }) {
               <span className="num" style={{ fontSize: 15, color: r.income ? 'var(--verde)' : undefined }}>{r.value}</span>
               {editable && isOpen(editable, today) ? <button type="button" className="btn" disabled={busy} aria-label={`${editable.kind === 'despesa' ? 'Paguei' : 'Recebi'}: ${r.title}`} onClick={() => void run(editable.kind === 'despesa' ? 'Marcada como paga' : 'Marcada como recebida', () => settle(service, editable, today))}>{editable.kind === 'despesa' ? 'Paguei' : 'Recebi'}</button>
                 : r.tx?.status === 'pendente' && r.date <= today && <button type="button" className="btn quiet" disabled={busy} onClick={() => void run('Efetivado', () => service.setTransactionStatus(r.id, 'efetivado'))}>Efetivar</button>}
-              <button type="button" className={ask === r.id ? 'btn danger' : 'btn quiet'} disabled={busy} aria-label={`${ask === r.id ? 'Confirmar exclusão' : 'Excluir'}: ${r.title}`} onBlur={() => setAsk((a) => (a === r.id ? null : a))}
-                onClick={() => (ask === r.id ? void run('Lançamento excluído', () => (r.purchase ? (data.monthly.has(r.id) ? deleteMonthly(service, r.id, data.monthly.get(r.id)!) : service.deletePurchase(r.id)) : service.deleteTransaction(r.id))) : setAsk(r.id))}>{ask === r.id ? 'Confirmar' : 'Excluir'}</button>
+              {(r.tx || r.bought) && <button type="button" className={ask === r.id ? 'btn danger' : 'btn quiet'} disabled={busy} aria-label={`${ask === r.id ? 'Confirmar exclusão' : 'Excluir'}: ${r.title}`} onBlur={() => setAsk((a) => (a === r.id ? null : a))}
+                onClick={() => (ask === r.id ? void run('Lançamento excluído', () => (r.bought ? (r.bought.monthly ? deleteMonthly(service, r.bought.id, r.bought.monthly) : service.deletePurchase(r.bought.id)) : service.deleteTransaction(r.id))) : setAsk(r.id))}>{ask === r.id ? 'Confirmar' : 'Excluir'}</button>}
             </li>
           )
         })}
@@ -264,7 +294,7 @@ function Contas({ data, open, edit }: { data: MonthData; open(l: LaunchStart): v
         const due = card && data.invoices.filter((i) => i.cardId === card.id && i.openCents > 0).sort((x, y) => x.month.localeCompare(y.month))[0]
         return (
           <section className="card stack" style={{ gap: 16 }} key={b.accountId}>
-            <div><div className="cardhead"><h2>{b.name}</h2><button type="button" className="btn quiet" aria-label={`Editar ${b.name}`} onClick={() => edit(data.accounts.find((a) => a.id === b.accountId)!)}>Editar</button></div><p className="num" style={{ fontSize: 28, marginTop: 6 }}>{formatCents(b.availableCents)}</p>
+            <div><div className="cardhead"><h2>{b.name}</h2><button type="button" className="btn quiet" aria-label={`Editar ${b.name}`} onClick={() => edit(data.accounts.find((a) => a.id === b.accountId)!)}>Editar</button></div><p className="num" style={{ fontSize: 28, marginTop: 6, color: b.availableCents < 0 ? 'var(--erro)' : undefined }}>{formatCents(b.availableCents)}</p>
               <p className="muted">{b.reservedCents > 0 && `${formatCents(b.reservedCents)} guardados nela. `}Entrou {formatCents(flow.inCents)} e saiu {formatCents(flow.outCents)} em {monthName(data.month)}</p></div>
             {card && limit ? (
               <>

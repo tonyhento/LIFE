@@ -1,5 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { addMonths, lastDayOfMonth, monthKey, monthStart } from '../raiz/financeiro/domain/dates'
+import { overdueInvoices } from '../raiz/financeiro/domain/invoices'
 import { type Account, type AccountBalance, type Card, type Invoice, type InvestmentPosition, type PiggyBalance, type Purchase, type Recurrence, type Transaction } from './moneyTypes'
 import { FinanceError, type FinanceService, type NewPurchase, type NewTransaction } from '../raiz/financeiro/service'
 
@@ -7,6 +8,11 @@ import { FinanceError, type FinanceService, type NewPurchase, type NewTransactio
 export const CATEGORIES = ['Mercado', 'Transporte', 'Casa', 'Estudos', 'Saúde', 'Lazer', 'Outros'] as const
 export const CATEGORY_COLOR: Record<string, string> = {
   Mercado: 'var(--verde)', Transporte: 'var(--sol)', Casa: 'var(--mar)', Estudos: 'var(--lilas)', Saúde: 'var(--agua)', Lazer: 'var(--rosa)',
+}
+
+export interface BilledPart {
+  cents: number; category: string; purchaseId: string; title: string; cardId: string; boughtOn: string | null; number: number; total: number
+  monthly: { recurrenceId: string; month: string } | null
 }
 
 export interface MonthData {
@@ -20,8 +26,8 @@ export interface MonthData {
   investments: InvestmentPosition[]
   transactions: Transaction[]
   purchases: Purchase[]
-  /** Categoria de cada parcela que cai na fatura deste mês. */
-  installments: { cents: number; category: string }[]
+  /** O que cai na fatura deste mês, mesmo comprado em outro. */
+  installments: BilledPart[]
   /** Categorias que a pessoa criou, na ordem alfabética. */
   ownCategories: string[]
   /** Todas, inclusive encerradas. */
@@ -30,20 +36,28 @@ export interface MonthData {
   monthly: Map<string, { recurrenceId: string; month: string }>
 }
 
-/** Parcelas da fatura do mês com a categoria da compra. */
+/** Parcelas da fatura do mês com os dados da compra de cada uma. */
 async function monthInstallments(db: SupabaseClient, month: string): Promise<MonthData['installments']> {
   const fail = () => { throw new FinanceError('Não foi possível carregar as parcelas do mês.') }
-  const parts = await db.from('fin_installments').select('amount_cents, purchase_id').eq('invoice_month', monthStart(month))
+  const parts = await db.from('fin_installments').select('amount_cents, purchase_id, number, installments_total').eq('invoice_month', monthStart(month))
   if (parts.error) return fail()
-  const rows = parts.data as { amount_cents: number; purchase_id: string }[]
+  const rows = parts.data as { amount_cents: number; purchase_id: string; number: number; installments_total: number }[]
   const ids = [...new Set(rows.map((r) => r.purchase_id))]
-  const categories = new Map<string, string | null>()
+  type Bought = { id: string; category: string | null; description: string; purchase_date: string | null; card_id: string; recurrence_id: string | null; recurrence_month: string | null }
+  const bought = new Map<string, Bought>()
   for (let i = 0; i < ids.length; i += 100) {
-    const r = await db.from('fin_card_purchases').select('id, category').in('id', ids.slice(i, i + 100))
+    const r = await db.from('fin_card_purchases').select('id, category, description, purchase_date, card_id, recurrence_id, recurrence_month').in('id', ids.slice(i, i + 100))
     if (r.error) return fail()
-    for (const p of r.data as { id: string; category: string | null }[]) categories.set(p.id, p.category)
+    for (const p of r.data as Bought[]) bought.set(p.id, p)
   }
-  return rows.map((r) => ({ cents: Number(r.amount_cents), category: categories.get(r.purchase_id) || 'Outros' }))
+  return rows.map((r) => {
+    const p = bought.get(r.purchase_id)
+    return {
+      cents: Number(r.amount_cents), category: p?.category || 'Outros', purchaseId: r.purchase_id, title: p?.description ?? 'Compra no crédito', cardId: p?.card_id ?? '',
+      boughtOn: p?.purchase_date ? String(p.purchase_date).slice(0, 10) : null, number: Number(r.number), total: Number(r.installments_total),
+      monthly: p?.recurrence_id ? { recurrenceId: p.recurrence_id, month: monthStart(String(p.recurrence_month)) } : null,
+    }
+  })
 }
 
 const norm = (c: string) => c.trim().replace(/\s+/g, ' ')
@@ -101,10 +115,16 @@ export function monthTotals(d: Pick<MonthData, 'transactions' | 'installments'>,
 }
 
 /** Só entrou, saiu e sobrou do mês atual, para o Início. */
+/** O que não pode passar despercebido: conta no vermelho e fatura vencida em aberto. */
+export function moneyAlerts(balances: AccountBalance[], invoices: Invoice[], today: string) {
+  return { negative: balances.filter((b) => !b.archived && b.availableCents < 0), late: overdueInvoices(invoices, today) }
+}
+export type MoneyAlerts = ReturnType<typeof moneyAlerts>
+
 export async function loadTotals(s: FinanceService, db: SupabaseClient, today: string) {
   const month = monthKey(today)
-  const [transactions, installments] = await Promise.all([s.transactions(monthStart(month), lastDayOfMonth(month)), monthInstallments(db, month)])
-  return monthTotals({ transactions, installments }, today)
+  const [transactions, installments, balances, invoices] = await Promise.all([s.transactions(monthStart(month), lastDayOfMonth(month)), monthInstallments(db, month), s.balances(today), s.allInvoices()])
+  return { ...monthTotals({ transactions, installments }, today), alerts: moneyAlerts(balances, invoices, today) }
 }
 
 /** Dia em que vence a fatura do mês informado (dia 31 vira o último dia do mês). */

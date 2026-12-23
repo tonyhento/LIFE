@@ -16,7 +16,7 @@ import { Nights } from '../ui/Nights'
 import { Bar, Icon, Ring } from '../ui/kit'
 import { useDialogs } from '../ui/useDialogs'
 import { Cups, liters } from '../ui/Water'
-import { SpendList, Totals } from './Dinheiro'
+import { Alerts, SpendList, Totals } from './Dinheiro'
 import { Header } from './Header'
 import { pageText } from './Leituras'
 
@@ -117,7 +117,7 @@ function MoneyCard() {
   return (
     <section className="card">
       <div className="cardhead"><h2 className="dothead">Financeiro de {monthName(today)}</h2><Link className="btn quiet" to="/financeiro">Ver tudo</Link></div>
-      {data ? <><Totals t={data} /><SpendList items={data.categories.slice(0, 5)} /></> : <p className="muted" role="status">{error ? 'Sem conexão com o banco agora.' : 'Buscando…'}</p>}
+      {data ? <><Alerts alerts={data.alerts} /><Totals t={data} /><SpendList items={data.categories.slice(0, 5)} /></> : <p className="muted" role="status">{error ? 'Sem conexão com o banco agora.' : 'Buscando…'}</p>}
     </section>
   )
 }

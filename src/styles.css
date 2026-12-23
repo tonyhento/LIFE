@@ -311,3 +311,5 @@ dialog.focus { width: 100vw; height: 100dvh; max-width: none; max-height: none; 
 .iconbtn { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; }
 .iconbtn:hover { background: var(--raise); }
 @media (max-width: 899px) { .monthpick { margin-top: -6px; } }
+.alerts .row:first-child { border-top: 0; }
+.dothead + .alerts, .cardhead + .alerts { margin-top: 6px; }

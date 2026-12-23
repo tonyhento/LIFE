@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from './App'
 import { AuthProvider } from './auth/AuthProvider'
-import { categoryNamed, invoiceDue, loadMonth, monthTotals, saveOnce, settle } from './data/money'
+import { categoryNamed, invoiceDue, loadMonth, moneyAlerts, monthTotals, saveOnce, settle } from './data/money'
 import { createMonthly, postDue } from './data/monthly'
 import { addDays, monthTitle, shortDate, today as deviceToday } from './lib/dates'
 import { addMonths, lastDayOfMonth } from './raiz/financeiro/domain/dates'
@@ -309,6 +309,28 @@ describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
     await createMonthly(s, a.asSupabase(), { cardId: card, description: 'Plano', category: 'Assinaturas', amountCents: 11000, firstDate: addDays(today, 28) }, today)
     expect((await loadMonth(s, a.asSupabase(), month, today)).ownCategories).toEqual(['Assinaturas'])
     await s.setRecurrenceArchived((await s.recurrences()).find((r) => r.description === 'Plano')!.id, true)
+  }, 30_000)
+
+  it('compra de outro mês aparece no mês da fatura; saldo negativo e fatura vencida avisam', async () => {
+    const id = await s.createAccount({ name: 'Santander', bank: 'Santander', initialBalanceCents: -10817, referenceDate: addDays(today, -60) })
+    await s.createCard({ name: 'Santander', bank: 'Santander', accountId: id, hasCredit: true, closingDay: 1, dueDay: 2, paymentAccountId: id, limitCents: null })
+    const c = (await s.cards()).find((x) => x.accountId === id)!
+    const buy = crypto.randomUUID(); const before = addMonths(month, -1)
+    await s.registerPurchase({ id: buy, cardId: c.id, description: 'Fatura antiga', category: 'Lazer', installmentsTotal: 1, totalCents: 26000, purchaseDate: `${before}-10`, firstInvoiceMonth: `${before}-01` })
+    // em vez do relógio: a fatura do mês passado está sempre vencida
+    const past = await loadMonth(s, a.asSupabase(), month, today)
+    expect(moneyAlerts(past.balances, past.invoices, today)).toMatchObject({ negative: [{ name: 'Santander', availableCents: -10817 }], late: [{ cardName: 'Santander', openCents: 26000 }] })
+    await s.deletePurchase(buy)
+    await s.registerPurchase({ cardId: c.id, description: 'Fatura Santander', category: 'Lazer', installmentsTotal: 1, totalCents: 26000, purchaseDate: `${before}-10`, firstInvoiceMonth: `${month}-01` })
+    const u = open('/financeiro')
+    expect(await screen.findByText('Santander está negativo')).toBeInTheDocument()
+    await u.click(screen.getByRole('link', { name: 'Lançamentos' }))
+    const row = (await screen.findByText('Fatura Santander')).closest('li')!; expect(row).toHaveTextContent(`compra de ${shortDate(`${before}-10`)}`)
+    // a lista e o Saiu falam do mesmo dinheiro
+    const d = await loadMonth(s, a.asSupabase(), month, today); expect(d.installments.find((i) => i.title === 'Fatura Santander')?.cents).toBe(26000)
+    await u.click(within(row).getByRole('button', { name: 'Excluir: Fatura Santander' })); await u.click(within(row).getByRole('button', { name: /^Confirmar/ }))
+    await waitFor(() => expect(screen.queryByText('Fatura Santander')).toBeNull())
+    await s.setAccountArchived(id, true)
   }, 30_000)
 
   it('paga antes da data: passa a valer hoje', async () => {
