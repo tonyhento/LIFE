@@ -3,7 +3,7 @@ import { NavLink, useLocation, useNavigate, useParams } from 'react-router'
 import { useLife } from '../data/LifeProvider'
 import { CATEGORY_COLOR, loadMonth, monthTotals, nextMonths, type MonthData } from '../data/money'
 import { moneyError, useMoney, useMoneyData } from '../data/MoneyProvider'
-import { TX_LABEL, txSign, type Purchase, type Transaction } from '../data/moneyTypes'
+import { TX_LABEL, txSign, type Account, type PiggyBalance, type Purchase, type Transaction } from '../data/moneyTypes'
 import { addDays, monthName, shortDate } from '../lib/dates'
 import { accountCreditCard } from '../raiz/financeiro/domain/card'
 import { accountFlows, cardLimitEstimate, monthsLabel, parcelsLabel } from '../raiz/financeiro/domain/cards'
@@ -12,6 +12,7 @@ import { isOverdue } from '../raiz/financeiro/domain/invoices'
 import { centsToInput, formatCents, parseMoney } from '../raiz/financeiro/domain/money'
 import { Bar, Dialog, Icon, Ring } from '../ui/kit'
 import { LAUNCH, LaunchDialog, type LaunchKind, type LaunchStart } from '../ui/LaunchDialog'
+import { AccountDialog, MonthDialog, ReserveDialog } from '../ui/MoneyDialogs'
 import { usePageMenu } from '../ui/PageMenu'
 import { Header } from './Header'
 
@@ -31,44 +32,51 @@ export function Dinheiro() {
   const [month, setMonth] = useState(monthKey(today))
   const { data, error, reload } = useMoneyData(`${month}|${today}`, ({ service, db }) => loadMonth(service, db, month, today))
   const [form, setForm] = useState<LaunchStart | null>(null)
+  const [account, setAccount] = useState<{ a: Account | null } | null>(null)
+  const [reserve, setReserve] = useState<{ p: PiggyBalance | null } | null>(null)
   // "mercado 45,90" no campo Anotar abre o formulário já preenchido
   const launch = form ?? state?.launch ?? null
   const close = () => { setForm(null); if (state?.launch) void navigate(pathname, { replace: true, state: null }) }
 
   usePageMenu(!money ? null : {
-    title: 'Dinheiro',
-    actions: (Object.keys(LAUNCH) as LaunchKind[]).map((kind) => ({ label: LAUNCH[kind], run: () => setForm({ kind }) })),
-    sections: SECTIONS.map((t) => ({ label: TABS[t], to: t ? `/dinheiro/${t}` : '/dinheiro', current: t === tab })),
+    title: 'Financeiro',
+    actions: tab === 'contas' ? [{ label: 'Nova conta', run: () => setAccount({ a: null }) }] : tab === 'reservas' ? [{ label: 'Nova reserva', run: () => setReserve({ p: null }) }] : tab === 'projecao' ? []
+      : (Object.keys(LAUNCH) as LaunchKind[]).map((kind) => ({ label: LAUNCH[kind], run: () => setForm({ kind }) })),
+    sections: SECTIONS.map((t) => ({ label: TABS[t], to: t ? `/financeiro/${t}` : '/financeiro', current: t === tab })),
   })
 
   if (!money) {
     return (
-      <><Header title="Dinheiro" />
-        <section className="card"><h2>O Dinheiro usa o Financeiro do Raiz</h2><p className="muted" style={{ marginTop: 6 }}>Entre com a sua conta para ver saldos e lançar. A demonstração não tem banco de dados.</p></section></>
+      <><Header title="Financeiro" />
+        <section className="card"><h2>O Financeiro usa os dados do Raiz</h2><p className="muted" style={{ marginTop: 6 }}>Entre com a sua conta para ver saldos e lançar. A demonstração não tem banco de dados.</p></section></>
     )
   }
   return (
     <>
-      <Header title="Dinheiro" sub={<>
+      <Header title="Financeiro" sub={<>
         {tab && <span className="phone">{TABS[tab]} · </span>}
         {tab === 'reservas' ? 'Posição de hoje' : tab === 'projecao' ? 'Próximos seis meses' : <MonthPicker month={month} today={today} onChange={setMonth} />}
       </>} />
       {/* no celular, as seções e o Lançar ficam no botão + */}
       <div className="moneytabs">
-        <nav aria-label="Seções do Dinheiro">
-          {SECTIONS.map((t) => <NavLink key={t} end to={t ? `/dinheiro/${t}` : '/dinheiro'}>{TABS[t]}</NavLink>)}
+        <nav aria-label="Seções do Financeiro">
+          {SECTIONS.map((t) => <NavLink key={t} end to={t ? `/financeiro/${t}` : '/financeiro'}>{TABS[t]}</NavLink>)}
         </nav>
-        <button type="button" className="btn pri" disabled={!data} aria-label="Novo lançamento" onClick={() => setForm({ kind: 'despesa' })}><Icon name="mais" />&nbsp;Lançar</button>
+        {tab === 'contas' ? <button type="button" className="btn pri" disabled={!data} onClick={() => setAccount({ a: null })}><Icon name="mais" />&nbsp;Nova conta</button>
+          : tab === 'reservas' ? <button type="button" className="btn pri" disabled={!data} onClick={() => setReserve({ p: null })}><Icon name="mais" />&nbsp;Nova reserva</button>
+            : tab !== 'projecao' && <button type="button" className="btn pri" disabled={!data} aria-label="Novo lançamento" onClick={() => setForm({ kind: 'despesa' })}><Icon name="mais" />&nbsp;Lançar</button>}
       </div>
       {error && <div className="notice" role="alert"><p>{error}</p><button type="button" className="btn" onClick={reload}>Tentar de novo</button></div>}
       {!data ? !error && <p className="muted" role="status">Buscando seus dados…</p>
-        : data.accounts.every((a) => a.archived)
-          ? <section className="card"><h2>Nenhuma conta cadastrada</h2><p className="muted" style={{ marginTop: 6 }}>Cadastre contas, cartões e cofrinhos no Raiz, em Financeiro. Eles aparecem aqui na hora.</p></section>
+        : data.accounts.every((a) => a.archived) && tab !== 'contas'
+          ? <section className="card"><h2>Nenhuma conta cadastrada</h2><p className="muted" style={{ margin: '6px 0 14px' }}>Comece pela conta em que você recebe. Se ela tiver cartão de crédito, ele entra junto.</p><button type="button" className="btn" onClick={() => setAccount({ a: null })}>Criar a primeira conta</button></section>
           : tab === '' ? <Resumo data={data} />
             : tab === 'lancamentos' ? <Lancamentos data={data} />
-              : tab === 'contas' ? <Contas data={data} open={setForm} />
-                : tab === 'reservas' ? <Reservas data={data} open={setForm} />
+              : tab === 'contas' ? <Contas data={data} open={setForm} edit={(a) => setAccount({ a })} />
+                : tab === 'reservas' ? <Reservas data={data} open={setForm} edit={(p) => setReserve({ p })} />
                   : <Projecao />}
+      {account && data && <AccountDialog account={account.a} card={account.a && accountCreditCard(data.cards, account.a.id)} onClose={() => setAccount(null)} />}
+      {reserve && data && <ReserveDialog piggy={reserve.p} accounts={data.accounts} onClose={() => setReserve(null)} />}
       {launch && data && <LaunchDialog start={launch} data={data} onClose={close} />}
     </>
   )
@@ -115,7 +123,7 @@ function Resumo({ data }: { data: MonthData }) {
           <SpendList items={t.categories} />
         </section>
         <section className="card">
-          <div className="cardhead"><h2 className="dothead">Últimas movimentações</h2><NavLink className="btn quiet" to="/dinheiro/lancamentos">Ver todas</NavLink></div>
+          <div className="cardhead"><h2 className="dothead">Últimas movimentações</h2><NavLink className="btn quiet" to="/financeiro/lancamentos">Ver todas</NavLink></div>
           {recent.length === 0 ? <p className="muted">Nada lançado neste mês.</p>
             : <ul>{recent.map((r) => (
               <li className="row move" key={r.id}><span className="emoji" aria-hidden="true">{moveEmoji(r.title, r.label)}</span>
@@ -228,9 +236,15 @@ function EditDialog({ tx, onClose }: { tx: Transaction; onClose(): void }) {
   )
 }
 
-function Contas({ data, open }: { data: MonthData; open(l: LaunchStart): void }) {
-  const { today } = useLife()
+function Contas({ data, open, edit }: { data: MonthData; open(l: LaunchStart): void; edit(a: Account): void }) {
+  const { today, say } = useLife()
+  const { service } = useMoney()!
+  const [error, setError] = useState('')
+  const archived = data.accounts.filter((a) => a.archived)
+  const back = async (a: Account) => { try { await service.setAccountArchived(a.id, false); say('Conta de volta à lista') } catch (e) { setError(moneyError(e)) } }
   return (
+    <>
+    {data.balances.every((b) => b.archived) && <section className="card"><h2>Nenhuma conta na lista</h2><p className="muted" style={{ marginTop: 6 }}>Crie a primeira em Nova conta.</p></section>}
     <div className="half">
       {data.balances.filter((b) => !b.archived).map((b) => {
         const flow = accountFlows(b.accountId, data.transactions, data.piggies, today, b.referenceDate)
@@ -239,7 +253,7 @@ function Contas({ data, open }: { data: MonthData; open(l: LaunchStart): void })
         const due = card && data.invoices.filter((i) => i.cardId === card.id && i.openCents > 0).sort((x, y) => x.month.localeCompare(y.month))[0]
         return (
           <section className="card stack" style={{ gap: 16 }} key={b.accountId}>
-            <div><h2>{b.name}</h2><p className="num" style={{ fontSize: 28, marginTop: 6 }}>{formatCents(b.availableCents)}</p>
+            <div><div className="cardhead"><h2>{b.name}</h2><button type="button" className="btn quiet" aria-label={`Editar ${b.name}`} onClick={() => edit(data.accounts.find((a) => a.id === b.accountId)!)}>Editar</button></div><p className="num" style={{ fontSize: 28, marginTop: 6 }}>{formatCents(b.availableCents)}</p>
               <p className="muted">{b.reservedCents > 0 && `${formatCents(b.reservedCents)} guardados nela. `}Entrou {formatCents(flow.inCents)} e saiu {formatCents(flow.outCents)} em {monthName(data.month)}</p></div>
             {card && limit ? (
               <>
@@ -251,7 +265,7 @@ function Contas({ data, open }: { data: MonthData; open(l: LaunchStart): void })
                 </div>
                 <div className="pairbtn">
                   <button type="button" className="btn" onClick={() => open({ kind: 'compra', cardId: card.id })}>Nova compra</button>
-                  {due && <button type="button" className="btn" onClick={() => open({ kind: 'fatura', cardId: card.id, accountId: card.paymentAccountId ?? b.accountId, invoiceMonth: due.month, value: centsToInput(due.openCents) })}>Pagar fatura</button>}
+                  <button type="button" className="btn" onClick={() => open({ kind: 'fatura', cardId: card.id, accountId: card.paymentAccountId ?? b.accountId, ...(due ? { invoiceMonth: due.month, value: centsToInput(due.openCents) } : {}) })}>Pagar fatura</button>
                 </div>
               </>
             ) : <p className="muted" style={{ borderTop: '1px solid var(--line)', paddingTop: 16 }}>Sem cartão de crédito. Compra no débito é uma despesa desta conta.</p>}
@@ -259,21 +273,24 @@ function Contas({ data, open }: { data: MonthData; open(l: LaunchStart): void })
         )
       })}
     </div>
+    {archived.length > 0 && <section className="card"><h2>Arquivadas</h2>{error && <p className="error" role="alert">{error}</p>}
+      <ul style={{ marginTop: 6 }}>{archived.map((a) => <li className="row" key={a.id}><span className="grow">{a.name}</span><button type="button" className="btn quiet" onClick={() => void back(a)}>Reativar</button></li>)}</ul></section>}
+    </>
   )
 }
 
-function Reservas({ data, open }: { data: MonthData; open(l: LaunchStart): void }) {
+function Reservas({ data, open, edit }: { data: MonthData; open(l: LaunchStart): void; edit(p: PiggyBalance): void }) {
   const piggies = data.piggies.filter((p) => !p.archived)
   const investments = data.investments.filter((i) => !i.archived)
   return (
     <>
-      {piggies.length === 0 && <section className="card"><h2>Nenhum cofrinho</h2><p className="muted" style={{ marginTop: 6 }}>Crie seus cofrinhos no Raiz, em Financeiro, Reservas.</p></section>}
+      {piggies.length === 0 && <section className="card"><h2>Nenhuma reserva</h2><p className="muted" style={{ marginTop: 6 }}>Crie a primeira em Nova reserva. Pode ter meta, prazo e quanto guardar por mês.</p></section>}
       <div className="half">
         {piggies.map((p) => (
           <section className="card stack" style={{ gap: 18 }} key={p.id}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 18 }}>
               {p.goalCents ? <Ring ratio={p.balanceCents / p.goalCents} color="var(--mar)" size={104} font={22} /> : null}
-              <div><h2>{p.name}</h2><p className="num" style={{ fontSize: 23, marginTop: 6 }}>{formatCents(p.balanceCents)}</p>
+              <div style={{ flex: '1 1 160px', minWidth: 0 }}><div className="cardhead"><h2>{p.name}</h2><button type="button" className="btn quiet" aria-label={`Editar ${p.name}`} onClick={() => edit(p)}>Editar</button></div><p className="num" style={{ fontSize: 23, marginTop: 6 }}>{formatCents(p.balanceCents)}</p>
                 <p className="muted">{p.goalCents ? `de ${formatCents(p.goalCents)}${p.goalDate ? ` até ${monthName(p.goalDate)}` : ''}` : 'sem meta definida'}</p></div>
             </div>
             <div className="pairbtn"><button type="button" className="btn" onClick={() => open({ kind: 'guardar', piggyId: p.id })}>Guardar</button><button type="button" className="btn" onClick={() => open({ kind: 'resgatar', piggyId: p.id })}>Resgatar</button></div>
@@ -292,15 +309,18 @@ function Reservas({ data, open }: { data: MonthData; open(l: LaunchStart): void 
 function Projecao() {
   const { today } = useLife()
   const { data, error } = useMoneyData(`projecao|${today}`, ({ service }) => nextMonths(service, today))
+  const [open, setOpen] = useState<string | null>(null)
   if (!data) return <p className="muted" role="status">{error ?? 'Calculando…'}</p>
+  const shown = data.months.find((m) => m.month === open)
   return (
     <section className="card">
       <h2>Próximos meses</h2>
-      <p className="muted" style={{ margin: '6px 0 14px', maxWidth: '62ch' }}>Receitas e contas que se repetem, faturas com as parcelas de cada mês e o que você planejou guardar. As contas fixas são cadastradas no Raiz, em Projeção. Valores em reais.</p>
-      <table className="table">
+      <p className="muted" style={{ margin: '6px 0 14px', maxWidth: '62ch' }}>Receitas e contas que se repetem, faturas com as parcelas de cada mês e o que você planejou guardar. As contas fixas são cadastradas no Raiz, em Projeção. Toque num mês para ver de onde vem cada valor, em reais.</p>
+      <table className="table tap">
         <thead><tr><th scope="col">Mês</th><th scope="col">Entra</th><th scope="col">A pagar</th><th scope="col">Sobra</th></tr></thead>
-        <tbody>{data.map((m) => <tr key={m.month}><th scope="row">{formatMonth(m.month)}</th><td>{plain(m.incomeCents)}</td><td>{plain(m.commitmentsCents)}</td><td style={{ color: m.surplusAfterCents < 0 ? 'var(--rosa)' : undefined }}>{plain(m.surplusAfterCents)}</td></tr>)}</tbody>
+        <tbody>{data.months.map((m) => <tr key={m.month} onClick={() => setOpen(m.month)}><th scope="row"><button type="button" aria-label={`Ver ${formatMonth(m.month)}`}>{formatMonth(m.month)}</button></th><td>{plain(m.incomeCents)}</td><td>{plain(m.commitmentsCents)}</td><td style={{ color: m.surplusAfterCents < 0 ? 'var(--rosa)' : undefined }}>{plain(m.surplusAfterCents)}</td></tr>)}</tbody>
       </table>
+      {shown && <MonthDialog month={shown} items={data.items} onClose={() => setOpen(null)} />}
     </section>
   )
 }

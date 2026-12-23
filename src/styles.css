@@ -284,3 +284,8 @@ dialog.focus { width: 100vw; height: 100dvh; max-width: none; max-height: none; 
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 @media (max-width: 359px) { .row .tag { display: none; } }
+.tap tbody tr { cursor: pointer; }
+.tap tbody tr:hover { background: var(--raise); }
+.tap th button { min-height: 44px; font-weight: 600; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 4px; }
+.inside { margin: -4px 0 8px; padding: 0 0 0 14px; border-left: 2px solid var(--line); font-size: 14px; color: var(--muted); }
+.inside li { display: flex; justify-content: space-between; gap: 12px; padding: 4px 0; }

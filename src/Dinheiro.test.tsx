@@ -55,7 +55,7 @@ describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
   }
 
   it('lança pela tela os sete tipos, com conferência nos que movem dinheiro', async () => {
-    const u = open('/dinheiro')
+    const u = open('/financeiro')
     let d = await launch(u, 'Receita')
     await u.type(d.getByLabelText('Valor'), '2.000,00'); await u.type(d.getByLabelText('Descrição'), 'Salário')
     await u.click(d.getByRole('button', { name: 'Salvar lançamento' }))
@@ -130,7 +130,7 @@ describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
   })
 
   it('Lançamentos: editar e excluir pedem o que o Raiz pede', async () => {
-    const u = open('/dinheiro/lancamentos')
+    const u = open('/financeiro/lancamentos')
     await u.click(await screen.findByRole('button', { name: 'Editar Feira' }))
     const v = screen.getByLabelText('Valor'); await u.clear(v); await u.type(v, '50'); await u.click(screen.getByRole('button', { name: 'Salvar' }))
     await waitFor(async () => expect((await s.transactions(today, today)).find((t) => t.description === 'Feira')?.amountCents).toBe(5000))
@@ -142,16 +142,17 @@ describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
   }, 30_000)
 
   it('Contas, Reservas e Projeção mostram os mesmos números; anotar abre o lançamento pronto', async () => {
-    const u = open('/dinheiro/contas')
+    const u = open('/financeiro/contas')
     expect(await screen.findByText(/^Limite usado/)).toBeInTheDocument(); expect(text(document.body.textContent)).toContain('R$ 66,66 de R$ 2.500,00')
     await u.click(screen.getByRole('link', { name: 'Reservas' })); expect(await screen.findByRole('heading', { name: 'Emergência' })).toBeInTheDocument(); expect(screen.getByText('20%')).toBeInTheDocument()
     await u.click(screen.getByRole('link', { name: 'Projeção' })); expect(await screen.findByRole('table')).toBeInTheDocument(); expect(screen.getAllByRole('row')).toHaveLength(7)
     // o Dinheiro não tem o campo Anotar; ele continua no botão + do celular
     expect(screen.queryByRole('textbox', { name: 'Anotar' })).toBeNull(); await u.click(screen.getByRole('button', { name: 'Adicionar nesta página' }))
     // ali também estão as seções e os tipos de lançamento
-    let plus = within(screen.getByRole('dialog', { name: 'Dinheiro' })); expect(plus.getByRole('link', { name: 'Projeção' })).toHaveAttribute('aria-current', 'page'); await u.click(plus.getByRole('button', { name: 'Receita' }))
+    let plus = within(screen.getByRole('dialog', { name: 'Financeiro' })); expect(plus.getByRole('link', { name: 'Projeção' })).toHaveAttribute('aria-current', 'page'); expect(plus.queryByRole('button', { name: 'Receita' })).toBeNull(); await u.click(plus.getByRole('link', { name: 'Lançamentos' }))
+    await u.click(screen.getByRole('button', { name: 'Adicionar nesta página' })); plus = within(screen.getByRole('dialog', { name: 'Financeiro' })); await u.click(plus.getByRole('button', { name: 'Receita' }))
     expect(await screen.findByRole('radio', { name: 'Receita' })).toBeChecked(); await u.click(screen.getByRole('button', { name: 'Cancelar' }))
-    await u.click(screen.getByRole('button', { name: 'Adicionar nesta página' })); plus = within(screen.getByRole('dialog', { name: 'Dinheiro' })); await u.click(plus.getByRole('link', { name: 'Resumo' })); expect(screen.getByRole('combobox', { name: 'Mês' })).toHaveValue(month)
+    await u.click(screen.getByRole('button', { name: 'Adicionar nesta página' })); plus = within(screen.getByRole('dialog', { name: 'Financeiro' })); await u.click(plus.getByRole('link', { name: 'Resumo' })); expect(screen.getByRole('combobox', { name: 'Mês' })).toHaveValue(month)
     await u.click(screen.getByRole('button', { name: 'Adicionar nesta página' })); await u.click(screen.getByRole('button', { name: 'Anotação rápida' }))
     await u.type(screen.getByRole('textbox', { name: 'Anotar' }), 'uber 23,50{Enter}')
     const d = within(await screen.findByRole('dialog', { name: 'Novo lançamento' }))
@@ -164,9 +165,79 @@ describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
     await u.click(await screen.findByRole('button', { name: 'Reserva, Dinheiro, 20%' })); expect(text(document.body.textContent)).toContain('R$ 200,00 de R$ 1.000,00')
   }, 30_000)
 
+  const gone = () => waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
+
+  it('Contas: cria com cartão, edita, arquiva e só exclui sem histórico', async () => {
+    const u = open('/dinheiro/contas') // o endereço antigo leva ao novo
+    await u.click(await screen.findByRole('link', { name: 'Contas' }))
+    expect(screen.queryByRole('button', { name: 'Novo lançamento' })).toBeNull()
+    await waitFor(() => expect(screen.getByRole('button', { name: /Nova conta/ })).toBeEnabled())
+    await u.click(screen.getByRole('button', { name: /Nova conta/ }))
+    let d = within(screen.getByRole('dialog', { name: 'Nova conta' }))
+    await u.type(d.getByLabelText('Nome da conta'), 'Renner'); await u.type(d.getByLabelText('Saldo'), '-10,50'); await u.click(d.getByRole('radio', { name: 'Com cartão' }))
+    await u.click(d.getByRole('button', { name: 'Criar conta' })); expect(d.getByRole('alert')).toHaveTextContent('fechamento e de vencimento')
+    expect((await s.accounts()).some((x) => x.name === 'Renner')).toBe(false)
+    await u.type(d.getByLabelText('Dia que fecha'), '5'); await u.type(d.getByLabelText('Dia que vence'), '12'); await u.click(d.getByRole('button', { name: 'Criar conta' })); await gone()
+    const made = (await s.accounts()).find((x) => x.name === 'Renner')!
+    expect(made.initialBalanceCents).toBe(-1050)
+    expect((await s.cards()).find((c) => c.accountId === made.id)).toMatchObject({ name: 'Renner', closingDay: 5, dueDay: 12, limitCents: null, paymentAccountId: made.id })
+    await u.click(await screen.findByRole('button', { name: 'Editar Renner' })); d = within(screen.getByRole('dialog', { name: 'Editar conta' }))
+    await u.clear(d.getByLabelText('Nome da conta')); await u.type(d.getByLabelText('Nome da conta'), 'Cartão Renner'); await u.type(d.getByLabelText(/^Limite/), '900'); await u.click(d.getByRole('button', { name: 'Salvar' })); await gone()
+    expect((await s.cards()).find((c) => c.accountId === made.id)).toMatchObject({ name: 'Cartão Renner', limitCents: 90000, closingDay: 5 })
+    await u.click(await screen.findByRole('button', { name: 'Editar Cartão Renner' })); await u.click(screen.getByRole('button', { name: 'Arquivar' })); await gone()
+    await u.click(await screen.findByRole('button', { name: 'Reativar' }))
+    // com histórico, não exclui nada (nem o cartão)
+    await u.click(await screen.findByRole('button', { name: 'Editar Banco do Brasil' })); await u.click(screen.getByRole('button', { name: 'Excluir' })); await u.click(screen.getByRole('button', { name: 'Confirmar exclusão' }))
+    expect(await screen.findByText(/^Esta conta tem histórico/)).toBeInTheDocument(); expect((await s.cards()).some((c) => c.id === card)).toBe(true)
+    await u.click(screen.getByRole('button', { name: 'Cancelar' }))
+    await u.click(await screen.findByRole('button', { name: 'Editar Cartão Renner' })); await u.click(screen.getByRole('button', { name: 'Excluir' })); await u.click(screen.getByRole('button', { name: 'Confirmar exclusão' })); await gone()
+    expect((await s.accounts()).some((x) => x.id === made.id)).toBe(false); expect((await s.cards())).toHaveLength(1)
+  }, 60_000)
+
+  it('Reservas: cria e edita', async () => {
+    const u = open('/financeiro/reservas')
+    await waitFor(() => expect(screen.getByRole('button', { name: /Nova reserva/ })).toBeEnabled()); await u.click(screen.getByRole('button', { name: /Nova reserva/ }))
+    let d = within(screen.getByRole('dialog', { name: 'Nova reserva' }))
+    await u.type(d.getByLabelText('Nome da reserva'), 'Apartamento'); await u.type(d.getByLabelText('Quanto já tem guardado'), '100'); await u.type(d.getByLabelText(/^Quero guardar por mês/), '50'); await u.click(d.getByRole('button', { name: 'Criar reserva' })); await gone()
+    await u.click(await screen.findByRole('button', { name: 'Editar Apartamento' })); d = within(screen.getByRole('dialog', { name: 'Editar Apartamento' }))
+    await u.type(d.getByLabelText(/^Meta/), '5.000'); await u.click(d.getByRole('button', { name: 'Salvar' })); await gone()
+    expect((await s.piggies(today)).find((p) => p.name === 'Apartamento')).toMatchObject({ balanceCents: 10000, goalCents: 500000, monthlyPlanCents: 5000 })
+  }, 30_000)
+
+  it('paga fatura sem compras lançadas: conta uma vez e fecha a fatura', async () => {
+    const id = await s.createAccount({ name: 'Nubank', bank: 'Nubank', initialBalanceCents: 100000, referenceDate: addDays(today, -40) })
+    await s.createCard({ name: 'Nubank', bank: 'Nubank', accountId: id, hasCredit: true, closingDay: 8, dueDay: 16, paymentAccountId: id, limitCents: null })
+    const nu = (await s.cards()).find((c) => c.accountId === id)!
+    const before = monthTotals(await loadMonth(s, a.asSupabase(), month, today), today)
+    const u = open('/financeiro/contas')
+    const box = (await screen.findByRole('heading', { name: 'Nubank' })).closest('section')!
+    await u.click(within(box).getByRole('button', { name: 'Pagar fatura' }))
+    const d = within(screen.getByRole('dialog', { name: 'Novo lançamento' }))
+    await u.type(d.getByLabelText('Valor'), '569,62'); await u.click(d.getByRole('button', { name: 'Conferir' }))
+    expect(text(d.getByText(/^Confira: /).textContent)).toContain('R$ 569,62 em compras ainda não lançadas entram como uma compra só, em Outros')
+    await u.click(d.getByRole('button', { name: 'Confirmar' })); await gone()
+    const inv = (await s.allInvoices()).find((i) => i.cardId === nu.id)!
+    expect(inv.month.slice(0, 7)).toBe(month); expect(inv.openCents).toBe(0)
+    const after = monthTotals(await loadMonth(s, a.asSupabase(), month, today), today)
+    expect(after.outCents - before.outCents).toBe(56962)
+    expect((await s.balances(today)).find((x) => x.accountId === id)!.grossCents).toBe(100000 - 56962)
+  }, 30_000)
+
+  it('Projeção: a linha do mês mostra de onde vem cada valor', async () => {
+    const { months, items } = await s.projection(`${addDays(`${month}-28`, 5).slice(0, 7)}-01`, 6, today)
+    const target = months.find((m) => m.commitmentsCents > 0)!
+    const u = open('/financeiro/projecao')
+    const rows = await screen.findAllByRole('button', { name: /^Ver / })
+    rows[months.indexOf(target)].focus(); await u.keyboard('{Enter}')
+    const d = within(screen.getByRole('dialog'))
+    expect(d.getByText('Fone')).toBeInTheDocument(); expect(d.getByText('Apartamento')).toBeInTheDocument()
+    // as linhas que contam somam o total da tabela
+    for (const m of months) expect(items.filter((i) => i.month === m.month && i.counts && i.kind === 'despesa').reduce((x, i) => x + i.amountCents, 0)).toBe(m.commitmentsCents)
+  }, 30_000)
+
   it('outra conta não vê nada', async () => {
     cleanup(); localStorage.clear()
-    open('/dinheiro', new TestClient(db, B))
+    open('/financeiro', new TestClient(db, B))
     expect(await screen.findByRole('heading', { name: 'Nenhuma conta cadastrada' })).toBeInTheDocument()
   })
 })

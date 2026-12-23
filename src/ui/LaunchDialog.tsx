@@ -20,7 +20,8 @@ export interface LaunchStart { kind: LaunchKind; value?: string; text?: string; 
 const CONFIRM: LaunchKind[] = ['compra', 'fatura', 'guardar', 'resgatar', 'transferencia']
 
 type Entry = { tx: NewTransaction } | { purchase: NewPurchase }
-type Checked = { error: string } | { error: null; entry: Entry; text: string; done: string }
+/** `before`: compra que completa a fatura, gravada antes do pagamento dela. */
+type Checked = { error: string } | { error: null; entry: Entry; before?: Entry; text: string; done: string }
 
 export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; data: MonthData; onClose(): void }) {
   const { today, say } = useLife()
@@ -32,7 +33,7 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
   const [value, setValue] = useState(start.value ?? '')
   const [date, setDate] = useState(today)
   const [text, setText] = useState(start.text ?? '')
-  const [category, setCategory] = useState(start.category ?? 'Mercado')
+  const [category, setCategory] = useState(start.category ?? (start.kind === 'fatura' ? 'Outros' : 'Mercado'))
   const [accountId, setAccount] = useState(start.accountId ?? accounts[0]?.id ?? '')
   const [toId, setTo] = useState('')
   const [cardId, setCard] = useState(start.cardId ?? cards[0]?.id ?? '')
@@ -43,6 +44,7 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
   const [error, setError] = useState('')
   // o mesmo id em todas as tentativas deste lançamento: reenviar não duplica
   const [id, setId] = useState(() => crypto.randomUUID())
+  const [beforeId, setBeforeId] = useState(() => crypto.randomUUID())
 
   const card = cards.find((c) => c.id === cardId)
   const piggy = piggies.find((p) => p.id === piggyId)
@@ -53,14 +55,18 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
   const suggested = card && date ? monthStart(suggestInvoiceMonth(card, date)) : null
   const buyMonth = month ?? suggested
   const openInvoices = data.invoices.filter((i) => i.cardId === cardId && i.openCents > 0).sort((a, b) => a.month.localeCompare(b.month)).slice(0, 6)
-  const invoice = openInvoices.find((i) => i.month === month) ?? openInvoices[0]
+  // fatura cujas compras não foram lançadas também pode ser paga: a que falta entra como uma compra só
+  const thisMonth = monthStart((date || today).slice(0, 7))
+  const payMonths = [...new Set([...openInvoices.map((i) => i.month), ...[-1, 0, 1].map((n) => monthStart(addMonths(thisMonth, n)))])].sort()
+  const payMonth = month ?? openInvoices[0]?.month ?? thisMonth
+  const openCents = data.invoices.find((i) => i.cardId === cardId && i.month === payMonth)?.openCents ?? 0
+  const missing = kind === 'fatura' ? Math.max(0, (parseMoney(value) ?? 0) - openCents) : 0
 
   function check(): Checked {
     const no = (e: string): Checked => ({ error: e })
-    if (!accounts.length) return no('Cadastre uma conta no Raiz antes de lançar.')
-    if ((kind === 'compra' || kind === 'fatura') && !card) return no('Nenhuma conta tem cartão de crédito. Cadastre no Raiz, em Contas.')
-    if (kind === 'fatura' && !invoice) return no('Este cartão não tem fatura em aberto.')
-    if ((kind === 'guardar' || kind === 'resgatar') && !piggy) return no('Cadastre um cofrinho no Raiz, em Reservas.')
+    if (!accounts.length) return no('Crie uma conta em Contas antes de lançar.')
+    if ((kind === 'compra' || kind === 'fatura') && !card) return no('Nenhuma conta tem cartão de crédito. Edite a conta, em Contas, e escolha Com cartão.')
+    if ((kind === 'guardar' || kind === 'resgatar') && !piggy) return no('Crie uma reserva em Reservas.')
     const cents = parseMoney(value)
     if (!cents || cents <= 0) return no('Digite o valor. Ex.: 45,90')
     if (!date) return no('Escolha a data.')
@@ -93,9 +99,10 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
           text: `${v} ${n === 1 ? 'à vista' : `em ${n} parcelas, a 1ª de ${formatCents(split[0])}`}, a partir da fatura de ${monthName(buyMonth!)}.${limit}`, done: 'Compra lançada na fatura' }
       }
       case 'fatura':
-        if (cents > invoice!.openCents) return no(`A fatura tem ${formatCents(invoice!.openCents)} em aberto.`)
-        return { error: null, entry: { tx: { ...tx, kind: 'pagamento_fatura', cardId, invoiceMonth: invoice!.month, description: `Fatura ${card!.name}` } },
-          text: `Pagamento ${cents === invoice!.openCents ? 'integral' : `parcial, ficam ${formatCents(invoice!.openCents - cents)},`} da fatura de ${monthName(invoice!.month)}, saindo de ${name(from)}. Não conta como outra despesa.${later}`, done: 'Pagamento lançado' }
+        return { error: null, entry: { tx: { ...tx, kind: 'pagamento_fatura', cardId, invoiceMonth: payMonth, description: `Fatura ${card!.name}` } },
+          ...(missing ? { before: { purchase: { cardId, description: 'Compras da fatura', installmentsTotal: 1, totalCents: missing, purchaseDate: date < today ? date : today, firstInvoiceMonth: payMonth, category } } } : {}),
+          text: `Pagamento ${cents >= openCents ? 'integral' : `parcial, ficam ${formatCents(openCents - cents)},`} da fatura de ${monthName(payMonth)}, saindo de ${name(from)}. ${missing
+            ? `${formatCents(missing)} em compras ainda não lançadas entram como uma compra só, em ${category}, e contam como gasto de ${monthName(payMonth)}.` : 'Não conta como outra despesa.'}${later}`, done: 'Pagamento lançado' }
       case 'guardar':
         return { error: null, entry: { tx: { ...tx, kind, piggyBankId: piggy!.id, description: `Guardado em ${piggy!.name}` } },
           text: `${v} de ${name(from)} para ${piggy!.name}.${later}`, done: `Guardado em ${piggy!.name}` }
@@ -115,6 +122,7 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
     if (CONFIRM.includes(kind) && step === 'editar') return setStep('conferir')
     setStep('gravando')
     try {
+      if (checked.before) await saveOnce(money.service, beforeId, checked.before)
       await saveOnce(money.service, id, checked.entry)
       say(checked.done)
       onClose()
@@ -124,7 +132,7 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
     }
   }
   /** Mudou algo: volta a conferir. Um id novo, porque agora é outro lançamento. */
-  const edit = <T,>(set: (v: T) => void) => (v: T) => { set(v); setStep('editar'); setError(''); setId(crypto.randomUUID()) }
+  const edit = <T,>(set: (v: T) => void) => (v: T) => { set(v); setStep('editar'); setError(''); setId(crypto.randomUUID()); setBeforeId(crypto.randomUUID()) }
   const pick = (xs: { id: string; name: string }[]) => xs.map((x) => ({ value: x.id, label: x.name }))
   const fromLabel = { despesa: 'Sai da conta', receita: 'Entra na conta', transferencia: 'De', fatura: 'Pagar com', guardar: 'Sai da conta', resgatar: 'Volta para a conta', compra: '' }[kind]
 
@@ -133,7 +141,7 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
       <form className="sheet" onSubmit={(e) => void submit(e)} noValidate>
         <div className="cardhead"><h2>Novo lançamento</h2><button type="button" className="btn quiet" onClick={onClose}>Cancelar</button></div>
         <Tiles label="Tipo" hideLabel options={(Object.keys(LAUNCH) as LaunchKind[]).map((k) => ({ value: k, label: LAUNCH[k] }))} value={kind}
-          onChange={edit((k: LaunchKind) => { setKind(k); setMonth(null); if (k === 'fatura' && !value && openInvoices[0]) setValue(centsToInput(openInvoices[0].openCents)) })} />
+          onChange={edit((k: LaunchKind) => { setKind(k); setMonth(null); if (k === 'fatura') setCategory('Outros'); if (k === 'fatura' && !value && openInvoices[0]) setValue(centsToInput(openInvoices[0].openCents)) })} />
         <div className="two">
           <label className="field">Valor<input className="input num" inputMode="decimal" value={value} onChange={(e) => edit(setValue)(e.target.value)} placeholder="0,00" autoComplete="off" /></label>
           <label className="field">Data<input className="input" type="date" value={date} onChange={(e) => { edit(setDate)(e.target.value); if (kind === 'compra') setMonth(null) }} /></label>
@@ -154,16 +162,16 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
           <Tiles label="Fatura da 1ª parcela" value={buyMonth} onChange={edit(setMonth)}
             options={[0, 1, 2].map((i) => { const m = monthStart(addMonths(suggested, i)); return { value: m, label: monthName(m) + (i ? '' : ' (sugerida)') } })} />
         )}
-        {kind === 'fatura' && openInvoices.length > 0 && (
-          <Tiles label="Fatura" value={invoice?.month ?? null} options={openInvoices.map((i) => ({ value: i.month, label: `${monthName(i.month)}, ${formatCents(i.openCents)}` }))}
-            onChange={edit((m: string) => { setMonth(m); setValue(centsToInput(openInvoices.find((i) => i.month === m)!.openCents)) })} />
+        {kind === 'fatura' && card && (
+          <Tiles label="Fatura que vence em" value={payMonth} options={payMonths.map((m) => { const i = openInvoices.find((x) => x.month === m); return { value: m, label: i ? `${monthName(m)}, ${formatCents(i.openCents)}` : monthName(m) } })}
+            onChange={edit((m: string) => { const i = openInvoices.find((x) => x.month === m); setMonth(m); if (i) setValue(centsToInput(i.openCents)) })} />
         )}
-        {(kind === 'guardar' || kind === 'resgatar') && piggies.length > 0 && <Tiles label="Cofrinho" options={pick(piggies)} value={piggyId} onChange={edit(setPiggy)} />}
+        {(kind === 'guardar' || kind === 'resgatar') && piggies.length > 0 && <Tiles label="Reserva" options={pick(piggies)} value={piggyId} onChange={edit(setPiggy)} />}
         {kind !== 'compra' && accounts.length > 0 && (lockedAccount
-          ? <p className="muted">{fromLabel}: <strong>{name(lockedAccount)}</strong>. Este cofrinho fica dentro dela.</p>
+          ? <p className="muted">{fromLabel}: <strong>{name(lockedAccount)}</strong>. Esta reserva fica dentro dela.</p>
           : <Tiles label={fromLabel} options={pick(accounts)} value={accountId} onChange={edit(setAccount)} />)}
         {kind === 'transferencia' && <Tiles label="Para" options={pick(accounts.filter((a) => a.id !== from))} value={toId} onChange={edit(setTo)} />}
-        {(kind === 'despesa' || kind === 'compra') && <Tiles label="Categoria" options={CATEGORIES.map((c) => ({ value: c as string, label: c }))} value={category} onChange={edit(setCategory)} />}
+        {(kind === 'despesa' || kind === 'compra' || missing > 0) && <Tiles label={missing > 0 ? 'Categoria das compras que faltam' : 'Categoria'} options={CATEGORIES.map((c) => ({ value: c as string, label: c }))} value={category} onChange={edit(setCategory)} />}
         <div className="finish">
           <p aria-live="polite" className={step === 'editar' ? 'muted' : ''}>{checked.error === null ? (step === 'conferir' ? 'Confira: ' : '') + checked.text : error ? '' : 'Preencha os dados acima.'}</p>
           {error && <p className="error" role="alert">{error}</p>}

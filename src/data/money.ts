@@ -1,6 +1,6 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { addMonths, lastDayOfMonth, monthKey, monthStart } from '../raiz/financeiro/domain/dates'
-import { type Account, type AccountBalance, type Card, type Invoice, type InvestmentPosition, type PiggyBalance, type ProjectionMonth, type Purchase, type Transaction } from './moneyTypes'
+import { type Account, type AccountBalance, type Card, type Invoice, type InvestmentPosition, type PiggyBalance, type Purchase, type Transaction } from './moneyTypes'
 import { FinanceError, type FinanceService, type NewPurchase, type NewTransaction } from '../raiz/financeiro/service'
 
 /** Categorias sugeridas nos lançamentos. No banco a categoria é texto livre, como no Raiz. */
@@ -76,9 +76,8 @@ export async function loadTotals(s: FinanceService, db: SupabaseClient, today: s
 
 export const savedCents = (p: PiggyBalance[]) => p.filter((x) => !x.archived).reduce((a, x) => a + x.balanceCents, 0)
 
-/** Meses da projeção a partir do próximo. */
-export const nextMonths = async (s: FinanceService, today: string): Promise<ProjectionMonth[]> =>
-  (await s.projection(monthStart(addMonths(monthKey(today), 1)), 6, today)).months
+/** Meses da projeção a partir do próximo, com os itens que formam cada número. */
+export const nextMonths = (s: FinanceService, today: string) => s.projection(monthStart(addMonths(monthKey(today), 1)), 6, today)
 
 /**
  * Grava uma vez só. O id nasce antes do envio; se a resposta se perder, confere

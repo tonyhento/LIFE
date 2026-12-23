@@ -35,7 +35,7 @@ export function Capture({ onDone }: { onDone(): void }) {
       life.act(runToast(life.state, life.today, run, changes), ...changes)
     } else if (got.kind === 'money') {
       const launch: LaunchStart = { kind: got.launch, value: got.value, text: got.text, category: got.category }
-      void navigate('/dinheiro', { state: { launch } })
+      void navigate('/financeiro', { state: { launch } })
     } else {
       life.act(`Anotado para ${relativeDay(got.day, life.today).toLowerCase()}`, {
         t: 'task.add', task: newTask({ title: got.title, dueOn: got.day, dueTime: got.time, duration: got.duration, area: got.area, health: got.health, amount: got.amount }),
@@ -51,7 +51,7 @@ export function Capture({ onDone }: { onDone(): void }) {
       : got.kind === 'sleep' ? `Saúde: ${formatMinutes(got.minutes)} de sono na última noite`
       : got.kind === 'pages' ? (book ? `Leituras: +${got.n} páginas em ${book.title}` : 'Leituras: comece um livro para anotar páginas')
       : got.kind === 'run' ? `Saúde: corrida de ${formatKm(got.meters)}${got.seconds ? ` em ${formatTime(got.seconds)}` : ''}, feita hoje`
-      : got.kind === 'money' ? `Dinheiro: ${LAUNCH[got.launch].toLowerCase()} de R$ ${got.value}. Abre para conferir`
+      : got.kind === 'money' ? `Financeiro: ${LAUNCH[got.launch].toLowerCase()} de R$ ${got.value}. Abre para conferir`
       : [got.title, relativeDay(got.day, life.today), got.time && `às ${got.time}`, got.duration && formatMinutes(got.duration), areaLabel(got.area)].filter(Boolean).join(' · ')
   return (
     <form className="capture" onSubmit={submit}>

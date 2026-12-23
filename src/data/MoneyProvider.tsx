@@ -16,7 +16,7 @@ export function MoneyProvider({ children }: { children: ReactNode }) {
 
 export const moneyError = (e: unknown) =>
   !navigator.onLine || !(e instanceof FinanceError) || e.message === UNKNOWN_FAILURE
-    ? 'Não foi possível falar com o banco. O Dinheiro precisa de internet: confira a conexão e tente de novo.'
+    ? 'Não foi possível falar com o banco. O Financeiro precisa de internet: confira a conexão e tente de novo.'
     : e.message
 
 /**

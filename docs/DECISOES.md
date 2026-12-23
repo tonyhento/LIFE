@@ -58,6 +58,11 @@
 - **Definida (pedido do usuário):** dá para mudar o horário de um hábito só num dia (`life_habit_times`); o padrão não muda. Tocar no horário abre a troca. Sem a migração, o resto sincroniza normalmente.
 - **Definida (pedido do usuário):** hábito do tipo Meta de água é o mesmo registro dos copos: bater a meta marca, cair abaixo desmarca, e marcar completa a água do dia.
 - **Provisória:** desmarcar o hábito de água tira o último copo (volta a 250 ml abaixo da meta).
+- **Definida (pedido do usuário):** a página Dinheiro passou a se chamar Financeiro (`/financeiro`; o endereço antigo redireciona).
+- **Definida (pedido do usuário):** o botão muda com a seção: Lançar em Resumo e Lançamentos, Nova conta em Contas, Nova reserva em Reservas. Contas e reservas são criadas e editadas aqui, com as regras do Raiz. A Projeção fica sem botão até o usuário escolher (sugestão: Conta fixa).
+- **Definida:** conta com histórico não é excluída, só arquivada.
+- **Provisória:** pagar uma fatura acima do que está lançado cria uma compra única ("Compras da fatura", categoria à escolha) com a diferença e, depois, o pagamento. O gasto conta uma vez, no mês da fatura.
+- **Definida (pedido do usuário):** tocar num mês da Projeção mostra as linhas que formam os valores.
 
 ## Pendências
 

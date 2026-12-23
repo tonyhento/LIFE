@@ -116,7 +116,7 @@ function MoneyCard() {
   if (!on) return null
   return (
     <section className="card">
-      <div className="cardhead"><h2 className="dothead">Dinheiro de {monthName(today)}</h2><Link className="btn quiet" to="/dinheiro">Ver tudo</Link></div>
+      <div className="cardhead"><h2 className="dothead">Financeiro de {monthName(today)}</h2><Link className="btn quiet" to="/financeiro">Ver tudo</Link></div>
       {data ? <><Totals t={data} /><SpendList items={data.categories.slice(0, 5)} /></> : <p className="muted" role="status">{error ? 'Sem conexão com o banco agora.' : 'Buscando…'}</p>}
     </section>
   )

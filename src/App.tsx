@@ -23,7 +23,7 @@ import { PageMenuContext, type PageMenu } from './ui/PageMenu'
 
 const NAV = [
   { to: '/', icon: 'inicio', label: 'Início' }, { to: '/hoje', icon: 'hoje', label: 'Hoje' },
-  { to: '/metas', icon: 'metas', label: 'Metas' }, { to: '/dinheiro', icon: 'dinheiro', label: 'Dinheiro' },
+  { to: '/metas', icon: 'metas', label: 'Metas' }, { to: '/financeiro', icon: 'dinheiro', label: 'Financeiro' },
   { to: '/habitos', icon: 'habitos', label: 'Hábitos' }, { to: '/saude', icon: 'saude', label: 'Saúde' },
   { to: '/leituras', icon: 'leituras', label: 'Leituras' }, { to: '/notas', icon: 'notas', label: 'Notas' },
 ] as const
@@ -32,7 +32,7 @@ type Item = (typeof NAV)[number] | typeof PERFIL
 /** No celular cabem três áreas embaixo; as outras ficam em Mais. */
 const TABS: readonly string[] = ['/', '/hoje', '/habitos']
 const MORE: readonly Item[] = [...NAV.filter((n) => !TABS.includes(n.to)), PERFIL]
-const COLOR: Record<string, string> = { '/metas': 'var(--rosa)', '/dinheiro': 'var(--mar)', '/saude': 'var(--agua)', '/leituras': 'var(--lilas)', '/notas': 'var(--sol)' }
+const COLOR: Record<string, string> = { '/metas': 'var(--rosa)', '/financeiro': 'var(--mar)', '/saude': 'var(--agua)', '/leituras': 'var(--lilas)', '/notas': 'var(--sol)' }
 
 function Shell() {
   const { state, today, toast, dismiss, loaded, status } = useLife()
@@ -116,7 +116,9 @@ export function AppRoutes() {
         <Route index element={<Inicio />} />
         <Route path="hoje" element={<Hoje />} />
         <Route path="metas" element={<Metas />} />
-        <Route path="dinheiro/:aba?" element={<Dinheiro />} />
+        <Route path="financeiro/:aba?" element={<Dinheiro />} />
+        {/* endereço antigo da página */}
+        <Route path="dinheiro/*" element={<Navigate to="/financeiro" replace />} />
         <Route path="habitos" element={<Habitos />} />
         <Route path="saude" element={<Saude />} />
         <Route path="leituras" element={<Leituras />} />

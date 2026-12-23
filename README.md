@@ -14,14 +14,14 @@ React 19 · TypeScript · Vite 8 · Supabase
 - **Foco:** toque no nome de uma tarefa da área Estudo (treino abre os exercícios do dia; as outras, a edição). 15, 25, 50 minutos ou o tempo que você digitar.
 - **Hábitos e rotinas:** o que você repete. Grade dos últimos 7 dias e o círculo de hoje. Rotina ocupa o dia, mas não conta nos círculos.
 - **Metas:** o que você quer alcançar. Um círculo geral e uma barra por meta; tocar na meta abre o andamento. Pode ser em número, em porcentagem, ou se atualizar sozinha: corridas, treinos, água, sono, um hábito, livros lidos ou dinheiro guardado. "Correr 5 km" já se preenche pelo nome.
-- **Dinheiro:** o Financeiro do Raiz, com Resumo, Lançamentos, Contas, Reservas e Projeção. Lança despesa, receita, transferência, compra no crédito, pagamento de fatura, guardar e resgatar. Precisa de internet. Contas, cartões, cofrinhos e contas fixas são cadastrados no Raiz.
+- **Financeiro:** os mesmos dados do Financeiro do Raiz, com Resumo, Lançamentos, Contas, Reservas e Projeção. Lança despesa, receita, transferência, compra no crédito, pagamento de fatura, guardar e resgatar. Precisa de internet. Contas, cartões, cofrinhos e contas fixas são cadastrados no Raiz.
 - **Saúde:** água, sono, treinos montados, corridas (distância e tempo) e refeições do dia. Uma tarefa de Saúde pode ser água, treino, corrida ou sono, e concluí-la já faz o registro. Na anotação rápida: `corrida 2km 20min`.
 - **Áreas:** além das de fábrica, você cria as suas em *+ Nova área* (lista em Perfil).
 - **Leituras:** página atual, livros do ano e lista do que quer ler.
 - **Notas:** texto livre, salvo sozinho.
-- **Botão + do celular:** muda conforme a página (no Dinheiro, lança e troca de seção). Em *Anotação rápida*: `dentista amanhã 15h`, `água 500`, `li 12`, `dormi 7h30`, `mercado 45,90`. Mostra o resultado antes de salvar; dinheiro abre o formulário para conferir.
+- **Botão + do celular:** muda conforme a página (no Financeiro, lança e troca de seção). Em *Anotação rápida*: `dentista amanhã 15h`, `água 500`, `li 12`, `dormi 7h30`, `mercado 45,90`. Mostra o resultado antes de salvar; dinheiro abre o formulário para conferir.
 - **Cópia de segurança:** em Perfil, baixa num arquivo tudo o que é seu no LIFE e no Raiz.
-- **Sem internet:** tudo continua funcionando, menos Dinheiro. O que mudar sobe sozinho quando a conexão volta.
+- **Sem internet:** tudo continua funcionando, menos Financeiro. O que mudar sobe sozinho quando a conexão volta.
 
 ## Rodar no computador
 
@@ -60,7 +60,7 @@ Para ver no celular antes disso, sem instalar: `npm run dev -- --host` e abra o 
 | Comando | O que faz |
 |---|---|
 | `npm run dev` | Servidor de desenvolvimento |
-| `npm test` | Testes das regras, das telas, do uso sem internet e do acesso ao banco. Os de Dinheiro usam as migrações do Raiz e rodam quando a pasta `2027` está ao lado desta |
+| `npm test` | Testes das regras, das telas, do uso sem internet e do acesso ao banco. Os do Financeiro usam as migrações do Raiz e rodam quando a pasta `2027` está ao lado desta |
 | `npm run db:verificar` | Aplica a migração num Postgres em memória e confere o isolamento entre contas |
 | `npm run build` | Gera `dist/`, com o service worker |
 | `node scripts/restaurar-copia.mjs` | Transforma a cópia baixada em SQL para recolocar os dados (docs/BANCOS.md) |

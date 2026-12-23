@@ -114,7 +114,7 @@ it('notas: salva ao trocar de nota, sem apertar nada', async () => {
   await u.click(screen.getByRole('button', { name: 'Nova nota' })); expect(screen.getByLabelText('Texto da nota')).toHaveValue('')
   await u.click(screen.getByRole('link', { name: /Compras/ })); expect(screen.getByLabelText('Texto da nota')).toHaveValue('arroz')
 })
-it('Dinheiro na demonstração explica que precisa da conta', () => { open('/dinheiro'); expect(screen.getByRole('heading', { name: 'O Dinheiro usa o Financeiro do Raiz' })).toBeInTheDocument() })
+it('Financeiro na demonstração explica que precisa da conta', () => { open('/financeiro'); expect(screen.getByRole('heading', { name: 'O Financeiro usa os dados do Raiz' })).toBeInTheDocument() })
 
 it('correr 5 km: a meta se preenche pelo nome e anda quando a corrida é anotada', async () => {
   const u = open('/metas')
