@@ -12,7 +12,7 @@ export function Header({ title, sub }: { title: string; sub?: ReactNode }) {
   return (
     <>
       <header className="head">
-        <div><h1>{title}</h1>{sub && <p className="muted" style={{ marginTop: 6 }}>{sub}</p>}</div>
+        <div><h1>{title}</h1>{sub && <div className="muted" style={{ marginTop: 6 }}>{sub}</div>}</div>
         <button type="button" className="sync" data-s={status} onClick={() => void sync()} disabled={status === 'local'} title="Sincronizar agora"><i />{TEXT[status]}{wait}{isTestDatabase && <strong style={{ color: 'var(--sol)' }}>Banco de testes</strong>}</button>
       </header>
       {status === 'esquema' && (

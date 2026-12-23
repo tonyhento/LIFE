@@ -4,6 +4,7 @@ import { moneyError, useMoney } from '../data/MoneyProvider'
 import type { Account, Card, PiggyBalance, ProjectionItem, ProjectionMonth } from '../data/moneyTypes'
 import { monthName, shortDate } from '../lib/dates'
 import { centsToInput, formatCents, parseMoney } from '../raiz/financeiro/domain/money'
+import { DateField } from './DateField'
 import { Dialog, Tiles } from './kit'
 
 const day = (t: string) => { const n = Number(t); return /^\d{1,2}$/.test(t) && n >= 1 && n <= 31 ? n : null }
@@ -81,7 +82,7 @@ export function AccountDialog({ account, card, onClose }: { account: Account | n
         <label className="field">Nome da conta<input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Nubank" autoComplete="off" autoFocus={!account} /></label>
         <div className="two">
           <label className="field">Saldo<input className="input num" inputMode="text" value={balance} onChange={(e) => setBalance(e.target.value)} placeholder="0,00" autoComplete="off" /></label>
-          <label className="field">Saldo no fim do dia<input className="input" type="date" max={today} value={ref} onChange={(e) => setRef(e.target.value)} /></label>
+          <DateField label="Saldo no fim do dia" max={today} value={ref} onChange={setRef} />
         </div>
         <p className="muted">O saldo já deve incluir tudo o que aconteceu até {ref ? shortDate(ref) : 'esse dia'}. Só lançamentos de depois mudam o valor.</p>
         {!card && <Tiles label="Cartão de crédito" options={[{ value: 'nao', label: 'Sem cartão' }, { value: 'sim', label: 'Com cartão' }]} value={credit ? 'sim' : 'nao'} onChange={(v) => setCredit(v === 'sim')} />}
@@ -140,7 +141,7 @@ export function ReserveDialog({ piggy, accounts, onClose }: { piggy: PiggyBalanc
         </>}
         <div className="two">
           <label className="field">Meta (opcional)<input className="input num" inputMode="decimal" value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="5.000,00" autoComplete="off" /></label>
-          <label className="field">Até quando<input className="input" type="date" value={until} onChange={(e) => setUntil(e.target.value)} /></label>
+          <DateField label="Até quando" value={until} onChange={setUntil} />
         </div>
         <label className="field">Quero guardar por mês (opcional)<input className="input num" inputMode="decimal" value={monthly} onChange={(e) => setMonthly(e.target.value)} placeholder="0,00" autoComplete="off" /></label>
         <p className="muted">O valor por mês entra na Projeção. Ele não move dinheiro sozinho.</p>
@@ -152,13 +153,15 @@ export function ReserveDialog({ piggy, accounts, onClose }: { piggy: PiggyBalanc
   )
 }
 
+/** O banco escreve o ano com quatro algarismos; no app a data é DD/MM/AA. */
+const brief = (t: string | null) => t?.replace(/(\d{2}\/\d{2}\/)\d{2}(\d{2})/g, '$1$2')
 const SOURCE: Record<ProjectionItem['source'], string> = { recorrencia: 'conta fixa', parcela: 'parcela', lancamento: 'lançamento', cofrinho: 'plano da reserva', fatura: 'fatura do cartão' }
 /** De onde vem cada número de um mês da projeção. */
 export function MonthDialog({ month: m, items, onClose }: { month: ProjectionMonth; items: ProjectionItem[]; onClose(): void }) {
   const mine = items.filter((i) => i.month === m.month)
   const title = monthName(m.month).split(' de ')[0]
   const label = `${title[0].toUpperCase()}${title.slice(1)} de ${m.month.slice(0, 4)}`
-  const detail = (i: ProjectionItem) => [i.source === 'lancamento' && i.kind === 'receita' ? 'receita lançada' : i.source === 'lancamento' ? 'despesa lançada' : SOURCE[i.source], i.detail, i.paidCents ? `${formatCents(i.paidCents)} já ${i.kind === 'receita' ? 'recebido' : 'pago'}` : ''].filter(Boolean).join(' · ')
+  const detail = (i: ProjectionItem) => [i.source === 'lancamento' && i.kind === 'receita' ? 'receita lançada' : i.source === 'lancamento' ? 'despesa lançada' : SOURCE[i.source], brief(i.detail), i.paidCents ? `${formatCents(i.paidCents)} já ${i.kind === 'receita' ? 'recebido' : 'pago'}` : ''].filter(Boolean).join(' · ')
   const group = (kind: ProjectionItem['kind'], name: string, total: number) => {
     const rows = mine.filter((i) => i.kind === kind && i.counts)
     if (!rows.length && kind === 'aporte') return null
@@ -169,7 +172,7 @@ export function MonthDialog({ month: m, items, onClose }: { month: ProjectionMon
           <li key={`${i.source}${i.sourceId}${i.invoiceKey ?? ''}`}>
             <div className="row"><span className="grow"><span>{i.description}</span><small>{detail(i)}</small></span><span className="num" style={{ fontSize: 15 }}>{formatCents(i.amountCents)}</span></div>
             {i.source === 'fatura' && <ul className="inside">{mine.filter((x) => !x.counts && x.invoiceKey === i.invoiceKey).map((x) => (
-              <li key={`${x.source}${x.sourceId}${x.detail ?? ''}`}><span>{x.description}{x.detail && <small> {x.detail}</small>}</span><span>{formatCents(x.amountCents)}</span></li>
+              <li key={`${x.source}${x.sourceId}${x.detail ?? ''}`}><span>{x.description}{x.detail && <small> {brief(x.detail)}</small>}</span><span>{formatCents(x.amountCents)}</span></li>
             ))}</ul>}
           </li>
         ))}</ul>}

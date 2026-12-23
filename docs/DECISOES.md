@@ -66,6 +66,8 @@
 - **Definida (pedido do usuário):** despesa e receita têm situação Realizada ou Pendente. Pendente não mexe no saldo nem em Entrou/Saiu; "Paguei" ou "Recebi" realiza. Data futura começa como pendente.
 - **Provisória:** marcar como paga antes da data muda a data para hoje; depois da data, ela fica como está.
 - **Definida (pedido do usuário):** compra no crédito mostra sozinha o vencimento e o valor da fatura em que cai.
+- **Definida (pedido do usuário):** datas em DD/MM/AA em todo o app, com campo e calendário próprios (o nativo segue o idioma do navegador).
+- **Definida (pedido do usuário):** o mês do Financeiro troca com uma seta de cada lado, como no Raiz. Substitui a lista do subtítulo.
 
 ## Pendências
 

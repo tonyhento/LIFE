@@ -192,8 +192,8 @@ textarea.input { padding: 12px 16px; line-height: 1.5; resize: vertical; }
 .moneytabs a { min-height: 44px; padding: 0 16px; border-radius: 12px; display: grid; place-items: center; color: var(--muted); font-weight: 600; text-decoration: none; }
 .moneytabs a:hover { color: var(--text); }
 .moneytabs a[aria-current='page'] { background: var(--raise); color: var(--text); }
-.monthpick { appearance: none; field-sizing: content; min-height: 44px; margin: -12px 0 -12px; padding: 0 20px 0 0; border: 0; color: var(--text); font: inherit; font-weight: 600; cursor: pointer; background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' fill='none' stroke='%238fa0a6' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M2 4l4 4 4-4'/%3E%3C/svg%3E") no-repeat right center; }
-.monthpick option { background: var(--card); color: var(--text); }
+.monthpick { display: flex; width: fit-content; align-items: center; margin: -12px 0 -12px -12px; color: var(--text); font-weight: 600; }
+.monthpick > span { min-width: 136px; text-align: center; }
 .phone { display: none; }
 .plus { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
 .plus > * { min-height: 52px; padding: 4px 8px; line-height: 1.2; text-decoration: none; }
@@ -297,3 +297,17 @@ dialog.focus { width: 100vw; height: 100dvh; max-width: none; max-height: none; 
   .owed .grow { flex: 1 1 55%; }
   .owed .btn:not(.quiet, .danger) { margin-left: auto; }
 }
+.datefield { position: relative; }
+.datefield .input { padding: 0 44px 0 14px; font-variant-numeric: tabular-nums; }
+.datefield .iconbtn { position: absolute; right: 2px; top: 2px; color: var(--muted); }
+.calendar .calgrid { display: grid; grid-template-columns: repeat(7, 1fr); gap: 2px; margin: 12px 0 16px; text-align: center; font-variant-numeric: tabular-nums; }
+.calgrid span { color: var(--muted); font-size: 13px; padding: 6px 0; }
+.calgrid button { text-align: center; min-height: 44px; border-radius: 12px; font-weight: 550; }
+.calgrid button:hover:not(:disabled) { background: var(--raise); }
+.calgrid .out { color: var(--muted); font-weight: 450; }
+.calgrid button:disabled { opacity: .35; }
+.calgrid [aria-current] { box-shadow: inset 0 0 0 2px var(--line); }
+.calgrid [aria-pressed='true'] { background: var(--text); color: var(--bg); }
+.iconbtn { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; }
+.iconbtn:hover { background: var(--raise); }
+@media (max-width: 899px) { .monthpick { margin-top: -6px; } }

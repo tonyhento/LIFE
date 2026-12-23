@@ -4,12 +4,13 @@ import { useLife } from '../data/LifeProvider'
 import { CATEGORY_COLOR, invoiceDue, isOpen, loadMonth, monthTotals, nextMonths, settle, type MonthData } from '../data/money'
 import { moneyError, useMoney, useMoneyData } from '../data/MoneyProvider'
 import { TX_LABEL, txSign, type Account, type PiggyBalance, type Purchase, type Transaction } from '../data/moneyTypes'
-import { addDays, monthName, shortDate } from '../lib/dates'
+import { addDays, monthName, monthTitle, shortDate } from '../lib/dates'
 import { accountCreditCard } from '../raiz/financeiro/domain/card'
 import { accountFlows, cardLimitEstimate, monthsLabel, parcelsLabel } from '../raiz/financeiro/domain/cards'
 import { addMonths, formatMonth, monthKey } from '../raiz/financeiro/domain/dates'
 import { isOverdue } from '../raiz/financeiro/domain/invoices'
 import { centsToInput, formatCents, parseMoney } from '../raiz/financeiro/domain/money'
+import { DateField } from '../ui/DateField'
 import { Bar, Dialog, Icon, Pills, Ring } from '../ui/kit'
 import { LAUNCH, LaunchDialog, STATUS, type Status, type LaunchKind, type LaunchStart } from '../ui/LaunchDialog'
 import { AccountDialog, MonthDialog, ReserveDialog } from '../ui/MoneyDialogs'
@@ -20,7 +21,6 @@ const TABS = { '': 'Resumo', lancamentos: 'Lançamentos', contas: 'Contas', rese
 type Tab = keyof typeof TABS
 const SECTIONS = Object.keys(TABS) as Tab[]
 const plain = (cents: number) => (cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 })
-const cap = (s: string) => s[0].toUpperCase() + s.slice(1)
 
 export function Dinheiro() {
   const { aba = '' } = useParams()
@@ -54,8 +54,8 @@ export function Dinheiro() {
   return (
     <>
       <Header title="Financeiro" sub={<>
-        {tab && <span className="phone">{TABS[tab]} · </span>}
-        {tab === 'reservas' ? 'Posição de hoje' : tab === 'projecao' ? 'Próximos seis meses' : <MonthPicker month={month} today={today} onChange={setMonth} />}
+        {tab && <span className="phone">{TABS[tab]}{(tab === 'reservas' || tab === 'projecao') && ' · '}</span>}
+        {tab === 'reservas' ? 'Posição de hoje' : tab === 'projecao' ? 'Próximos seis meses' : <MonthPicker month={month} onChange={setMonth} />}
       </>} />
       {/* no celular, as seções e o Lançar ficam no botão + */}
       <div className="moneytabs">
@@ -82,13 +82,14 @@ export function Dinheiro() {
   )
 }
 
-/** O mês fica no próprio subtítulo: tocar abre a lista (um ano para trás, seis meses para a frente). */
-function MonthPicker({ month, today, onChange }: { month: string; today: string; onChange(m: string): void }) {
-  const now = monthKey(today)
+/** Mês com uma seta de cada lado, como no Raiz. */
+function MonthPicker({ month, onChange }: { month: string; onChange(m: string): void }) {
   return (
-    <select className="monthpick" aria-label="Mês" value={month} onChange={(e) => onChange(e.target.value)}>
-      {Array.from({ length: 19 }, (_, i) => addMonths(now, 6 - i)).map((m) => <option key={m} value={m}>{cap(monthName(m)).split(' de ')[0]} de {m.slice(0, 4)}</option>)}
-    </select>
+    <div className="monthpick" role="group" aria-label="Mês">
+      <button type="button" className="iconbtn" aria-label="Mês anterior" onClick={() => onChange(addMonths(month, -1))}><Icon name="antes" size={18} /></button>
+      <span aria-live="polite">{monthTitle(month)}</span>
+      <button type="button" className="iconbtn" aria-label="Próximo mês" onClick={() => onChange(addMonths(month, 1))}><Icon name="depois" size={18} /></button>
+    </div>
   )
 }
 
@@ -234,7 +235,7 @@ function EditDialog({ tx, onClose }: { tx: Transaction; onClose(): void }) {
         <label className="field">Descrição<input className="input" value={text} onChange={(e) => setText(e.target.value)} maxLength={120} /></label>
         <div className="two">
           <label className="field">Valor<input className="input num" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} /></label>
-          <label className="field">Data<input className="input" type="date" value={date} onChange={(e) => setDate(e.target.value)} /></label>
+          <DateField label="Data" value={date} onChange={setDate} />
         </div>
         {status === 'pendente' ? <p className="muted">Fica fora do saldo até você marcar como {tx.kind === 'despesa' ? 'paga' : 'recebida'}.</p>
           : date > today && <p className="muted">Como a data ainda não chegou, entra no saldo sozinha em {shortDate(date)}.</p>}

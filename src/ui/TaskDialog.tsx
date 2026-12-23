@@ -7,6 +7,7 @@ import { HEALTH_AREA, HEALTH_LABEL, type Area, type Health, type Task } from '..
 import { formatMinutes } from '../lib/dates'
 import { readNumber } from '../lib/number'
 import { AreaPicker } from './AreaPicker'
+import { DateField } from './DateField'
 import { Dialog, DURATIONS, Pills, Tiles } from './kit'
 
 const HINT: Record<Health, string> = {
@@ -62,7 +63,7 @@ export function TaskDialog({ task, day, onClose }: { task: Task | null; day: str
         <div className="cardhead"><h2>{task ? 'Editar tarefa' : 'Nova tarefa'}</h2><button type="button" className="btn quiet" onClick={onClose}>Cancelar</button></div>
         <label className="field">Nome<input className="input" value={title} onChange={(e) => setTitle(e.target.value)} maxLength={160} placeholder={health ? TITLE[health] : undefined} autoFocus={!task} /></label>
         <div className="two">
-          <label className="field">Dia<input className="input" type="date" value={dueOn} onChange={(e) => setDueOn(e.target.value)} /></label>
+          <DateField label="Dia" value={dueOn} onChange={setDueOn} />
           <label className="field">Horário<input className="input" type="time" value={time} onChange={(e) => setTime(e.target.value)} /></label>
         </div>
         <label className="field">Duração

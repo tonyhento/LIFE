@@ -8,6 +8,7 @@ import { addMonths, monthStart } from '../raiz/financeiro/domain/dates'
 import { centsToInput, formatCents, parseMoney } from '../raiz/financeiro/domain/money'
 import type { NewPurchase, NewTransaction } from '../raiz/financeiro/service'
 import { monthName, shortDate } from '../lib/dates'
+import { DateField } from './DateField'
 import { Dialog, Pills, Tiles } from './kit'
 
 export const LAUNCH = {
@@ -158,7 +159,7 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
         {(kind === 'despesa' || kind === 'receita') && <Pills<Status> label="Situação" options={STATUS} value={status} onChange={edit(setChosen)} />}
         <div className="two">
           <label className="field">Valor<input className="input num" inputMode="decimal" value={value} onChange={(e) => edit(setValue)(e.target.value)} placeholder="0,00" autoComplete="off" /></label>
-          <label className="field">{kind === 'compra' ? 'Data da compra' : status === 'pendente' && (kind === 'despesa' || kind === 'receita') ? (kind === 'despesa' ? 'Vence em' : 'Previsto para') : 'Data'}<input className="input" type="date" value={date} onChange={(e) => { edit(setDate)(e.target.value); if (kind === 'compra') setMonth(null) }} /></label>
+          <DateField label={kind === 'compra' ? 'Data da compra' : status === 'pendente' && (kind === 'despesa' || kind === 'receita') ? (kind === 'despesa' ? 'Vence em' : 'Previsto para') : 'Data'} value={date} onChange={(v) => { edit(setDate)(v); if (kind === 'compra') setMonth(null) }} />
           {(kind === 'despesa' || kind === 'receita' || kind === 'compra') && (
             <label className="field" style={kind === 'compra' ? undefined : { gridColumn: '1 / -1' }}>Descrição<input className="input" value={text} onChange={(e) => edit(setText)(e.target.value)} maxLength={120}
               placeholder={{ despesa: 'Mercado da semana', receita: 'Salário', compra: 'Fone de ouvido' }[kind]} /></label>

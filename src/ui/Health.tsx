@@ -6,6 +6,7 @@ import { habitItem, isTraining, type DayItem } from '../data/day'
 import { useLife } from '../data/LifeProvider'
 import { logKey, type Change, type LifeState, type Run } from '../data/types'
 import { readNumber } from '../lib/number'
+import { DateField } from './DateField'
 import { Dialog } from './kit'
 
 type Open = { k: 'run'; day: string; item?: DayItem; run?: Run } | { k: 'sleep'; day: string; item: DayItem }
@@ -90,7 +91,7 @@ function RunDialog({ day: first, item, run, onClose }: { day: string; item?: Day
         <div className="cardhead"><h2 style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{label}</h2><button type="button" className="btn quiet" onClick={onClose}>Cancelar</button></div>
         <div className="two">
           <label className="field">Quantos km<input className="input num" inputMode="decimal" autoComplete="off" value={km} onChange={(e) => setKm(e.target.value)} placeholder="2" autoFocus={!run} /></label>
-          <label className="field">Dia<input className="input" type="date" max={today} value={day} onChange={(e) => setDay(e.target.value)} /></label>
+          <DateField label="Dia" max={today} value={day} onChange={setDay} />
         </div>
         <div className="two">
           <label className="field">Minutos<input className="input num" inputMode="numeric" autoComplete="off" maxLength={4} value={min} onChange={(e) => setMin(e.target.value.trim())} placeholder="20" /></label>

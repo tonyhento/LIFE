@@ -36,7 +36,20 @@ export function longDate(iso: string): string {
   const name = dayName(iso)
   return `${name[0].toUpperCase()}${name.slice(1)}, ${d.getDate()} de ${MESES[d.getMonth()]}`
 }
-export const shortDate = (iso: string) => `${iso.slice(8)}/${iso.slice(5, 7)}`
+/** "2026-12-23" -> "23/12/26", o formato de data de todo o app. */
+export const shortDate = (iso: string) => `${iso.slice(8)}/${iso.slice(5, 7)}/${iso.slice(2, 4)}`
+/** "23/12/26" ou "23/12/2026" -> "2026-12-23"; null se a data não existe. */
+export function parseShortDate(text: string): string | null {
+  const m = /^(\d{2})\/(\d{2})\/(\d{2}|\d{4})$/.exec(text.trim())
+  if (!m) return null
+  const iso = `${m[3].length === 2 ? `20${m[3]}` : m[3]}-${m[2]}-${m[1]}`
+  return toISO(parse(iso)) === iso ? iso : null
+}
+/** "2026-12" -> "Dezembro de 2026" */
+export function monthTitle(month: string): string {
+  const name = MESES[Number(month.slice(5, 7)) - 1]
+  return `${name[0].toUpperCase()}${name.slice(1)} de ${month.slice(0, 4)}`
+}
 export function relativeDay(iso: string, ref: string): string {
   if (iso === ref) return 'Hoje'
   if (iso === addDays(ref, 1)) return 'Amanhã'

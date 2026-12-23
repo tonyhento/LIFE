@@ -7,7 +7,8 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from './App'
 import { AuthProvider } from './auth/AuthProvider'
 import { invoiceDue, loadMonth, monthTotals, saveOnce, settle } from './data/money'
-import { addDays, today as deviceToday } from './lib/dates'
+import { addDays, monthTitle, shortDate, today as deviceToday } from './lib/dates'
+import { addMonths } from './raiz/financeiro/domain/dates'
 import { suggestInvoiceMonth } from './raiz/financeiro/domain/card'
 import { FinanceService } from './raiz/financeiro/service'
 import { addUser, createTestDb, RAIZ, TestClient } from './test/pgSupabase'
@@ -152,7 +153,7 @@ describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
     let plus = within(screen.getByRole('dialog', { name: 'Financeiro' })); expect(plus.getByRole('link', { name: 'Projeção' })).toHaveAttribute('aria-current', 'page'); expect(plus.queryByRole('button', { name: 'Receita' })).toBeNull(); await u.click(plus.getByRole('link', { name: 'Lançamentos' }))
     await u.click(screen.getByRole('button', { name: 'Adicionar nesta página' })); plus = within(screen.getByRole('dialog', { name: 'Financeiro' })); await u.click(plus.getByRole('button', { name: 'Receita' }))
     expect(await screen.findByRole('radio', { name: 'Receita' })).toBeChecked(); await u.click(screen.getByRole('button', { name: 'Cancelar' }))
-    await u.click(screen.getByRole('button', { name: 'Adicionar nesta página' })); plus = within(screen.getByRole('dialog', { name: 'Financeiro' })); await u.click(plus.getByRole('link', { name: 'Resumo' })); expect(screen.getByRole('combobox', { name: 'Mês' })).toHaveValue(month)
+    await u.click(screen.getByRole('button', { name: 'Adicionar nesta página' })); plus = within(screen.getByRole('dialog', { name: 'Financeiro' })); await u.click(plus.getByRole('link', { name: 'Resumo' })); expect(within(screen.getByRole('group', { name: 'Mês' })).getByText(monthTitle(month))).toBeInTheDocument()
     await u.click(screen.getByRole('button', { name: 'Adicionar nesta página' })); await u.click(screen.getByRole('button', { name: 'Anotação rápida' }))
     await u.type(screen.getByRole('textbox', { name: 'Anotar' }), 'uber 23,50{Enter}')
     const d = within(await screen.findByRole('dialog', { name: 'Novo lançamento' }))
@@ -241,7 +242,7 @@ describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
     const u = open('/financeiro/lancamentos')
     let d = await launch(u, 'Despesa')
     expect(d.getByRole('radio', { name: 'Realizada' })).toBeChecked(); await u.click(d.getByRole('radio', { name: 'Pendente' }))
-    await u.type(d.getByLabelText('Valor'), '143,10'); await u.type(d.getByLabelText('Descrição'), 'Faculdade'); expect(d.getByLabelText('Vence em')).toHaveValue(today)
+    await u.type(d.getByLabelText('Valor'), '143,10'); await u.type(d.getByLabelText('Descrição'), 'Faculdade'); expect(d.getByLabelText('Vence em')).toHaveValue(shortDate(today))
     await u.click(d.getByRole('button', { name: 'Salvar lançamento' })); await gone()
     expect(await gross()).toBe(start); expect(text((await screen.findByText(/^Falta pagar/)).textContent)).toContain('R$ 143,10')
     await u.click(await screen.findByRole('button', { name: 'Paguei: Faculdade' })); await waitFor(async () => expect(await gross()).toBe(start - 14310))
@@ -251,7 +252,22 @@ describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
     d = await launch(u, 'Compra no crédito'); await u.click(d.getByRole('radio', { name: 'BB Visa' })); await u.type(d.getByLabelText('Valor'), '80')
     const due = `${suggestInvoiceMonth({ closingDay: 8, dueDay: 16 }, today)}-16`
     const fact = within(d.getByLabelText('Fatura desta compra'))
-    expect(fact.getByText(`${due.slice(8)}/${due.slice(5, 7)}`)).toBeInTheDocument(); expect(text(fact.getByText('Total da fatura').parentElement!.textContent)).toContain('R$ 113,34')
+    expect(fact.getByText(shortDate(due))).toBeInTheDocument(); expect(text(fact.getByText('Total da fatura').parentElement!.textContent)).toContain('R$ 113,34')
+  }, 30_000)
+
+  it('as setas trocam o mês e a data é digitada em DD/MM/AA', async () => {
+    const u = open('/financeiro/lancamentos')
+    const m = within(await screen.findByRole('group', { name: 'Mês' }))
+    await u.click(m.getByRole('button', { name: 'Próximo mês' })); expect(m.getByText(monthTitle(addMonths(month, 1)))).toBeInTheDocument()
+    await u.click(m.getByRole('button', { name: 'Mês anterior' })); await u.click(m.getByRole('button', { name: 'Mês anterior' })); expect(m.getByText(monthTitle(addMonths(month, -1)))).toBeInTheDocument()
+    const d = await launch(u, 'Despesa'); const f = d.getByLabelText('Data')
+    await u.clear(f); await u.type(f, '050327'); expect(d.getByLabelText('Vence em')).toHaveValue('05/03/27')
+    // dia que não existe: avisa e volta para a última data válida
+    await u.clear(f); await u.type(f, '310227'); await u.tab(); expect(d.getByRole('alert')).toHaveTextContent('Data inválida')
+    await u.clear(f); await u.type(f, '23/12/2026'); await u.tab(); expect(f).toHaveValue('23/12/26')
+    await u.click(d.getByRole('button', { name: /^Abrir calendário/ }))
+    const c = within(screen.getByRole('dialog', { name: /^Calendário/ })); expect(c.getByRole('heading')).toHaveTextContent('Dezembro de 2026')
+    await u.keyboard('{ArrowRight}{ArrowDown}{Enter}'); expect(f).toHaveValue('31/12/26'); expect(screen.getAllByRole('dialog')).toHaveLength(1)
   }, 30_000)
 
   it('paga antes da data: passa a valer hoje', async () => {

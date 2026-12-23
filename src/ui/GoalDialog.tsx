@@ -6,6 +6,7 @@ import { newGoal } from '../data/make'
 import { HEALTH_AREA, type Goal, type GoalArea, type GoalSource } from '../data/types'
 import { readNumber } from '../lib/number'
 import { AreaPicker } from './AreaPicker'
+import { DateField } from './DateField'
 import { Dialog, Tiles } from './kit'
 
 const SOURCES: { value: GoalSource; label: string }[] = [
@@ -104,8 +105,8 @@ export function GoalDialog({ goal, onClose }: { goal: Goal | null; onClose(): vo
               ? <Tiles label="Hábito" options={habits.map((h) => ({ value: h.id, label: h.name }))} value={habitId} onChange={(id) => { setHabit(id); const h = habits.find((x) => x.id === id); if (h) setArea(h.area) }} />
               : <p className="error">Você ainda não tem hábitos. Crie um em Hábitos primeiro.</p>)}
             <div className="two">
-              <label className="field">Começa<input className="input" type="date" value={startsOn} onChange={(e) => setStart(e.target.value)} /></label>
-              <label className="field">Termina<input className="input" type="date" value={dueOn} onChange={(e) => setDue(e.target.value)} /></label>
+              <DateField label="Começa" value={startsOn} onChange={setStart} />
+              <DateField label="Termina" value={dueOn} onChange={setDue} />
             </div>
             <label className="field">Próximo passo<input className="input" value={next} onChange={(e) => setNext(e.target.value)} maxLength={160} placeholder="Enviar 2 candidaturas" /></label>
           </div>

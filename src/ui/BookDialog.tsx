@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useLife } from '../data/LifeProvider'
 import { newBook } from '../data/make'
 import type { Book } from '../data/types'
+import { DateField } from './DateField'
 import { Dialog, Tiles } from './kit'
 
 export function BookDialog({ book, onClose }: { book: Book | null; onClose(): void }) {
@@ -38,7 +39,7 @@ export function BookDialog({ book, onClose }: { book: Book | null; onClose(): vo
         <div className="two">
           <label className="field">Total de páginas<input className="input" type="number" inputMode="numeric" min={1} value={pages} onChange={(e) => setPages(e.target.value)} /></label>
           {status === 'lendo' && <label className="field">Estou na página<input className="input" type="number" inputMode="numeric" min={0} value={page} onChange={(e) => setPage(e.target.value)} /></label>}
-          {status === 'lido' && <label className="field">Terminei em<input className="input" type="date" value={finished} max={today} onChange={(e) => setFinished(e.target.value)} /></label>}
+          {status === 'lido' && <DateField label="Terminei em" max={today} value={finished} onChange={setFinished} />}
         </div>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn pri">Salvar</button>
