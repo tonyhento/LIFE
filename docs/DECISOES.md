@@ -79,6 +79,7 @@
 - **Definida (pedido do usuário):** Lançamentos tem filtro com as categorias usadas no mês. Receita, transferência e pagamento de fatura não são gasto e aparecem só em Todas.
 - **Definida (pedido do usuário):** meta que não tem valor não pede número. "Só alcançar" é o padrão (menos em Dinheiro) e termina quando a pessoa marca. Ligada a um hábito, avança pelos dias marcados em relação aos previstos no prazo, até 99%.
 - **Definida (pedido do usuário):** concluir um hábito ou tarefa da área Leitura com a quantidade no nome ("Ler 20 páginas") avança o livro aberto, e reabrir volta. Com mais de um livro aberto, pergunta qual foi e quantas páginas, ao marcar e ao desmarcar.
+- **Definida (pedido do usuário):** treinos aparecem na ordem da semana, de segunda a domingo, em todas as listas. Sem dia certo, ficam no fim.
 
 ## Pendências
 

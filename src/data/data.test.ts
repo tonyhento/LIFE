@@ -5,7 +5,7 @@ import { completion, logRun, markExercises, waterTo } from './actions'
 import { dayItems, habitItem, itemOpens, taskItem, moment, progress, slices } from './day'
 import { classify, columns, RemoteError, type Remote } from './remote'
 import { LifeStore } from './store'
-import { activeGoals, expected, pagesIn, goalsAverage, goalView, trainingWeek, turnPages, splitExercise } from './areas'
+import { activeGoals, activeWorkouts, expected, pagesIn, goalsAverage, goalView, trainingWeek, turnPages, splitExercise } from './areas'
 import { newBook, newGoal, newRun, newWorkout } from './make'
 import { DEFAULT_SETTINGS, EMPTY, findArea, logKey, type Change, type Habit, type LifeState, type Task } from './types'
 import { addDays, dayOfYear, weekStart } from '../lib/dates'
@@ -357,6 +357,11 @@ describe('saúde ligada às tarefas e às metas', () => {
     const other = run(two, completion(two, habitItem(two, h, D), D, true, { bookId: 'c', pages: 25 })); expect(other.books.map((x) => x.page)).toEqual([199, 35])
     expect(run(other, completion(other, habitItem(other, h, D), D, false, { bookId: 'c', pages: 25 })).books.map((x) => x.page)).toEqual([199, 10])
     expect(mark({ ...s0, books: [] }, true).logs[logKey('l', D)]).toBe('feito')
+  })
+  it('treinos na ordem da semana, de segunda a domingo', () => {
+    const w = (name: string, days: number[], position: number) => newWorkout({ id: name, name, exercises: ['x'], days, position })
+    const s = state({ workouts: [w('Livre', [], 0), w('Domingo', [0], 1), w('Costas', [1, 5], 2), w('Perna', [2], 2), w('Corrida', [6], 3), w('Peito', [4], 3)] })
+    expect(activeWorkouts(s).map((x) => x.name)).toEqual(['Costas', 'Perna', 'Peito', 'Corrida', 'Domingo', 'Livre'])
   })
   it('área nova não repete as que já existem', () => { expect(findArea(' saúde ', [])).toBe('treino'); expect(findArea('igreja', ['Igreja'])).toBe('Igreja'); expect(findArea('Família', ['Igreja'])).toBeUndefined() })
 })

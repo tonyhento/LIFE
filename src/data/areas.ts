@@ -91,7 +91,10 @@ export function goalsAverage(views: GoalView[]) {
 
 /* ---------- Saúde ---------- */
 export const dayLog = (s: LifeState, day: string) => s.days[day] ?? NO_DAY
-export const activeWorkouts = (s: LifeState) => s.workouts.filter((w) => !w.archived).sort((a, b) => a.position - b.position || a.name.localeCompare(b.name))
+/** Primeiro dia do treino na semana, de segunda (0) a domingo (6); sem dia certo vai para o fim. */
+const firstDay = (w: Workout) => Math.min(7, ...w.days.map((d) => (d + 6) % 7))
+/** Na ordem da semana, que é a ordem em que se treina. */
+export const activeWorkouts = (s: LifeState) => s.workouts.filter((w) => !w.archived).sort((a, b) => firstDay(a) - firstDay(b) || a.position - b.position || a.name.localeCompare(b.name))
 export const workoutLog = (s: LifeState, w: Workout, day: string) => s.workoutLogs[logKey(w.id, day)]
 export const workoutOf = (s: LifeState, day: string) => activeWorkouts(s).find((w) => w.days.includes(weekday(day))) ?? activeWorkouts(s)[0] ?? null
 const REPS = String.raw`\d+(?:\s*(?:-|–|a|/)\s*\d+)*`
