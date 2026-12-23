@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { useLife } from '../data/LifeProvider'
-import { CATEGORIES, invoiceDue, saveOnce, type MonthData } from '../data/money'
+import { CATEGORIES, categoryNamed, invoiceDue, saveOnce, type MonthData } from '../data/money'
 import { createMonthly, type MonthlyPurchase } from '../data/monthly'
 import { moneyError, useMoney } from '../data/MoneyProvider'
 import { activeCreditCards, suggestInvoiceMonth } from '../raiz/financeiro/domain/card'
@@ -42,7 +42,8 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
   const [value, setValue] = useState(start.value ?? '')
   const [date, setDate] = useState(today)
   const [text, setText] = useState(start.text ?? '')
-  const [category, setCategory] = useState(start.category ?? (start.kind === 'fatura' ? 'Outros' : 'Mercado'))
+  const [other, setOther] = useState('')
+  const [picked, setCategory] = useState(start.category ?? (start.kind === 'fatura' ? 'Outros' : 'Mercado'))
   const [accountId, setAccount] = useState(start.accountId ?? accounts[0]?.id ?? '')
   const [toId, setTo] = useState('')
   const [cardId, setCard] = useState(start.cardId ?? cards[0]?.id ?? '')
@@ -56,6 +57,8 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
   const [piggyId, setPiggy] = useState(start.piggyId ?? piggies[0]?.id ?? '')
   const [step, setStep] = useState<'editar' | 'conferir' | 'gravando'>('editar')
   const [error, setError] = useState('')
+  // em Outros dá para dar nome a uma categoria nova: ela passa a existir com este lançamento
+  const category = picked === 'Outros' ? categoryNamed(other, data.ownCategories) : picked
   // o mesmo id em todas as tentativas deste lançamento: reenviar não duplica
   const [id, setId] = useState(() => crypto.randomUUID())
   const [beforeId, setBeforeId] = useState(() => crypto.randomUUID())
@@ -208,7 +211,10 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
           ? <p className="muted">{fromLabel}: <strong>{name(lockedAccount)}</strong>. Esta reserva fica dentro dela.</p>
           : <Tiles label={fromLabel} options={pick(accounts)} value={accountId} onChange={edit(setAccount)} />)}
         {kind === 'transferencia' && <Tiles label="Para" options={pick(accounts.filter((a) => a.id !== from))} value={toId} onChange={edit(setTo)} />}
-        {(kind === 'despesa' || kind === 'compra' || missing > 0) && <Tiles label={missing > 0 ? 'Categoria das compras que faltam' : 'Categoria'} options={CATEGORIES.map((c) => ({ value: c as string, label: c }))} value={category} onChange={edit(setCategory)} />}
+        {(kind === 'despesa' || kind === 'compra' || missing > 0) && <>
+          <Tiles label={missing > 0 ? 'Categoria das compras que faltam' : 'Categoria'} options={[...CATEGORIES.slice(0, -1), ...data.ownCategories, 'Outros'].map((c) => ({ value: c, label: c }))} value={picked} onChange={edit(setCategory)} />
+          {picked === 'Outros' && <label className="field">Nova categoria (opcional)<input className="input" value={other} onChange={(e) => edit(setOther)(e.target.value)} maxLength={24} placeholder="Assinaturas" autoComplete="off" /></label>}
+        </>}
         <div className="finish">
           <p aria-live="polite" className={step === 'editar' ? 'muted' : ''}>{checked.error === null ? (step === 'conferir' ? 'Confira: ' : '') + checked.text : error ? '' : 'Preencha os dados acima.'}</p>
           {error && <p className="error" role="alert">{error}</p>}

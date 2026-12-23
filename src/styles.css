@@ -58,8 +58,8 @@ h2 { font-size: 17px; font-weight: 650; }
 .input { width: 100%; min-width: 0; min-height: 48px; border: 1px solid var(--line); background: var(--bg); border-radius: 14px; padding: 0 16px; color: var(--text); font-size: 16px; }
 textarea.input { padding: 12px 16px; line-height: 1.5; resize: vertical; }
 .input::placeholder { color: var(--muted); opacity: 1; }
-.pills { display: flex; flex-wrap: wrap; gap: 8px; }
-.pill { min-height: 44px; min-width: 44px; padding: 0 15px; border-radius: 22px; background: var(--raise); font-weight: 550; text-align: center; color: var(--text); }
+.pills { display: flex; flex-wrap: wrap; gap: 6px; }
+.pill { min-height: 44px; min-width: 44px; padding: 0 15px; border-radius: 10px; background: var(--raise); font-weight: 550; text-align: center; color: var(--text); }
 .pill[aria-pressed='true'], .pill[aria-checked='true'] { background: var(--text); color: var(--bg); }
 .error { color: var(--erro); font-size: 14px; }
 .actions { display: flex; flex-wrap: wrap; gap: 10px; }
@@ -186,7 +186,7 @@ textarea.input { padding: 12px 16px; line-height: 1.5; resize: vertical; }
 .editor textarea { min-height: 52dvh; line-height: 1.6; resize: vertical; }
 
 /* dinheiro */
-.tiles { display: flex; flex-wrap: wrap; gap: 8px; }
+.tiles { display: flex; flex-wrap: wrap; gap: 6px; }
 .moneytabs { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .moneytabs > nav { display: flex; gap: 2px; padding: 4px; border-radius: 16px; background: var(--card); }
 .moneytabs a { min-height: 44px; padding: 0 16px; border-radius: 12px; display: grid; place-items: center; color: var(--muted); font-weight: 600; text-decoration: none; }
@@ -247,7 +247,7 @@ dialog.focus { width: 100vw; height: 100dvh; max-width: none; max-height: none; 
   .notes { grid-template-columns: minmax(0, 1fr); }
   .notes[data-aberta] > :first-child, .notes:not([data-aberta]) > :last-child { display: none; }
   .tiles, .pairbtn { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .tiles .pill, .pairbtn .btn { width: 100%; min-height: 48px; padding: 4px 6px; border-radius: 12px; font-size: 15px; font-weight: 600; line-height: 1.2; }
+  .tiles .pill, .pairbtn .btn { width: 100%; min-height: 48px; padding: 4px 6px; border-radius: 10px; font-size: 15px; font-weight: 600; line-height: 1.2; }
   .tiles .pill:last-child:nth-child(odd), .pairbtn .btn:last-child:nth-child(odd) { grid-column: 1 / -1; }
   .moneytabs { display: none; }
   .phone { display: inline; }

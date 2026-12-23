@@ -22,6 +22,8 @@ export interface MonthData {
   purchases: Purchase[]
   /** Categoria de cada parcela que cai na fatura deste mês. */
   installments: { cents: number; category: string }[]
+  /** Categorias que a pessoa criou, na ordem alfabética. */
+  ownCategories: string[]
   /** Todas, inclusive encerradas. */
   recurrences: Recurrence[]
   /** Compras do mês que vieram de uma compra mensal. */
@@ -44,6 +46,25 @@ async function monthInstallments(db: SupabaseClient, month: string): Promise<Mon
   return rows.map((r) => ({ cents: Number(r.amount_cents), category: categories.get(r.purchase_id) || 'Outros' }))
 }
 
+const norm = (c: string) => c.trim().replace(/\s+/g, ' ')
+const sameName = (a: string, b: string) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }) === 0
+/** Nome digitado -> a categoria que já existe com esse nome, ou a nova. Vazio vira Outros. */
+export const categoryNamed = (text: string, own: string[]) => { const n = norm(text); return n ? [...CATEGORIES, ...own].find((c) => sameName(c, n)) ?? n : 'Outros' }
+
+/** Não há lista à parte: a categoria existe enquanto algum lançamento a usa, aqui ou no Raiz. */
+async function ownCategories(db: SupabaseClient): Promise<string[]> {
+  const parts = await Promise.all(['fin_transactions', 'fin_card_purchases', 'fin_recurrences'].map((t) => db.from(t).select('category').order('created_at', { ascending: false }).limit(1000)))
+  const found: string[] = []
+  for (const p of parts) {
+    if (p.error) throw new FinanceError('Não foi possível carregar as categorias.')
+    for (const { category } of p.data as { category: string | null }[]) {
+      const c = norm(category ?? '')
+      if (c && ![...CATEGORIES, ...found].some((x) => sameName(x, c))) found.push(c)
+    }
+  }
+  return found.sort((a, b) => a.localeCompare(b, 'pt-BR'))
+}
+
 async function monthlyOf(db: SupabaseClient, from: string, to: string): Promise<MonthData['monthly']> {
   const r = await db.from('fin_card_purchases').select('id, recurrence_id, recurrence_month').gte('purchase_date', from).lte('purchase_date', to)
   if (r.error) throw new FinanceError('Não foi possível carregar as compras mensais.')
@@ -54,12 +75,12 @@ async function monthlyOf(db: SupabaseClient, from: string, to: string): Promise<
 export async function loadMonth(s: FinanceService, db: SupabaseClient, month: string, today: string): Promise<MonthData> {
   const from = monthStart(month)
   const to = lastDayOfMonth(month)
-  const [balances, accounts, cards, invoices, piggies, investments, transactions, purchases, installments, recurrences, monthly] = await Promise.all([
+  const [balances, accounts, cards, invoices, piggies, investments, transactions, purchases, installments, recurrences, monthly, own] = await Promise.all([
     s.balances(today), s.accounts(), s.cards(), s.allInvoices(), s.piggies(today), s.investments(today),
     s.transactions(from, to), s.purchasesBetween(from, to), monthInstallments(db, month),
-    s.recurrences(), monthlyOf(db, from, to),
+    s.recurrences(), monthlyOf(db, from, to), ownCategories(db),
   ])
-  return { recurrences, monthly, month, balances, accounts, cards, invoices, piggies, investments, transactions, purchases, installments }
+  return { recurrences, monthly, ownCategories: own, month, balances, accounts, cards, invoices, piggies, investments, transactions, purchases, installments }
 }
 
 /**

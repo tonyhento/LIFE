@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from './App'
 import { AuthProvider } from './auth/AuthProvider'
-import { invoiceDue, loadMonth, monthTotals, saveOnce, settle } from './data/money'
+import { categoryNamed, invoiceDue, loadMonth, monthTotals, saveOnce, settle } from './data/money'
 import { createMonthly, postDue } from './data/monthly'
 import { addDays, monthTitle, shortDate, today as deviceToday } from './lib/dates'
 import { addMonths, lastDayOfMonth } from './raiz/financeiro/domain/dates'
@@ -294,6 +294,22 @@ describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
     expect(await postDue(s, a.asSupabase(), lastDayOfMonth(addMonths(month, 4)))).toBe(0); expect(await of()).toHaveLength(2)
     for (const p of await of()) await s.deletePurchase(p.id)
   }, 60_000)
+
+  it('Outros cria uma categoria, que aparece nos próximos lançamentos', async () => {
+    const u = open('/financeiro/lancamentos')
+    let d = await launch(u, 'Despesa'); expect(d.queryByLabelText(/^Nova categoria/)).toBeNull()
+    await u.type(d.getByLabelText('Valor'), '20'); await u.type(d.getByLabelText('Descrição'), 'Ração'); await u.click(d.getByRole('radio', { name: 'Outros' })); await u.type(d.getByLabelText(/^Nova categoria/), ' Pets ')
+    await u.click(d.getByRole('button', { name: 'Salvar lançamento' })); await gone()
+    const tx = (await s.transactions(today, today)).find((t) => t.description === 'Ração')!; expect(tx.category).toBe('Pets')
+    await screen.findByText('Ração')
+    d = await launch(u, 'Despesa'); expect(d.getByRole('radio', { name: 'Pets' })).toBeInTheDocument()
+    expect([categoryNamed('pets', ['Pets']), categoryNamed('saude', []), categoryNamed(' ', [])]).toEqual(['Pets', 'Saúde', 'Outros'])
+    await s.deleteTransaction(tx.id)
+    // compra mensal que ainda nem começou também conta
+    await createMonthly(s, a.asSupabase(), { cardId: card, description: 'Plano', category: 'Assinaturas', amountCents: 11000, firstDate: addDays(today, 28) }, today)
+    expect((await loadMonth(s, a.asSupabase(), month, today)).ownCategories).toEqual(['Assinaturas'])
+    await s.setRecurrenceArchived((await s.recurrences()).find((r) => r.description === 'Plano')!.id, true)
+  }, 30_000)
 
   it('paga antes da data: passa a valer hoje', async () => {
     const id = crypto.randomUUID(); await s.createTransaction({ id, kind: 'despesa', accountId: bb, amountCents: 1000, occurredOn: addDays(today, 20), status: 'pendente', description: 'Adiantada' })

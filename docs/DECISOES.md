@@ -70,6 +70,8 @@
 - **Definida (pedido do usuário):** o mês do Financeiro troca com uma seta de cada lado, como no Raiz. Substitui a lista do subtítulo.
 - **Definida (pedido do usuário):** compra aberta pelo cartão de uma conta já vem com o cartão escolhido, sem as outras opções. Vale também para Pagar fatura, Guardar e Resgatar.
 - **Provisória:** compra "Todo mês" usa a recorrência do Raiz. Quando o dia chega, o LIFE lança a compra na fatura ao ser aberto (uma por mês, garantido pelo banco). Encerrar fica em Contas. Excluir um mês pula só aquele mês; excluir pelo Raiz sem pular faz a compra voltar.
+- **Definida (pedido do usuário):** botões de opção com cantos pouco arredondados e mais próximos.
+- **Definida (pedido do usuário):** em Outros dá para criar uma categoria. Ela existe enquanto algum lançamento a usa; não há cadastro separado.
 
 ## Pendências
 
