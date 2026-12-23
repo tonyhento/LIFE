@@ -352,6 +352,10 @@ describe('saúde ligada às tarefas e às metas', () => {
     const end = mark({ ...s0, books: [{ ...b, page: 470 }] }, true); expect(end.books[0]).toMatchObject({ page: 490, status: 'lido', finishedOn: D })
     expect(mark(end, false).books[0]).toMatchObject({ page: 470, status: 'lendo', finishedOn: null })
     expect([pagesIn('Ler', 'leitura'), pagesIn('Escrever 2 páginas', 'estudo'), pagesIn('Ler 15 págs', 'leitura')]).toEqual([0, 0, 15])
+    // dois abertos: vale o escolhido, com as páginas que a pessoa disser
+    const two = { ...s0, books: [b, newBook({ id: 'c', title: 'Outro', pages: 100, page: 10, status: 'lendo' })] }
+    const other = run(two, completion(two, habitItem(two, h, D), D, true, { bookId: 'c', pages: 25 })); expect(other.books.map((x) => x.page)).toEqual([199, 35])
+    expect(run(other, completion(other, habitItem(other, h, D), D, false, { bookId: 'c', pages: 25 })).books.map((x) => x.page)).toEqual([199, 10])
     expect(mark({ ...s0, books: [] }, true).logs[logKey('l', D)]).toBe('feito')
   })
   it('área nova não repete as que já existem', () => { expect(findArea(' saúde ', [])).toBe('treino'); expect(findArea('igreja', ['Igreja'])).toBe('Igreja'); expect(findArea('Família', ['Igreja'])).toBeUndefined() })

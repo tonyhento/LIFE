@@ -1,4 +1,4 @@
-import { activeWorkouts, pagesIn, readDay, workoutLog } from './areas'
+import { activeWorkouts, pagesIn, readDay, workoutLog, type Reading } from './areas'
 import { activeHabits, dayItems, habitItem, isTraining, taskItem, type DayItem } from './day'
 import { weekday } from '../lib/dates'
 import { newRun } from './make'
@@ -72,9 +72,10 @@ function spreadTraining(s: LifeState, day: string, done: boolean, w: Workout | n
 /**
  * Concluir ou reabrir um item. Num hábito com horário, é o mesmo registro da tela Hábitos.
  * Item de saúde leva o registro junto: água soma, treino vai para todos os lugares, e reabrir devolve.
+ * `pick` é o livro escolhido quando há mais de um aberto.
  * `day` é o dia em que foi feito: tarefa de saúde atrasada, adiantada ou sem data vem para ele.
  */
-export function completion(s: LifeState, item: DayItem, day: string, done: boolean): Change[] {
+export function completion(s: LifeState, item: DayItem, day: string, done: boolean, pick?: Reading): Change[] {
   const src = item.source
   const out: Change[] = []
   if (item.health === 'corrida' && !done) {
@@ -93,7 +94,7 @@ export function completion(s: LifeState, item: DayItem, day: string, done: boole
   out.push(src.kind === 'habit'
     ? { t: 'log', habitId: src.habit.id, day, status: done ? 'feito' : null }
     : { t: 'task.set', id: src.task.id, patch: { doneAt: done ? new Date().toISOString() : null, ...(done && item.health && src.task.dueOn !== day ? { dueOn: day } : {}) } })
-  const read = done !== (item.status === 'feito') ? readDay(s, pagesIn(item.title, item.area), day, done) : null
+  const read = done !== (item.status === 'feito') ? readDay(s, pick ?? { pages: pagesIn(item.title, item.area) }, day, done) : null
   if (read) out.push({ t: 'set', list: 'books', id: read.book.id, patch: read.patch })
   if (src.kind === 'task' && item.health === 'agua') {
     out.push(...waterTo(s, day, (s.water[day] ?? 0) + (src.task.amount ?? 250) * (done ? 1 : -1)))

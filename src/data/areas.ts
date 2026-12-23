@@ -133,16 +133,21 @@ export function turnPages(b: Book, n: number, today: string): Partial<Omit<Book,
 
 /** "Ler 20 páginas" na área Leitura: quantas páginas valem ao concluir. 0: não mexe no livro. */
 export const pagesIn = (name: string, area: string) => (area === 'leitura' ? Number(/(\d{1,3})\s*p[aá]g/i.exec(name)?.[1] ?? 0) : 0)
-/**
- * Leitura do dia no livro aberto: concluir avança, reabrir volta. Reabrir o dia em que
- * o livro acabou traz ele de volta para Lendo agora.
- */
-export function readDay(s: LifeState, n: number, day: string, done: boolean): { book: Book; patch: Partial<Omit<Book, 'id'>> } | null {
-  if (!n) return null
-  const ended = done ? undefined : s.books.find((b) => b.status === 'lido' && b.finishedOn === day)
-  const book = ended ?? reading(s)[0]
-  if (!book) return null
-  return { book, patch: done ? turnPages(book, n, day) : { page: Math.max(0, book.page - n), ...(ended ? { status: 'lendo' as const, finishedOn: null } : {}) } }
+/** Livros que uma leitura pode mexer. Ao desmarcar, vale também o que foi terminado naquele dia. */
+export const booksOf = (s: LifeState, day: string, done: boolean) => [...(done ? [] : s.books.filter((b) => b.status === 'lido' && b.finishedOn === day)), ...reading(s)]
+/** Leitura do dia num livro; sem escolha, vale o primeiro aberto. */
+export interface Reading { bookId?: string; pages: number }
+/** Concluir avança o livro e reabrir volta; o que tinha acabado naquele dia volta para Lendo agora. */
+export function readDay(s: LifeState, { bookId, pages }: Reading, day: string, done: boolean): { book: Book; patch: Partial<Omit<Book, 'id'>> } | null {
+  const list = booksOf(s, day, done)
+  const book = bookId ? list.find((b) => b.id === bookId) : list[0]
+  if (!book || !pages) return null
+  return { book, patch: done ? turnPages(book, pages, day) : { page: Math.max(0, book.page - pages), ...(book.status === 'lido' ? { status: 'lendo' as const, finishedOn: null } : {}) } }
+}
+export function readText(read: ReturnType<typeof readDay>, done: boolean): string {
+  if (!read) return done ? 'Feita' : 'Reaberta'
+  const { book, patch } = read
+  return patch.status === 'lido' ? `Você terminou ${book.title}!` : `${book.title}: ${done ? 'agora' : 'de volta'} na página ${patch.page}${book.pages ? ` de ${book.pages}` : ''}`
 }
 
 /* ---------- Notas ---------- */

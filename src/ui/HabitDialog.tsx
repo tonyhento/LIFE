@@ -25,7 +25,8 @@ export function HabitDialog({ habit, onClose }: { habit: Habit | null; onClose()
   const mark = pickedMark ?? guessed
   const health = area === HEALTH_AREA && mark !== 'so' ? mark : null
   const pages = pagesIn(name, area)
-  const book = reading(state)[0]
+  const books = reading(state)
+  const book = books[0]
   const [days, setDays] = useState<number[]>(habit?.days ?? [])
   const [time, setTime] = useState(habit?.time ?? '')
   const [duration, setDuration] = useState(habit?.duration ? String(habit.duration) : '')
@@ -70,6 +71,7 @@ export function HabitDialog({ habit, onClose }: { habit: Habit | null; onClose()
           {mark === 'agua' && <p className="muted">Ligado aos copos: marca sozinho quando você chega em {state.settings.water.toLocaleString('pt-BR')} ml. Marcar aqui completa a água do dia. A meta fica em Perfil.</p>}
         </>}
         {area === 'leitura' && kind === 'habito' && <p className="muted">{!pages ? 'Coloque a quantidade no nome (ex.: Ler 20 páginas) para o livro avançar sozinho ao marcar.'
+          : books.length > 1 ? `Ao marcar, você escolhe qual livro leu e ele avança ${pages} páginas em Leituras.`
           : book ? `Ao marcar, ${book.title} avança ${pages} páginas em Leituras. Hoje você está na ${book.page}.` : `Ao marcar, o livro aberto em Leituras avança ${pages} páginas. Você ainda não tem um livro em Lendo agora.`}</p>}
         <div className="field">
           <span aria-hidden="true">Dias da semana{kind === 'habito' && ' (opcional)'}</span>

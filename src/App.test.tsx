@@ -98,6 +98,13 @@ it('marcar "Ler 20 páginas" atualiza o livro em Leituras', async () => {
   expect(screen.getByText(/A Nuvem avança 20 páginas/)).toBeInTheDocument(); await u.click(screen.getByRole('button', { name: 'Salvar' }))
   await u.click(screen.getByRole('checkbox', { name: 'Ler 20 páginas, hoje' })); expect(screen.getByText('A Nuvem: agora na página 219 de 490')).toBeInTheDocument()
   await u.click(screen.getAllByRole('link', { name: 'Leituras' })[0]); expect(screen.getByText('página 219 de 490')).toBeInTheDocument()
+  // segundo livro aberto: passa a perguntar qual foi, ao marcar e ao desmarcar
+  await u.click(screen.getByRole('button', { name: /^Livro/ })); await u.type(screen.getByLabelText('Título'), 'Duna'); await u.click(screen.getByRole('button', { name: 'Salvar' }))
+  await u.click(screen.getAllByRole('link', { name: 'Hábitos' })[0]); const box = () => screen.getByRole('checkbox', { name: 'Ler 20 páginas, hoje' })
+  await u.click(box()); await u.click(screen.getByRole('radio', { name: 'A Nuvem' })); await u.click(screen.getByRole('button', { name: 'Desmarcar leitura' })); expect(box()).not.toBeChecked(); expect(screen.getByText('A Nuvem: de volta na página 199 de 490')).toBeInTheDocument()
+  await u.click(box()); expect(screen.getByRole('radio', { name: 'A Nuvem' })).toBeChecked(); await u.click(screen.getByRole('button', { name: 'Cancelar' })); expect(box()).not.toBeChecked()
+  await u.click(box()); await u.click(screen.getByRole('radio', { name: 'Duna' })); await u.clear(screen.getByLabelText('Páginas lidas')); await u.type(screen.getByLabelText('Páginas lidas'), '25'); await u.click(screen.getByRole('button', { name: 'Marcar leitura' }))
+  expect(box()).toBeChecked(); expect(screen.getByText('Duna: agora na página 25')).toBeInTheDocument()
 })
 it('meta ligada a um hábito não exige número', async () => {
   const u = open('/habitos')

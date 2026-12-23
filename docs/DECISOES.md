@@ -78,7 +78,7 @@
 - **Definida (pedido do usuário):** no mês atual, o Resumo e o Início mostram "Saldo hoje", a soma das contas, no lugar de "Sobrou". Nos outros meses continua entrou menos saiu.
 - **Definida (pedido do usuário):** Lançamentos tem filtro com as categorias usadas no mês. Receita, transferência e pagamento de fatura não são gasto e aparecem só em Todas.
 - **Definida (pedido do usuário):** meta que não tem valor não pede número. "Só alcançar" é o padrão (menos em Dinheiro) e termina quando a pessoa marca. Ligada a um hábito, avança pelos dias marcados em relação aos previstos no prazo, até 99%.
-- **Definida (pedido do usuário):** concluir um hábito ou tarefa da área Leitura com a quantidade no nome ("Ler 20 páginas") avança o livro aberto, e reabrir volta. Com mais de um livro aberto, vale o primeiro de Lendo agora.
+- **Definida (pedido do usuário):** concluir um hábito ou tarefa da área Leitura com a quantidade no nome ("Ler 20 páginas") avança o livro aberto, e reabrir volta. Com mais de um livro aberto, pergunta qual foi e quantas páginas, ao marcar e ao desmarcar.
 
 ## Pendências
 
