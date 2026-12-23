@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLocation } from 'react-router'
-import { formatKm, formatPace, formatTime, goalsAverage, runsOf, type GoalView } from '../data/areas'
+import { formatKm, formatPace, formatTime, goalsAverage, isOpenGoal, runsOf, type GoalView } from '../data/areas'
 import { useLife } from '../data/LifeProvider'
 import { newTask } from '../data/make'
 import { guessHealth } from '../data/capture'
@@ -12,7 +12,7 @@ import { GoalDialog } from '../ui/GoalDialog'
 import { GoalList } from '../ui/GoalList'
 import { usePageMenu } from '../ui/PageMenu'
 import { useHealth } from '../ui/Health'
-import { areaColor, Dialog, Icon, Ring } from '../ui/kit'
+import { areaColor, Dialog, Icon, Pills, Ring } from '../ui/kit'
 import { Header } from './Header'
 
 const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`
@@ -61,11 +61,15 @@ export function Metas() {
   )
 }
 
+/** Meta sem número: ninguém digita porcentagem, só diz em que pé está. */
+const STEPS = [{ value: 0, label: 'No começo' }, { value: 25, label: '25%' }, { value: 50, label: 'Metade' }, { value: 75, label: '75%' }, { value: 100, label: 'Alcançada' }]
+
 function GoalDetail({ v, onEdit, onClose }: { v: GoalView; onEdit(): void; onClose(): void }) {
   const { act, today, state } = useLife()
   const [text, setText] = useState('')
   const g = v.goal
   const n = readNumber(text)
+  const mark = (progress: number, done: string) => act(done, { t: 'set', list: 'goals', id: g.id, patch: { progress } })
   const habit = state.habits.find((h) => h.id === g.habitId)
   const health = useHealth()
   const runs = g.source === 'corrida' || g.source === 'km' ? runsOf(state, g) : null
@@ -79,15 +83,19 @@ function GoalDetail({ v, onEdit, onClose }: { v: GoalView; onEdit(): void; onClo
         <div className="cardhead"><h2 style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{g.title}</h2><button type="button" className="btn quiet" onClick={onClose}>Fechar</button></div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 20 }}>
           <Ring ratio={v.ratio} color={areaColor(g.area)} size={104} font={22} />
-          <div style={{ minWidth: 0 }}><p style={{ fontWeight: 600 }}>{v.text}</p><p className="muted">{v.pace}</p><p className="muted">{today < g.startsOn ? `Conta a partir de ${shortDate(g.startsOn)}/${g.startsOn.slice(0, 4)}` : `Até ${shortDate(g.dueOn)}/${g.dueOn.slice(0, 4)}`}</p></div>
+          <div style={{ minWidth: 0 }}><p style={{ fontWeight: 600 }}>{v.text}</p><p className="muted">{v.pace}</p><p className="muted">{today < g.startsOn ? `Conta a partir de ${shortDate(g.startsOn)}` : `Até ${shortDate(g.dueOn)}`}</p></div>
         </div>
-        {g.source === 'manual' ? (
+        {g.source === 'manual' && isOpenGoal(g) ? <Pills label="Como está" options={STEPS} value={g.progress} onChange={(p) => mark(p, p >= 100 ? 'Meta alcançada!' : 'Meta atualizada')} />
+        : g.source === 'manual' ? (
           <form className="field" onSubmit={(e) => { e.preventDefault(); if (n === null || n < 0) return; act('Meta atualizada', { t: 'set', list: 'goals', id: g.id, patch: { progress: Math.round(n * 100) / 100 } }); setText('') }}>
-            <label htmlFor="ja-fiz">{g.unit === '%' ? 'Quanto já avancei, de 0 a 100' : `Quanto já fiz${g.unit ? ` (${g.unit})` : ''}`}</label>
+            <label htmlFor="ja-fiz">{`Quanto já fiz${g.unit ? ` (${g.unit})` : ''}`}</label>
             <span style={{ display: 'flex', gap: 8 }}><input id="ja-fiz" className="input num" inputMode="decimal" autoComplete="off" placeholder={String(g.progress).replace('.', ',')} value={text} onChange={(e) => setText(e.target.value)} />
               <button className="btn pri" disabled={n === null || n < 0}>Atualizar</button></span>
           </form>
         ) : <p className="muted">{from[g.source]}</p>}
+        {g.source === 'habito' && isOpenGoal(g) && (g.progress >= 100
+          ? <button type="button" className="btn" onClick={() => mark(0, 'Meta reaberta')}>Ainda não alcancei</button>
+          : <button type="button" className="btn pri" onClick={() => mark(100, 'Meta alcançada!')}>Alcancei a meta</button>)}
         {runs && (
           <div>
             {runs.length > 0 && <ul>{runs.slice(0, 4).map((r) => <li className="row" key={r.id}><button type="button" className="grow" onClick={() => health.run(r)} aria-label={`Editar corrida de ${shortDate(r.day)}`}><span style={{ fontWeight: 600 }}>{formatKm(r.meters)}{r.seconds ? ` em ${formatTime(r.seconds)}` : ''}</span><small>{[shortDate(r.day), formatPace(r)].filter(Boolean).join(' · ')}</small></button></li>)}</ul>}

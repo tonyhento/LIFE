@@ -26,7 +26,7 @@ export function Leituras() {
   const want = state.books.filter((b) => b.status === 'quero')
   const goal = state.settings.books
   function plus10(b: Book) { const patch = turnPages(b, 10, today); act(patch.status ? 'Livro concluído' : `+10 páginas em ${b.title}`, { t: 'set', list: 'books', id: b.id, patch }) }
-  const line = (b: Book) => <li className="row" key={b.id}><button type="button" className="grow" aria-label={`Editar ${b.title}`} onClick={() => setOpen({ book: b })}><span>{b.title}</span><small>{[b.author, b.finishedOn && `terminei em ${shortDate(b.finishedOn)}/${b.finishedOn.slice(0, 4)}`].filter(Boolean).join(' · ')}</small></button>
+  const line = (b: Book) => <li className="row" key={b.id}><button type="button" className="grow" aria-label={`Editar ${b.title}`} onClick={() => setOpen({ book: b })}><span>{b.title}</span><small>{[b.author, b.finishedOn && `terminei em ${shortDate(b.finishedOn)}`].filter(Boolean).join(' · ')}</small></button>
     {b.status === 'quero' && <button type="button" className="btn quiet" onClick={() => act('Boa leitura', { t: 'set', list: 'books', id: b.id, patch: { status: 'lendo' } })}>Começar</button>}</li>
   return (
     <>

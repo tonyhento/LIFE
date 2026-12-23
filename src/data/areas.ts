@@ -15,6 +15,20 @@ export const runsOf = (s: LifeState, g: Goal) => sortedRuns(s).filter((r) => inG
 /** Unidade das metas que se preenchem sozinhas. */
 const UNIT: Partial<Record<GoalSource, string>> = { livros: 'livros', habito: 'vezes', corrida: 'km', km: 'km', treinos: 'treinos', agua: 'dias', sono: 'noites' }
 export const goalUnit = (g: Pick<Goal, 'source' | 'unit'>) => (g.source === 'manual' ? g.unit : g.unit || UNIT[g.source] || '')
+/** Meta sem número ("tirar a certificação"): vai de 0 a 100 e termina quando a pessoa diz que alcançou. */
+export const isOpenGoal = (g: Pick<Goal, 'unit'>) => g.unit === '%'
+const habitDays = (s: LifeState, g: Goal) => (!g.habitId ? 0 : Object.entries(s.logs).filter(([k, v]) => {
+  const [id, day] = k.split('|')
+  return v === 'feito' && id === g.habitId && inGoal(g, day)
+}).length)
+/** Quantas vezes o hábito cabe no prazo: os dias marcados nele ou, sem dia certo, as vezes por semana. */
+export function plannedDays(s: LifeState, g: Goal): number {
+  const h = s.habits.find((x) => x.id === g.habitId)
+  if (!h) return 1
+  const span = days(g.startsOn, g.dueOn) + 1
+  const n = h.days.length ? Array.from({ length: span }, (_, i) => weekday(addDays(g.startsOn, i))).filter((d) => h.days.includes(d)).length : Math.round((span / 7) * h.goal)
+  return Math.max(1, n)
+}
 /** Andamento atual. `null`: depende do Financeiro, que ainda não respondeu (ou está sem internet). */
 export function goalValue(s: LifeState, g: Goal, savedCents: number | null): number | null {
   switch (g.source) {
@@ -23,10 +37,9 @@ export function goalValue(s: LifeState, g: Goal, savedCents: number | null): num
     case 'livros':
       return s.books.filter((b) => b.finishedOn && b.finishedOn >= g.startsOn && b.finishedOn <= g.dueOn).length
     case 'habito':
-      return !g.habitId ? 0 : Object.entries(s.logs).filter(([k, v]) => {
-        const [id, day] = k.split('|')
-        return v === 'feito' && id === g.habitId && day >= g.startsOn && day <= g.dueOn
-      }).length
+      if (!isOpenGoal(g)) return habitDays(s, g)
+      // cumprir todos os dias ainda não é alcançar: o 100% quem dá é a pessoa
+      return g.progress >= 100 ? 100 : Math.min(99, Math.floor((habitDays(s, g) / plannedDays(s, g)) * 100))
     case 'corrida':
       return Math.max(0, ...runsOf(s, g).map((r) => r.meters)) / 1000
     case 'km':
@@ -41,7 +54,7 @@ export function goalValue(s: LifeState, g: Goal, savedCents: number | null): num
       return savedCents === null ? null : savedCents / 100
   }
 }
-const isPercent = (g: Goal) => g.source === 'manual' && g.unit === '%'
+const isPercent = isOpenGoal
 const isMoney = (g: Goal) => g.source === 'guardado' || g.unit === 'R$'
 export function goalAmount(g: Goal, n: number): string {
   if (isMoney(g)) return n.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })
@@ -53,14 +66,16 @@ export function goalView(s: LifeState, g: Goal, today: string, savedCents: numbe
   const ratio = (value ?? 0) / g.target
   const exp = expected(g, today)
   const unit = isMoney(g) || isPercent(g) || !goalUnit(g) ? '' : ` ${goalUnit(g)}`
-  const text = value === null ? 'Conecte à internet para ver' : isPercent(g) ? `${goalAmount(g, value)} concluído` : `${goalAmount(g, value)} de ${goalAmount(g, g.target)}${unit}`
+  const text = value === null ? 'Conecte à internet para ver' : isPercent(g) ? (ratio >= 1 ? 'Alcançada' : g.source === 'habito' ? `${habitDays(s, g)} de ${plannedDays(s, g)} dias` : `${goalAmount(g, value)} concluído`) : `${goalAmount(g, value)} de ${goalAmount(g, g.target)}${unit}`
   let pace = ''
   if (value !== null) {
     const gap = (exp - ratio) * g.target
     const left = Math.round((g.target - value) * 100) / 100
     const behind = isMoney(g) ? Math.round(gap * 100) / 100 : Math.ceil(gap - 1e-9)
-    pace = ratio >= 1 ? 'Concluída' : today < g.startsOn ? 'Ainda não começou' : today > g.dueOn ? 'Prazo encerrado'
+    const rest = days(today, g.dueOn)
+    pace = ratio >= 1 ? (isPercent(g) ? '' : 'Concluída') : today < g.startsOn ? 'Ainda não começou' : today > g.dueOn ? 'Prazo encerrado'
       // a maior distância não cresce todo dia: ritmo não faz sentido, falta quanto faz
+      : isPercent(g) && g.source === 'manual' ? (rest === 0 ? 'O prazo é hoje' : rest === 1 ? 'Falta 1 dia' : `Faltam ${rest} dias`)
       : g.source === 'corrida' ? `${left === 1 ? 'Falta' : 'Faltam'} ${goalAmount(g, left)} km`
       : behind > 0 && gap / g.target > 0.01 ? `${goalAmount(g, behind)}${unit} atrás do ritmo` : ratio - exp > 0.03 ? 'À frente do ritmo' : 'No ritmo'
   }

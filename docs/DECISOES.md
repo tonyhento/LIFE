@@ -77,6 +77,7 @@
 - **Definida (pedido do usuário):** o quadro Atenção pode ser minimizado. Fica o número de avisos, e a escolha é guardada no aparelho.
 - **Definida (pedido do usuário):** no mês atual, o Resumo e o Início mostram "Saldo hoje", a soma das contas, no lugar de "Sobrou". Nos outros meses continua entrou menos saiu.
 - **Definida (pedido do usuário):** Lançamentos tem filtro com as categorias usadas no mês. Receita, transferência e pagamento de fatura não são gasto e aparecem só em Todas.
+- **Definida (pedido do usuário):** meta que não tem valor não pede número. "Só alcançar" é o padrão (menos em Dinheiro) e termina quando a pessoa marca. Ligada a um hábito, avança pelos dias marcados em relação aos previstos no prazo, até 99%.
 
 ## Pendências
 
