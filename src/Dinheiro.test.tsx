@@ -9,6 +9,7 @@ import { AuthProvider } from './auth/AuthProvider'
 import { categoryNamed, invoiceDue, loadMonth, moneyAlerts, monthTotals, saveOnce, settle } from './data/money'
 import { createMonthly, postDue } from './data/monthly'
 import { addDays, monthTitle, shortDate, today as deviceToday } from './lib/dates'
+import { formatCents } from './raiz/financeiro/domain/money'
 import { addMonths, lastDayOfMonth } from './raiz/financeiro/domain/dates'
 import { suggestInvoiceMonth } from './raiz/financeiro/domain/card'
 import { FinanceService } from './raiz/financeiro/service'
@@ -334,6 +335,13 @@ describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
     await waitFor(() => expect(screen.queryByText('Fatura Santander')).toBeNull())
     await s.setAccountArchived(id, true)
   }, 30_000)
+
+  it('Resumo: no mês atual mostra o saldo das contas; nos outros, o que sobrou', async () => {
+    const u = open('/financeiro')
+    const sum = (await s.balances(today)).filter((b) => !b.archived).reduce((x, b) => x + b.availableCents, 0)
+    expect(text((await screen.findByText('Saldo hoje')).parentElement!.textContent)).toBe(`Saldo hoje${text(formatCents(sum))}`)
+    await u.click(screen.getByRole('button', { name: 'Mês anterior' })); expect(await screen.findByText('Sobrou')).toBeInTheDocument(); expect(screen.queryByText('Saldo hoje')).toBeNull()
+  })
 
   it('paga antes da data: passa a valer hoje', async () => {
     const id = crypto.randomUUID(); await s.createTransaction({ id, kind: 'despesa', accountId: bb, amountCents: 1000, occurredOn: addDays(today, 20), status: 'pendente', description: 'Adiantada' })

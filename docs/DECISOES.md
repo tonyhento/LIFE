@@ -75,6 +75,7 @@
 - **Definida:** compra feita em outro mês aparece em Lançamentos e no Resumo do mês em que cai na fatura, no dia do vencimento. A lista e o "Saiu" passam a falar do mesmo dinheiro.
 - **Definida (pedido do usuário):** conta negativa e fatura vencida em aberto aparecem em Atenção, no Resumo, e no Início. Sem problema, o quadro não aparece.
 - **Definida (pedido do usuário):** o quadro Atenção pode ser minimizado. Fica o número de avisos, e a escolha é guardada no aparelho.
+- **Definida (pedido do usuário):** no mês atual, o Resumo e o Início mostram "Saldo hoje", a soma das contas, no lugar de "Sobrou". Nos outros meses continua entrou menos saiu.
 
 ## Pendências
 

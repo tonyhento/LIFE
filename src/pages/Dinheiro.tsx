@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { NavLink, useLocation, useNavigate, useParams } from 'react-router'
 import { useLife } from '../data/LifeProvider'
-import { CATEGORY_COLOR, invoiceDue, isOpen, loadMonth, moneyAlerts, monthTotals, nextMonths, settle, type MoneyAlerts, type MonthData } from '../data/money'
+import { cashCents, CATEGORY_COLOR, invoiceDue, isOpen, loadMonth, moneyAlerts, monthTotals, nextMonths, settle, type MoneyAlerts, type MonthData } from '../data/money'
 import { deleteMonthly } from '../data/monthly'
 import { moneyError, useMoney, useMoneyData } from '../data/MoneyProvider'
 import { TX_LABEL, txSign, type Account, type PiggyBalance, type Purchase, type Recurrence, type Transaction } from '../data/moneyTypes'
@@ -94,13 +94,21 @@ function MonthPicker({ month, onChange }: { month: string; onChange(m: string): 
   )
 }
 
-export function Totals({ t }: { t: ReturnType<typeof monthTotals> }) {
+/**
+ * No mês atual, o terceiro número é o saldo das contas (`cash`), que é o que a
+ * pessoa confere no banco. Nos outros meses, é entrou menos saiu.
+ */
+export function Totals({ t, cash }: { t: ReturnType<typeof monthTotals>; cash?: number }) {
+  const last = cash ?? t.leftCents
   return (
+    <>
     <div className="three" style={{ margin: '12px 0 4px' }}>
       <div><div className="muted">Entrou</div><div className="num" style={{ color: 'var(--verde)' }}>{formatCents(t.inCents)}</div></div>
       <div><div className="muted">Saiu</div><div className="num" style={{ color: 'var(--erro)' }}>{formatCents(t.outCents)}</div></div>
-      <div><div className="muted">Sobrou</div><div className="num" style={{ color: t.leftCents < 0 ? 'var(--erro)' : undefined }}>{formatCents(t.leftCents)}</div></div>
+      <div><div className="muted">{cash === undefined ? 'Sobrou' : 'Saldo hoje'}</div><div className="num" style={{ color: last < 0 ? 'var(--erro)' : undefined }}>{formatCents(last)}</div></div>
     </div>
+    {cash !== undefined && cash !== t.leftCents && <p className="muted" style={{ fontSize: 13 }}>Saldo hoje é a soma das contas. Conta também o que elas já tinham ou deviam antes.</p>}
+    </>
   )
 }
 
@@ -157,7 +165,7 @@ function Resumo({ data, open }: { data: MonthData; open(l: LaunchStart): void })
       <div className="moneyhome">
         <section className="card">
           <h2 className="dothead">Para onde foi o dinheiro</h2>
-          <Totals t={t} />
+          <Totals t={t} cash={data.month === today.slice(0, 7) ? cashCents(data.balances) : undefined} />
           <SpendList items={t.categories} />
         </section>
         <section className="card">

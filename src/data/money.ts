@@ -114,17 +114,20 @@ export function monthTotals(d: Pick<MonthData, 'transactions' | 'installments'>,
   return { inCents, outCents, leftCents: inCents - outCents, categories }
 }
 
-/** Só entrou, saiu e sobrou do mês atual, para o Início. */
 /** O que não pode passar despercebido: conta no vermelho e fatura vencida em aberto. */
 export function moneyAlerts(balances: AccountBalance[], invoices: Invoice[], today: string) {
   return { negative: balances.filter((b) => !b.archived && b.availableCents < 0), late: overdueInvoices(invoices, today) }
 }
 export type MoneyAlerts = ReturnType<typeof moneyAlerts>
 
+/** Dinheiro que está nas contas, já sem o que as reservas guardam dentro delas. */
+export const cashCents = (balances: AccountBalance[]) => balances.filter((b) => !b.archived).reduce((x, b) => x + b.availableCents, 0)
+
+/** Entrou, saiu e saldo de hoje, para o Início. */
 export async function loadTotals(s: FinanceService, db: SupabaseClient, today: string) {
   const month = monthKey(today)
   const [transactions, installments, balances, invoices] = await Promise.all([s.transactions(monthStart(month), lastDayOfMonth(month)), monthInstallments(db, month), s.balances(today), s.allInvoices()])
-  return { ...monthTotals({ transactions, installments }, today), alerts: moneyAlerts(balances, invoices, today) }
+  return { ...monthTotals({ transactions, installments }, today), alerts: moneyAlerts(balances, invoices, today), cash: cashCents(balances) }
 }
 
 /** Dia em que vence a fatura do mês informado (dia 31 vira o último dia do mês). */

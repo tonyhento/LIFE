@@ -117,7 +117,7 @@ function MoneyCard() {
   return (
     <section className="card">
       <div className="cardhead"><h2 className="dothead">Financeiro de {monthName(today)}</h2><Link className="btn quiet" to="/financeiro">Ver tudo</Link></div>
-      {data ? <><Alerts alerts={data.alerts} /><Totals t={data} /><SpendList items={data.categories.slice(0, 5)} /></> : <p className="muted" role="status">{error ? 'Sem conexão com o banco agora.' : 'Buscando…'}</p>}
+      {data ? <><Alerts alerts={data.alerts} /><Totals t={data} cash={data.cash} /><SpendList items={data.categories.slice(0, 5)} /></> : <p className="muted" role="status">{error ? 'Sem conexão com o banco agora.' : 'Buscando…'}</p>}
     </section>
   )
 }
