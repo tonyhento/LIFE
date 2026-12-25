@@ -111,11 +111,14 @@ it('meta com passos: somam 90% e o teste final fecha', async () => {
   await u.click(screen.getByRole('button', { name: 'Nova meta' })); let d = within(screen.getByRole('dialog'))
   await u.type(d.getByLabelText('Meta'), 'Falar inglês'); await u.type(d.getByLabelText(/Primeiro passo/), 'Terminar o curso'); await u.type(d.getByLabelText(/teste final/), 'Conversar em inglês'); await u.click(d.getByRole('button', { name: 'Salvar' }))
   await u.click(screen.getByRole('button', { name: 'Falar inglês, Pessoal, 0%' })); d = within(screen.getByRole('dialog'))
-  expect(d.queryByRole('radio', { name: 'Metade' })).toBeNull(); expect(d.getByText('0 de 1 passo')).toBeInTheDocument()
+  expect(d.queryByRole('radio', { name: 'Metade' })).toBeNull(); expect(d.getByText('0 de 1 passo')).toBeInTheDocument(); expect(d.queryByRole('button', { name: 'Passei' })).toBeNull()
   await u.type(d.getByLabelText('Novo passo'), 'Ver um filme sem legenda{Enter}'); await u.click(d.getByRole('checkbox', { name: 'Concluir: Terminar o curso' })); expect(d.getByText('1 de 2 passos')).toBeInTheDocument(); expect(d.getByText('45%')).toBeInTheDocument()
   await u.click(d.getByRole('checkbox', { name: 'Concluir: Ver um filme sem legenda' })); expect(d.getByText('90%')).toBeInTheDocument(); expect(d.getByText('Falta só o teste final')).toBeInTheDocument(); expect(d.getByText(/^Conversar em inglês\. /)).toBeInTheDocument()
   await u.click(d.getByRole('button', { name: 'Passei' })); expect(d.getByText('100%')).toBeInTheDocument()
-  await u.click(d.getByRole('button', { name: 'Reabrir' })); await u.click(d.getByRole('button', { name: 'Excluir passo: Ver um filme sem legenda' })); expect(d.getByText('1 de 1')).toBeInTheDocument()
+  // passo novo depois de alcançada: volta a contar, e o teste precisa ser refeito
+  await u.type(d.getByLabelText('Novo passo'), 'Viajar{Enter}'); expect(d.getByText('60%')).toBeInTheDocument(); expect(d.queryByText('Teste final')).toBeNull()
+  await u.click(d.getByRole('checkbox', { name: 'Concluir: Viajar' })); expect(d.getByText('90%')).toBeInTheDocument(); expect(d.getByRole('button', { name: 'Passei' })).toBeInTheDocument(); await u.click(d.getByRole('button', { name: 'Excluir passo: Viajar' }))
+  await u.click(d.getByRole('button', { name: 'Excluir passo: Ver um filme sem legenda' })); expect(d.getByText('1 de 1')).toBeInTheDocument()
   // editar a meta não perde passos nem o teste
   await u.click(d.getByRole('button', { name: 'Editar meta' })); await u.click(screen.getByRole('button', { name: 'Salvar' })); expect(screen.getByRole('button', { name: 'Falar inglês, Pessoal, 90%' })).toBeInTheDocument()
 })

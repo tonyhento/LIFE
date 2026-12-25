@@ -28,6 +28,8 @@ export const isStepped = (g: Goal) => g.source === 'manual' && isOpenGoal(g) && 
 /** Grava os passos e mantém o "próximo passo" igual ao primeiro em aberto. */
 export const withSteps = (g: Goal | null, steps: GoalStep[], final = g ? finalStep(g) : undefined): Pick<Goal, 'steps' | 'nextStep'> =>
   ({ steps: [...steps, ...(final?.text ? [final] : [])], nextStep: steps.find((x) => !x.done)?.text ?? null })
+/** O teste final só abre com todos os passos concluídos. */
+export const isTestOpen = (g: Goal) => goalSteps(g).every((x) => x.done)
 const stepsRatio = (g: Goal) => { const all = goalSteps(g); return all.filter((x) => x.done).length / all.length }
 const habitDays = (s: LifeState, g: Goal) => (!g.habitId ? 0 : Object.entries(s.logs).filter(([k, v]) => {
   const [id, day] = k.split('|')
@@ -45,7 +47,7 @@ export function plannedDays(s: LifeState, g: Goal): number {
 export function goalValue(s: LifeState, g: Goal, savedCents: number | null): number | null {
   switch (g.source) {
     case 'manual':
-      return isStepped(g) ? (g.progress >= 100 ? 100 : Math.round(stepsRatio(g) * 90)) : g.progress
+      return isStepped(g) ? (isTestOpen(g) && g.progress >= 100 ? 100 : Math.round(stepsRatio(g) * 90)) : g.progress
     case 'livros':
       return s.books.filter((b) => b.finishedOn && b.finishedOn >= g.startsOn && b.finishedOn <= g.dueOn).length
     case 'habito':

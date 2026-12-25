@@ -363,5 +363,10 @@ describe('saúde ligada às tarefas e às metas', () => {
     const s = state({ workouts: [w('Livre', [], 0), w('Domingo', [0], 1), w('Costas', [1, 5], 2), w('Perna', [2], 2), w('Corrida', [6], 3), w('Peito', [4], 3)] })
     expect(activeWorkouts(s).map((x) => x.name)).toEqual(['Costas', 'Perna', 'Peito', 'Corrida', 'Domingo', 'Livre'])
   })
+  it('"Passei" com passo em aberto não vale', () => {
+    const g = newGoal({ title: 'Inglês', unit: '%', target: 100, startsOn: '2027-01-01', dueOn: '2027-12-31', progress: 100, nextStep: 'Curso' })
+    expect(goalView(state(), g, D, null).ratio).toBe(0)
+    expect(goalView(state(), { ...g, steps: [{ id: 'x', text: 'Curso', done: D }] }, D, null).ratio).toBe(1)
+  })
   it('área nova não repete as que já existem', () => { expect(findArea(' saúde ', [])).toBe('treino'); expect(findArea('igreja', ['Igreja'])).toBe('Igreja'); expect(findArea('Família', ['Igreja'])).toBeUndefined() })
 })
