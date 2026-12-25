@@ -29,6 +29,18 @@ export async function createMonthly(s: FinanceService, db: SupabaseClient, p: Mo
   await postDue(s, db, today)
 }
 
+/** Conta fixa ou renda que se repete: não sai nem entra sozinha, espera a confirmação de cada mês. */
+export interface MonthlyBill { kind: 'receita' | 'despesa'; accountId: string; description: string; category: string | null; amountCents: number; firstDate: string; times: number | null }
+export async function createBill(s: FinanceService, b: MonthlyBill) {
+  const description = b.description.trim()
+  const startMonth = monthStart(b.firstDate)
+  const dayOfMonth = Number(b.firstDate.slice(8))
+  const endMonth = b.times ? monthStart(addMonths(startMonth, b.times - 1)) : null
+  const same = (r: Recurrence) => !r.archived && r.kind === b.kind && r.accountId === b.accountId && r.description === description && r.amountCents === b.amountCents && r.startMonth === startMonth && r.dayOfMonth === dayOfMonth && r.endMonth === endMonth
+  if ((await s.recurrences()).some(same)) return
+  await s.createRecurrence({ kind: b.kind, description, category: b.category, amountCents: b.amountCents, dayOfMonth, startMonth, endMonth, accountId: b.accountId, cardId: null, isEstimate: false })
+}
+
 /**
  * Lança as cobranças mensais cujo dia já chegou. Pode rodar quantas vezes for,
  * em quantos aparelhos for: o banco só aceita uma compra por recorrência e mês.

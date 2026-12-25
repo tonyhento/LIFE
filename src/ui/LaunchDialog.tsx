@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { useLife } from '../data/LifeProvider'
 import { CATEGORIES, categoryNamed, invoiceDue, saveOnce, type MonthData } from '../data/money'
-import { createMonthly, type MonthlyPurchase } from '../data/monthly'
+import { createBill, createMonthly, type MonthlyBill, type MonthlyPurchase } from '../data/monthly'
 import { moneyError, useMoney } from '../data/MoneyProvider'
 import { activeCreditCards, suggestInvoiceMonth } from '../raiz/financeiro/domain/card'
 import { cardLimitEstimate, splitInstallments } from '../raiz/financeiro/domain/cards'
@@ -25,12 +25,13 @@ const CONFIRM: LaunchKind[] = ['compra', 'fatura', 'guardar', 'resgatar', 'trans
 export const STATUS = [{ value: 'efetivado', label: 'Realizada' }, { value: 'pendente', label: 'Pendente' }] as const
 export type Status = (typeof STATUS)[number]['value']
 
+const REPEAT = [{ value: 'nao', label: 'Só esta vez' }, { value: 'sim', label: 'Todo mês' }] as const
 const PAYMENT = [{ value: 'vista', label: 'À vista' }, { value: 'parcelada', label: 'Parcelada' }, { value: 'mensal', label: 'Todo mês' }] as const
 type Payment = (typeof PAYMENT)[number]['value']
 
 type Entry = { tx: NewTransaction } | { purchase: NewPurchase }
 /** `before`: compra que completa a fatura, gravada antes do pagamento dela. */
-type Checked = { error: string } | { error: null; entry: Entry | { monthly: MonthlyPurchase }; before?: Entry; text: string; done: string }
+type Checked = { error: string } | { error: null; entry: Entry | { monthly: MonthlyPurchase } | { bill: MonthlyBill }; before?: Entry; text: string; done: string }
 
 export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; data: MonthData; onClose(): void }) {
   const { today, say } = useLife()
@@ -51,6 +52,9 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
   const [payment, setPayment] = useState<Payment>('vista')
   const [installments, setParts] = useState('2')
   const parts = payment === 'parcelada' ? installments : '1'
+  const [repeats, setRepeats] = useState(false)
+  const [times, setTimes] = useState('')
+  const fixed = repeats && (kind === 'despesa' || kind === 'receita')
   const [chosen, setChosen] = useState<Status | null>(null)
   // data futura já começa como pendente, até a pessoa escolher
   const status: Status = chosen ?? (date > today ? 'pendente' : 'efetivado')
@@ -99,6 +103,14 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
       case 'despesa':
       case 'receita': {
         if (kind === 'despesa' && !text.trim()) return no('Diga o que foi. Ex.: Mercado da semana')
+        if (fixed) {
+          const n = times.trim() ? Number(times) : null
+          if (!text.trim()) return no('Diga o que é. Ex.: Salário')
+          if (text.trim().length > 80) return no('Use uma descrição de até 80 letras.')
+          if (n !== null && (!Number.isInteger(n) || n < 1 || n > 600)) return no('Quantos meses? Digite um número ou deixe em branco.')
+          return { error: null, entry: { bill: { kind, accountId: from, description: text, category: kind === 'despesa' ? category : null, amountCents: cents, firstDate: date, times: n } },
+            text: `${v} todo mês, no dia ${Number(date.slice(8))}, ${kind === 'despesa' ? 'saindo de' : 'entrando em'} ${name(from)}${n ? `, ${n === 1 ? '1 vez' : `${n} vezes`}` : ''}. O saldo só muda quando você tocar em ${kind === 'despesa' ? 'Já paguei' : 'Já recebi'}, em cada mês.`, done: kind === 'despesa' ? 'Conta fixa criada' : 'Renda fixa criada' }
+        }
         const ref = accounts.find((a) => a.id === from)!.referenceDate
         const known = date <= ref ? ` O saldo informado de ${name(from)} já inclui esse dia, então ele não muda.` : ''
         return { error: null, entry: { tx: { ...tx, kind, status, description: text, category: kind === 'despesa' ? category : null } },
@@ -129,8 +141,7 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
       case 'fatura':
         return { error: null, entry: { tx: { ...tx, kind: 'pagamento_fatura', cardId, invoiceMonth: payMonth, description: `Fatura ${card!.name}` } },
           ...(missing ? { before: { purchase: { cardId, description: 'Compras da fatura', installmentsTotal: 1, totalCents: missing, purchaseDate: date < today ? date : today, firstInvoiceMonth: payMonth, category } } } : {}),
-          text: `Pagamento ${cents >= openCents ? 'integral' : `parcial, ficam ${formatCents(openCents - cents)},`} da fatura de ${monthName(payMonth)}, saindo de ${name(from)}. ${missing
-            ? `${formatCents(missing)} em compras ainda não lançadas entram como uma compra só, em ${category}, e contam como gasto de ${monthName(payMonth)}.` : 'Não conta como outra despesa.'}${later}`, done: 'Pagamento lançado' }
+          text: `Pagamento ${cents >= openCents ? 'integral' : `parcial, ficam ${formatCents(openCents - cents)},`} da fatura de ${monthName(payMonth)}, saindo de ${name(from)}. ${missing ? `${formatCents(missing)} em compras ainda não lançadas entram como uma compra só, em ${category}. ` : ''}Conta como gasto de ${monthName(date)}.${later}`, done: 'Pagamento lançado' }
       case 'guardar':
         return { error: null, entry: { tx: { ...tx, kind, piggyBankId: piggy!.id, description: `Guardado em ${piggy!.name}` } },
           text: `${v} de ${name(from)} para ${piggy!.name}.${later}`, done: `Guardado em ${piggy!.name}` }
@@ -152,6 +163,7 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
     try {
       if (checked.before) await saveOnce(money.service, beforeId, checked.before)
       if ('monthly' in checked.entry) await createMonthly(money.service, money.db, checked.entry.monthly, today)
+      else if ('bill' in checked.entry) await createBill(money.service, checked.entry.bill)
       else await saveOnce(money.service, id, checked.entry)
       say(checked.done)
       onClose()
@@ -171,15 +183,17 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
         <div className="cardhead"><h2>Novo lançamento</h2><button type="button" className="btn quiet" onClick={onClose}>Cancelar</button></div>
         <Tiles label="Tipo" hideLabel options={(Object.keys(LAUNCH) as LaunchKind[]).map((k) => ({ value: k, label: LAUNCH[k] }))} value={kind}
           onChange={edit((k: LaunchKind) => { setKind(k); setMonth(null); if (k === 'fatura') setCategory('Outros'); if (k === 'fatura' && !value && openInvoices[0]) setValue(centsToInput(openInvoices[0].openCents)) })} />
-        {(kind === 'despesa' || kind === 'receita') && <Pills<Status> label="Situação" options={STATUS} value={status} onChange={edit(setChosen)} />}
+        {(kind === 'despesa' || kind === 'receita') && <Pills label="Repete" options={REPEAT} value={repeats ? 'sim' : 'nao'} onChange={(v) => edit(setRepeats)(v === 'sim')} />}
+        {(kind === 'despesa' || kind === 'receita') && !repeats && <Pills<Status> label="Situação" options={STATUS} value={status} onChange={edit(setChosen)} />}
         {kind === 'compra' && <Pills<Payment> label="Pagamento" options={PAYMENT} value={payment} onChange={edit((v: Payment) => { setPayment(v); setMonth(null) })} />}
         <div className="two">
-          <label className="field">{kind === 'compra' && payment === 'mensal' ? 'Valor por mês' : 'Valor'}<input className="input num" inputMode="decimal" value={value} onChange={(e) => edit(setValue)(e.target.value)} placeholder="0,00" autoComplete="off" /></label>
-          <DateField label={kind === 'compra' ? (payment === 'mensal' ? 'Primeira cobrança' : 'Data da compra') : status === 'pendente' && (kind === 'despesa' || kind === 'receita') ? (kind === 'despesa' ? 'Vence em' : 'Previsto para') : 'Data'} value={date} onChange={(v) => { edit(setDate)(v); if (kind === 'compra') setMonth(null) }} />
+          <label className="field">{fixed || (kind === 'compra' && payment === 'mensal') ? 'Valor por mês' : 'Valor'}<input className="input num" inputMode="decimal" value={value} onChange={(e) => edit(setValue)(e.target.value)} placeholder="0,00" autoComplete="off" /></label>
+          <DateField label={kind === 'compra' ? (payment === 'mensal' ? 'Primeira cobrança' : 'Data da compra') : fixed ? (kind === 'despesa' ? 'Primeiro vencimento' : 'Primeiro recebimento') : status === 'pendente' && (kind === 'despesa' || kind === 'receita') ? (kind === 'despesa' ? 'Vence em' : 'Previsto para') : 'Data'} value={date} onChange={(v) => { edit(setDate)(v); if (kind === 'compra') setMonth(null) }} />
           {(kind === 'despesa' || kind === 'receita' || kind === 'compra') && (
             <label className="field" style={kind === 'compra' && payment === 'parcelada' ? undefined : { gridColumn: '1 / -1' }}>Descrição<input className="input" value={text} onChange={(e) => edit(setText)(e.target.value)} maxLength={120}
               placeholder={{ despesa: 'Mercado da semana', receita: 'Salário', compra: payment === 'mensal' ? 'Streaming' : 'Fone de ouvido' }[kind]} /></label>
           )}
+          {fixed && <label className="field" style={{ gridColumn: '1 / -1' }}>Quantos meses (opcional)<input className="input" inputMode="numeric" maxLength={3} value={times} onChange={(e) => edit(setTimes)(e.target.value.trim())} placeholder="Em branco: sem fim" autoComplete="off" /></label>}
           {kind === 'compra' && payment === 'parcelada' && <label className="field">Parcelas<input className="input" type="number" inputMode="numeric" min={2} max={48} value={installments} onChange={(e) => edit(setParts)(e.target.value)} /></label>}
         </div>
         {(kind === 'compra' || kind === 'fatura') && cards.length > 0 && (start.cardId && card

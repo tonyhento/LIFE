@@ -61,7 +61,7 @@
 - **Definida (pedido do usuário):** a página Dinheiro passou a se chamar Financeiro (`/financeiro`; o endereço antigo redireciona).
 - **Definida (pedido do usuário):** o botão muda com a seção: Lançar em Resumo e Lançamentos, Nova conta em Contas, Nova reserva em Reservas. Contas e reservas são criadas e editadas aqui, com as regras do Raiz. A Projeção fica sem botão até o usuário escolher (sugestão: Conta fixa).
 - **Definida:** conta com histórico não é excluída, só arquivada.
-- **Provisória:** pagar uma fatura acima do que está lançado cria uma compra única ("Compras da fatura", categoria à escolha) com a diferença e, depois, o pagamento. O gasto conta uma vez, no mês da fatura.
+- **Provisória:** pagar uma fatura acima do que está lançado cria uma compra única ("Compras da fatura", categoria à escolha) com a diferença e, depois, o pagamento. O gasto conta uma vez, no mês em que a fatura é paga.
 - **Definida (pedido do usuário):** tocar num mês da Projeção mostra as linhas que formam os valores.
 - **Definida (pedido do usuário):** despesa e receita têm situação Realizada ou Pendente. Pendente não mexe no saldo nem em Entrou/Saiu; "Paguei" ou "Recebi" realiza. Data futura começa como pendente.
 - **Provisória:** marcar como paga antes da data muda a data para hoje; depois da data, ela fica como está.
@@ -72,7 +72,7 @@
 - **Provisória:** compra "Todo mês" usa a recorrência do Raiz. Quando o dia chega, o LIFE lança a compra na fatura ao ser aberto (uma por mês, garantido pelo banco). Encerrar fica em Contas. Excluir um mês pula só aquele mês; excluir pelo Raiz sem pular faz a compra voltar.
 - **Definida (pedido do usuário):** botões de opção com cantos pouco arredondados e mais próximos.
 - **Definida (pedido do usuário):** em Outros dá para criar uma categoria. Ela existe enquanto algum lançamento a usa; não há cadastro separado.
-- **Definida:** compra feita em outro mês aparece em Lançamentos e no Resumo do mês em que cai na fatura, no dia do vencimento. A lista e o "Saiu" passam a falar do mesmo dinheiro.
+- **Definida:** compra feita em outro mês aparece em Lançamentos e no Resumo do mês em que cai na fatura, no dia do vencimento. Enquanto a fatura não é paga, a linha diz "falta pagar".
 - **Definida (pedido do usuário):** conta negativa e fatura vencida em aberto aparecem em Atenção, no Resumo, e no Início. Sem problema, o quadro não aparece.
 - **Definida (pedido do usuário):** o quadro Atenção pode ser minimizado. Fica o número de avisos, e a escolha é guardada no aparelho.
 - **Definida (pedido do usuário):** no mês atual, o Resumo e o Início mostram "Saldo hoje", a soma das contas, no lugar de "Sobrou". Nos outros meses continua entrou menos saiu.
@@ -80,6 +80,9 @@
 - **Definida (pedido do usuário):** meta que não tem valor não pede número. "Só alcançar" é o padrão (menos em Dinheiro) e termina quando a pessoa marca. Ligada a um hábito, avança pelos dias marcados em relação aos previstos no prazo, até 99%.
 - **Definida (pedido do usuário):** concluir um hábito ou tarefa da área Leitura com a quantidade no nome ("Ler 20 páginas") avança o livro aberto, e reabrir volta. Com mais de um livro aberto, pergunta qual foi e quantas páginas, ao marcar e ao desmarcar.
 - **Definida (pedido do usuário):** treinos aparecem na ordem da semana, de segunda a domingo, em todas as listas. Sem dia certo, ficam no fim.
+- **Definida (pedido do usuário):** nada sai nem entra antes da confirmação. "Saiu" soma despesas realizadas e faturas pagas no mês do pagamento, dividido pelas categorias das compras. Muda a regra anterior (mês da fatura, paga ou não) e difere do "Despesas por banco" do Raiz.
+- **Definida (pedido do usuário):** o quadro Falta confirmar, no Resumo, mostra faturas, contas e receitas em aberto do mês, com "Já paguei" e "Já recebi". A fatura abre o formulário para escolher a conta. No mês atual entram também as contas atrasadas do mês anterior.
+- **Provisória:** despesa e receita têm "Todo mês" (recorrência do Raiz, com quantidade opcional de meses). Cada mês espera a confirmação; encerrar fica em Contas.
 
 ## Pendências
 

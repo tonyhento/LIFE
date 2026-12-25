@@ -2,6 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { NavLink, useLocation, useNavigate, useParams } from 'react-router'
 import { useLife } from '../data/LifeProvider'
 import { cashCents, CATEGORY_COLOR, invoiceDue, isOpen, loadMonth, moneyAlerts, monthTotals, nextMonths, settle, type MoneyAlerts, type MonthData } from '../data/money'
+import { confirmExpected, expected, type Expected } from '../data/confirm'
 import { deleteMonthly } from '../data/monthly'
 import { moneyError, useMoney, useMoneyData } from '../data/MoneyProvider'
 import { TX_LABEL, txSign, type Account, type PiggyBalance, type Purchase, type Recurrence, type Transaction } from '../data/moneyTypes'
@@ -113,7 +114,7 @@ export function Totals({ t, cash }: { t: ReturnType<typeof monthTotals>; cash?: 
 }
 
 export function SpendList({ items }: { items: ReturnType<typeof monthTotals>['categories'] }) {
-  if (!items.length) return <p className="muted" style={{ marginTop: 12 }}>Nenhuma despesa neste mês.</p>
+  if (!items.length) return <p className="muted" style={{ marginTop: 12 }}>Nada saiu neste mês.</p>
   return (
     <div style={{ marginTop: 12 }}>{items.map((c) => (
       <div className="spend" key={c.name}><span>{c.name}</span><Bar ratio={c.cents / items[0].cents} color={CATEGORY_COLOR[c.name] ?? 'var(--muted)'} /><span className="num">{formatCents(c.cents)}</span></div>
@@ -156,7 +157,9 @@ function AttentionCard({ alerts, pay }: { alerts: MoneyAlerts; pay(i: MoneyAlert
 function Resumo({ data, open }: { data: MonthData; open(l: LaunchStart): void }) {
   const { today } = useLife()
   const t = monthTotals(data, today)
-  const recent = useRows(data).filter((r) => r.date <= today).slice(0, 6)
+  // o que ainda não aconteceu fica em Falta confirmar
+  const recent = useRows(data).filter((r) => r.date <= today && r.tx?.status !== 'pendente' && !r.unpaid).slice(0, 6)
+  const waiting = expected(data, today)
   const alerts = moneyAlerts(data.balances, data.invoices, today)
   const pay = (i: MoneyAlerts['late'][number]) => { const c = data.cards.find((x) => x.id === i.cardId); open({ kind: 'fatura', cardId: i.cardId, accountId: c?.paymentAccountId ?? c?.accountId ?? undefined, invoiceMonth: i.month, value: centsToInput(i.openCents) }) }
   return (
@@ -168,17 +171,52 @@ function Resumo({ data, open }: { data: MonthData; open(l: LaunchStart): void })
           <Totals t={t} cash={data.month === today.slice(0, 7) ? cashCents(data.balances) : undefined} />
           <SpendList items={t.categories} />
         </section>
-        <section className="card">
+        <div className="stack">
+        {waiting.length > 0 && <ConfirmCard items={waiting} open={open} />}
+        {(recent.length > 0 || !waiting.length) && <section className="card">
           <div className="cardhead"><h2 className="dothead">Últimas movimentações</h2><NavLink className="btn quiet" to="/financeiro/lancamentos">Ver todas</NavLink></div>
           {recent.length === 0 ? <p className="muted">Nada lançado neste mês.</p>
             : <ul>{recent.map((r) => (
               <li className="row move" key={r.id}><span className="emoji" aria-hidden="true">{moveEmoji(r.title, r.label)}</span>
-                <span className="grow">{r.title}<small>{r.date === today ? 'Hoje' : r.date === addDays(today, -1) ? 'Ontem' : shortDate(r.date)} · {r.label}{r.tx?.status === 'pendente' && ' · pendente'}</small></span>
+                <span className="grow">{r.title}<small>{r.date === today ? 'Hoje' : r.date === addDays(today, -1) ? 'Ontem' : shortDate(r.date)} · {r.label}</small></span>
                 <span className="num" style={{ fontSize: 15, color: r.income ? 'var(--verde)' : undefined }}>{r.income ? r.value : r.value.replace('− ', '')}</span></li>
             ))}</ul>}
-        </section>
+        </section>}
+        </div>
       </div>
     </>
+  )
+}
+
+/** O que está previsto para o mês e só conta depois do "Já paguei" ou "Já recebi". */
+function ConfirmCard({ items, open }: { items: Expected[]; open(l: LaunchStart): void }) {
+  const { today, say } = useLife()
+  const { service } = useMoney()!
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
+  const sum = (income: boolean) => items.filter((e) => e.income === income).reduce((x, e) => x + e.cents, 0)
+  async function confirm(e: Expected) {
+    if (e.how.kind === 'fatura') return open({ kind: 'fatura', cardId: e.how.cardId, accountId: e.how.accountId, invoiceMonth: e.how.month, value: centsToInput(e.how.openCents) })
+    setBusy(true); setError('')
+    try { await confirmExpected(service, e, today); say(e.income ? 'Marcada como recebida' : 'Marcada como paga') } catch (err) { setError(moneyError(err)) } finally { setBusy(false) }
+  }
+  return (
+    <section className="card">
+      <h2 className="dothead">Falta confirmar</h2>
+      <p className="muted" style={{ marginTop: 6 }}>{[sum(false) > 0 && `A pagar ${formatCents(sum(false))}`, sum(true) > 0 && `A receber ${formatCents(sum(true))}`].filter(Boolean).join(' · ')}</p>
+      {error && <p className="error" role="alert">{error}</p>}
+      <ul style={{ marginTop: 6 }}>{items.map((e) => (
+        <li key={e.key}>
+          <div className="row owed" style={{ flexWrap: 'wrap' }}>
+            <span className="grow">{e.title}<small>{[`${e.late ? (e.income ? 'era para' : 'venceu') : e.income ? 'previsto para' : 'vence'} ${shortDate(e.date)}`, e.account].filter(Boolean).join(' · ')}</small></span>
+            <span className="num" style={{ fontSize: 15, color: e.income ? 'var(--verde)' : undefined }}>{formatCents(e.cents)}</span>
+            {/* fatura só com previsões ainda não tem o que pagar */}
+            {(e.how.kind !== 'fatura' || e.how.openCents > 0) && <button type="button" className="btn" disabled={busy} aria-label={`${e.income ? 'Já recebi' : 'Já paguei'}: ${e.title}`} onClick={() => void confirm(e)}>{e.income ? 'Já recebi' : 'Já paguei'}</button>}
+          </div>
+          {e.parts.length > 0 && <ul className="inside">{e.parts.map((p) => <li key={p.key}><span>{p.title}{p.forecast && <small> · previsto</small>}</span><span>{formatCents(p.cents)}</span></li>)}</ul>}
+        </li>
+      ))}</ul>
+    </section>
   )
 }
 
@@ -190,7 +228,7 @@ const EMOJI: [RegExp, string][] = [
 const LABEL_EMOJI: Record<string, string> = { Mercado: '🛒', Transporte: '🚗', Casa: '🏠', Estudos: '📚', Saúde: '🩺', Lazer: '🎉', Receita: '💰', [TX_LABEL.transferencia]: '🔁', [TX_LABEL.pagamento_fatura]: '💳', [TX_LABEL.guardar]: '🐷', [TX_LABEL.resgatar]: '🐷', Crédito: '💳' }
 const moveEmoji = (title: string, label: string) => EMOJI.find(([re]) => re.test(title))?.[1] ?? LABEL_EMOJI[label] ?? '🧾'
 
-interface Line { id: string; date: string; title: string; detail: string; /** Só a categoria ou o tipo. */ label: string; /** Categoria do gasto; vazio no que não é gasto (receita, transferência, fatura paga). */ group: string; cents: number; value: string; income: boolean; tx?: Transaction; purchase?: Purchase; /** Excluir apaga esta compra. */ bought?: { id: string; monthly?: { recurrenceId: string; month: string } | null } }
+interface Line { id: string; date: string; title: string; detail: string; /** Só a categoria ou o tipo. */ label: string; /** Categoria do gasto; vazio no que não é gasto (receita, transferência, fatura paga). */ group: string; cents: number; value: string; income: boolean; tx?: Transaction; purchase?: Purchase; /** Excluir apaga esta compra. */ /** Compra de outro mês cuja fatura ainda não foi paga. */ unpaid?: boolean; bought?: { id: string; monthly?: { recurrenceId: string; month: string } | null } }
 /** Lançamentos e compras no crédito do mês, e o que foi comprado antes e cai na fatura deste mês. */
 function useRows(data: MonthData): Line[] {
   const { today } = useLife()
@@ -218,9 +256,10 @@ function useRows(data: MonthData): Line[] {
   const billed = data.installments.filter((i) => !here.has(i.purchaseId)).map((i): Line => {
     const c = card(i.cardId)
     const day = c?.dueDay ? invoiceDue(c.dueDay, data.month) : `${data.month}-01`
+    const unpaid = (data.invoices.find((x) => x.cardId === i.cardId && monthKey(x.month) === data.month)?.openCents ?? 0) > 0
     return {
-      id: `${i.purchaseId}#${i.number}`, date: day, title: i.title, income: false, label: 'Crédito', group: i.category, cents: i.cents, value: formatCents(i.cents), bought: i.total === 1 ? { id: i.purchaseId, monthly: i.monthly } : undefined,
-      detail: [i.category, 'fatura vence nesse dia', c?.name, i.total > 1 && `parcela ${i.number} de ${i.total}`, i.monthly && 'todo mês', i.boughtOn && `compra de ${shortDate(i.boughtOn)}`].filter(Boolean).join(' · '),
+      unpaid, id: `${i.purchaseId}#${i.number}`, date: day, title: i.title, income: false, label: 'Crédito', group: i.category, cents: i.cents, value: formatCents(i.cents), bought: i.total === 1 ? { id: i.purchaseId, monthly: i.monthly } : undefined,
+      detail: [i.category, unpaid ? 'fatura vence nesse dia, falta pagar' : 'fatura paga', c?.name, i.total > 1 && `parcela ${i.number} de ${i.total}`, i.monthly && 'todo mês', i.boughtOn && `compra de ${shortDate(i.boughtOn)}`].filter(Boolean).join(' · '),
     }
   })
   return [...txs, ...buys, ...billed].sort((a, b) => b.date.localeCompare(a.date))
@@ -265,7 +304,7 @@ function Lancamentos({ data }: { data: MonthData }) {
             <li className={editable && isOpen(editable, today) ? 'row owed' : 'row'} key={r.id} style={{ flexWrap: 'wrap' }}>
               {editable ? <button type="button" className="grow" aria-label={`Editar ${r.title}`} onClick={() => setEdit(editable)}>{body}</button> : <span className="grow">{body}</span>}
               <span className="num" style={{ fontSize: 15, color: r.income ? 'var(--verde)' : undefined }}>{r.value}</span>
-              {editable && isOpen(editable, today) ? <button type="button" className="btn" disabled={busy} aria-label={`${editable.kind === 'despesa' ? 'Paguei' : 'Recebi'}: ${r.title}`} onClick={() => void run(editable.kind === 'despesa' ? 'Marcada como paga' : 'Marcada como recebida', () => settle(service, editable, today))}>{editable.kind === 'despesa' ? 'Paguei' : 'Recebi'}</button>
+              {editable && isOpen(editable, today) ? <button type="button" className="btn" disabled={busy} aria-label={`${editable.kind === 'despesa' ? 'Já paguei' : 'Já recebi'}: ${r.title}`} onClick={() => void run(editable.kind === 'despesa' ? 'Marcada como paga' : 'Marcada como recebida', () => settle(service, editable, today))}>{editable.kind === 'despesa' ? 'Já paguei' : 'Já recebi'}</button>
                 : r.tx?.status === 'pendente' && r.date <= today && <button type="button" className="btn quiet" disabled={busy} onClick={() => void run('Efetivado', () => service.setTransactionStatus(r.id, 'efetivado'))}>Efetivar</button>}
               {(r.tx || r.bought) && <button type="button" className={ask === r.id ? 'btn danger' : 'btn quiet'} disabled={busy} aria-label={`${ask === r.id ? 'Confirmar exclusão' : 'Excluir'}: ${r.title}`} onBlur={() => setAsk((a) => (a === r.id ? null : a))}
                 onClick={() => (ask === r.id ? void run('Lançamento excluído', () => (r.bought ? (r.bought.monthly ? deleteMonthly(service, r.bought.id, r.bought.monthly) : service.deletePurchase(r.bought.id)) : service.deleteTransaction(r.id))) : setAsk(r.id))}>{ask === r.id ? 'Confirmar' : 'Excluir'}</button>}
@@ -345,9 +384,10 @@ function Contas({ data, open, edit }: { data: MonthData; open(l: LaunchStart): v
                   <button type="button" className="btn" onClick={() => open({ kind: 'compra', cardId: card.id })}>Nova compra</button>
                   <button type="button" className="btn" onClick={() => open({ kind: 'fatura', cardId: card.id, accountId: card.paymentAccountId ?? b.accountId, ...(due ? { invoiceMonth: due.month, value: centsToInput(due.openCents) } : {}) })}>Pagar fatura</button>
                 </div>
-                <MonthlyList items={data.recurrences.filter((r) => !r.archived && r.cardId === card.id)} />
+                <MonthlyList title="Todo mês neste cartão" items={data.recurrences.filter((r) => !r.archived && r.cardId === card.id)} />
               </>
             ) : <p className="muted" style={{ borderTop: '1px solid var(--line)', paddingTop: 16 }}>Sem cartão de crédito. Compra no débito é uma despesa desta conta.</p>}
+            <MonthlyList title="Todo mês nesta conta" items={data.recurrences.filter((r) => !r.archived && !r.cardId && r.accountId === b.accountId)} />
           </section>
         )
       })}
@@ -358,8 +398,8 @@ function Contas({ data, open, edit }: { data: MonthData; open(l: LaunchStart): v
   )
 }
 
-/** Compras que se repetem todo mês no cartão, com o botão de encerrar. */
-function MonthlyList({ items }: { items: Recurrence[] }) {
+/** O que se repete todo mês no cartão ou na conta, com o botão de encerrar. */
+function MonthlyList({ title, items }: { title: string; items: Recurrence[] }) {
   const { service } = useMoney()!
   const { say } = useLife()
   const [ask, setAsk] = useState<string | null>(null)
@@ -368,10 +408,10 @@ function MonthlyList({ items }: { items: Recurrence[] }) {
   const end = async (r: Recurrence) => { try { await service.setRecurrenceArchived(r.id, true); say('Encerrada. O que já foi cobrado continua') } catch (e) { setError(moneyError(e)) } finally { setAsk(null) } }
   return (
     <div style={{ borderTop: '1px solid var(--line)', paddingTop: 16 }}>
-      <div className="cardhead"><b style={{ fontWeight: 600 }}>Todo mês neste cartão</b><span className="num" style={{ fontSize: 15 }}>{formatCents(items.reduce((x, r) => x + r.amountCents, 0))}</span></div>
+      <div className="cardhead"><b style={{ fontWeight: 600 }}>{title}</b>{items.every((r) => r.kind === 'despesa') && <span className="num" style={{ fontSize: 15 }}>{formatCents(items.reduce((x, r) => x + r.amountCents, 0))}</span>}</div>
       {error && <p className="error" role="alert">{error}</p>}
       <ul>{items.map((r) => (
-        <li className="row" key={r.id}><span className="grow">{r.description}<small>dia {r.dayOfMonth}{r.endMonth && `, até ${formatMonth(r.endMonth)}`}</small></span><span className="num" style={{ fontSize: 15 }}>{formatCents(r.amountCents)}</span>
+        <li className="row" key={r.id}><span className="grow">{r.description}<small>{r.kind === 'receita' && 'entra '}dia {r.dayOfMonth}{r.endMonth && `, até ${formatMonth(r.endMonth)}`}</small></span><span className="num" style={{ fontSize: 15 }}>{formatCents(r.amountCents)}</span>
           <button type="button" className={ask === r.id ? 'btn danger' : 'btn quiet'} aria-label={`${ask === r.id ? 'Confirmar encerramento' : 'Encerrar'}: ${r.description}`} onBlur={() => setAsk((a) => (a === r.id ? null : a))} onClick={() => (ask === r.id ? void end(r) : setAsk(r.id))}>{ask === r.id ? 'Confirmar' : 'Encerrar'}</button></li>
       ))}</ul>
     </div>
@@ -414,7 +454,7 @@ function Projecao() {
   return (
     <section className="card">
       <h2>Próximos meses</h2>
-      <p className="muted" style={{ margin: '6px 0 14px', maxWidth: '62ch' }}>Receitas e contas que se repetem, faturas com as parcelas de cada mês e o que você planejou guardar. As contas fixas são cadastradas no Raiz, em Projeção. Toque num mês para ver de onde vem cada valor, em reais.</p>
+      <p className="muted" style={{ margin: '6px 0 14px', maxWidth: '62ch' }}>Receitas e contas que se repetem, faturas com as parcelas de cada mês e o que você planejou guardar. Para incluir uma conta fixa ou o salário, use Lançar e escolha Todo mês. Toque num mês para ver de onde vem cada valor, em reais.</p>
       <table className="table tap">
         <thead><tr><th scope="col">Mês</th><th scope="col">Entra</th><th scope="col">A pagar</th><th scope="col">Sobra</th></tr></thead>
         <tbody>{data.months.map((m) => <tr key={m.month} onClick={() => setOpen(m.month)}><th scope="row"><button type="button" aria-label={`Ver ${formatMonth(m.month)}`}>{formatMonth(m.month)}</button></th><td>{plain(m.incomeCents)}</td><td>{plain(m.commitmentsCents)}</td><td style={{ color: m.surplusAfterCents < 0 ? 'var(--rosa)' : undefined }}>{plain(m.surplusAfterCents)}</td></tr>)}</tbody>

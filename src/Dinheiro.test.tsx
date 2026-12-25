@@ -7,6 +7,7 @@ import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from './App'
 import { AuthProvider } from './auth/AuthProvider'
 import { categoryNamed, invoiceDue, loadMonth, moneyAlerts, monthTotals, saveOnce, settle } from './data/money'
+import { expected } from './data/confirm'
 import { createMonthly, postDue } from './data/monthly'
 import { addDays, monthTitle, shortDate, today as deviceToday } from './lib/dates'
 import { formatCents } from './raiz/financeiro/domain/money'
@@ -112,16 +113,44 @@ describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
     expect(fone.installments.map((i) => i.amountCents)).toEqual([3334, 3333, 3333]); expect(fone.installments[0].invoiceMonth.slice(0, 7)).toBe(suggestInvoiceMonth({ closingDay: 8, dueDay: 16 }, today))
   }, 60_000)
 
-  it('o total de saídas é o mesmo das despesas por banco do Raiz', async () => {
+  it('compra no crédito só sai quando a fatura é paga, dividida pelas categorias', async () => {
     const [fone] = await s.purchases(card)
-    for (const m of [month, fone.installments[0].invoiceMonth.slice(0, 7)]) {
-      const mine = monthTotals(await loadMonth(s, a.asSupabase(), m, today), today)
-      const raiz = (await s.expensesByBank(`${m}-01`, today)).reduce((x, e) => x + e.totalCents, 0)
-      expect(mine.outCents).toBe(raiz)
-    }
-    const m2 = monthTotals(await loadMonth(s, a.asSupabase(), fone.installments[1].invoiceMonth.slice(0, 7), today), today)
-    expect(m2.categories).toContainEqual({ name: 'Lazer', cents: 3333 })
+    const at = fone.installments[1].invoiceMonth
+    const load = async (m: string) => loadMonth(s, a.asSupabase(), m.slice(0, 7), today)
+    expect(monthTotals(await load(at), today)).toMatchObject({ outCents: 0, leftCents: 0, categories: [] })
+    const [wait] = expected(await load(at), today); expect(wait).toMatchObject({ title: 'Fatura BB Visa', cents: 3333, forecast: 0, account: 'Banco do Brasil', parts: [{ title: 'Fone', cents: 3333 }] })
+    // outra compra na mesma fatura e pagamento parcial: divide sem perder centavo, no mês em que foi pago
+    const buy = crypto.randomUUID(); await s.registerPurchase({ id: buy, cardId: card, description: 'Curso', category: 'Estudos', installmentsTotal: 1, totalCents: 6667, purchaseDate: today, firstInvoiceMonth: at })
+    const before = monthTotals(await load(month), today); const id = crypto.randomUUID()
+    await s.createTransaction({ id, kind: 'pagamento_fatura', accountId: bb, cardId: card, invoiceMonth: at, amountCents: 5001, occurredOn: today })
+    const after = monthTotals(await load(month), today); const of = (t: typeof after, n: string) => t.categories.find((c) => c.name === n)?.cents ?? 0
+    expect(after.outCents - before.outCents).toBe(5001); expect([of(after, 'Lazer') - of(before, 'Lazer'), of(after, 'Estudos') - of(before, 'Estudos')].sort()).toEqual([1667, 3334])
+    expect(expected(await load(at), today)[0].cents).toBe(4999)
+    await s.deleteTransaction(id); await s.deletePurchase(buy)
   })
+
+  it('conta fixa e renda de todo mês esperam a confirmação em Falta confirmar', async () => {
+    const u = open('/financeiro/lancamentos'); const next = addMonths(month, 1)
+    let d = await launch(u, 'Receita'); await u.click(d.getByRole('radio', { name: 'Todo mês' })); expect(d.queryByRole('radio', { name: 'Pendente' })).toBeNull()
+    await u.type(d.getByLabelText('Valor por mês'), '2.328,54'); await u.type(d.getByLabelText('Descrição'), 'Salário fixo'); await u.click(d.getByRole('button', { name: 'Salvar lançamento' })); await gone()
+    d = await launch(u, 'Despesa'); await u.click(d.getByRole('radio', { name: 'Todo mês' })); await u.type(d.getByLabelText('Valor por mês'), '953,86'); await u.type(d.getByLabelText('Descrição'), 'Moto'); await u.type(d.getByLabelText(/^Quantos meses/), '2')
+    await u.click(d.getByRole('button', { name: 'Salvar lançamento' })); await gone()
+    const gross = async () => (await s.balances(today)).find((x) => x.accountId === bb)!.grossCents
+    const start = await gross(); const load = (m: string) => loadMonth(s, a.asSupabase(), m, today)
+    const names = async (m: string) => expected(await load(m), today).map((e) => e.title)
+    expect(await names(next)).toEqual(expect.arrayContaining(['Moto', 'Salário fixo'])); expect(await names(addMonths(month, 2))).not.toContain('Moto')
+    expect(monthTotals(await load(next), today)).toMatchObject({ inCents: 0, outCents: 0 })
+    // confirma a do mês que vem antes da hora: vale hoje, uma vez só, e a deste mês continua esperando
+    await u.click(screen.getByRole('link', { name: 'Resumo' })); await u.click(screen.getByRole('button', { name: 'Próximo mês' })); await u.click(await screen.findByRole('button', { name: 'Já paguei: Moto' }))
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Já paguei: Moto' })).toBeNull()); expect(await gross()).toBe(start - 95386)
+    await u.click(await screen.findByRole('button', { name: 'Já recebi: Salário fixo' })); await waitFor(async () => expect(await gross()).toBe(start - 95386 + 232854))
+    expect(await names(month)).toEqual(expect.arrayContaining(['Moto', 'Salário fixo']))
+    // no mês seguinte, a que ficou para trás aparece junto
+    expect(expected(await loadMonth(s, a.asSupabase(), next, `${next}-28`), `${next}-28`).filter((e) => e.title === 'Moto')).toMatchObject([{ late: true, cents: 95386 }])
+    await u.click(screen.getByRole('link', { name: 'Contas' })); expect((await screen.findAllByText('Todo mês nesta conta')).length).toBe(1)
+    for (const r of (await s.recurrences()).filter((x) => ['Moto', 'Salário fixo'].includes(x.description))) await s.setRecurrenceArchived(r.id, true)
+    for (const t of (await s.transactions(today, today)).filter((x) => x.recurrenceId)) await s.deleteTransaction(t.id)
+  }, 60_000)
 
   it('resposta perdida não duplica nem mostra erro à toa', async () => {
     const id = crypto.randomUUID(); const tx = { kind: 'despesa' as const, accountId: pic, amountCents: 1000, occurredOn: today, description: 'Lanche' }
@@ -247,7 +276,7 @@ describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
     await u.type(d.getByLabelText('Valor'), '143,10'); await u.type(d.getByLabelText('Descrição'), 'Faculdade'); expect(d.getByLabelText('Vence em')).toHaveValue(shortDate(today))
     await u.click(d.getByRole('button', { name: 'Salvar lançamento' })); await gone()
     expect(await gross()).toBe(start); expect(text((await screen.findByText(/^Falta pagar/)).textContent)).toContain('R$ 143,10')
-    await u.click(await screen.findByRole('button', { name: 'Paguei: Faculdade' })); await waitFor(async () => expect(await gross()).toBe(start - 14310))
+    await u.click(await screen.findByRole('button', { name: 'Já paguei: Faculdade' })); await waitFor(async () => expect(await gross()).toBe(start - 14310))
     // dá para voltar atrás na edição
     await u.click(await screen.findByRole('button', { name: 'Editar Faculdade' })); await u.click(screen.getByRole('radio', { name: 'Pendente' })); await u.click(screen.getByRole('button', { name: 'Salvar' })); await gone()
     expect(await gross()).toBe(start)
