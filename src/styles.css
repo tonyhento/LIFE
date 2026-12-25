@@ -327,3 +327,5 @@ dialog.focus { width: 100vw; height: 100dvh; max-width: none; max-height: none; 
 .bookpick { display: grid; gap: 6px; }
 .bookpick .pill { display: grid; gap: 2px; padding: 10px 15px; text-align: left; overflow-wrap: anywhere; }
 .bookpick small { font-weight: 450; font-size: 13px; opacity: .75; }
+.finalstep { margin-top: 12px; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--raise); }
+.finalstep .btn:not(.pri) { background: var(--bg); }

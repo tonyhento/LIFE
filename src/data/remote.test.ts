@@ -89,7 +89,7 @@ it('tudo que a tela muda chega ao banco igual, e a outra conta não vê nada', a
     { t: 'habit.add', habit }, { t: 'habit.set', id: habit.id, patch: { goal: 3, days: [1, 3, 5] } },
     { t: 'log', habitId: habit.id, day, status: 'feito' }, { t: 'log', habitId: habit.id, day, status: 'pulado' },
     { t: 'log', habitId: habit.id, day: '2027-01-04', status: 'feito' }, { t: 'log', habitId: habit.id, day: '2027-01-04', status: null },
-    { t: 'add', list: 'goals', item: goal }, { t: 'add', list: 'goals', item: goal }, { t: 'set', list: 'goals', id: goal.id, patch: { target: 160.5, nextStep: 'Treinar perna' } },
+    { t: 'add', list: 'goals', item: goal }, { t: 'add', list: 'goals', item: goal }, { t: 'set', list: 'goals', id: goal.id, patch: { target: 160.5, nextStep: 'Treinar perna', steps: [{ id: 'a', text: 'Curso "A", módulo 1', done: day }, { id: 'b', text: 'Treinar perna', done: null }] } },
     { t: 'add', list: 'workouts', item: workout }, { t: 'set', list: 'workouts', id: workout.id, patch: { exercises: ['Remada, curvada', 'Puxada "alta"'] } },
     { t: 'task.set', id: task.id, patch: { area: 'Família', health: 'treino', workoutId: workout.id } }, { t: 'task.add', task: newTask({ title: 'Água', dueOn: day, area: 'treino', health: 'agua', amount: 500 }) }, { t: 'habit.set', id: habit.id, patch: { area: 'Igreja', health: 'corrida' } },
     { t: 'time', habitId: habit.id, day, time: '18:00' }, { t: 'time', habitId: habit.id, day, time: '16:30' }, { t: 'add', list: 'runs', item: run }, { t: 'add', list: 'runs', item: run }, { t: 'set', list: 'runs', id: run.id, patch: { meters: 2500, seconds: 1500 } },

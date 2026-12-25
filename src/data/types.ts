@@ -84,6 +84,8 @@ export const DEFAULT_SETTINGS: Settings = {
 export type GoalArea = Area
 /** De onde vem o andamento: você digita, ou ele sai dos seus registros. */
 export type GoalSource = 'manual' | 'habito' | 'livros' | 'guardado' | 'corrida' | 'km' | 'treinos' | 'agua' | 'sono'
+/** Passo de uma meta. `done` é o dia em que foi concluído. O de id "final" é o teste final. */
+export interface GoalStep { id: string; text: string; done: string | null }
 export interface Goal {
   id: string
   title: string
@@ -95,7 +97,10 @@ export interface Goal {
   progress: number
   startsOn: string
   dueOn: string
+  /** Primeiro passo em aberto. */
   nextStep: string | null
+  /** Falta em cópias salvas antes desta versão. */
+  steps?: GoalStep[]
   archived: boolean
   position: number
 }

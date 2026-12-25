@@ -83,6 +83,7 @@
 - **Definida (pedido do usuário):** nada sai nem entra antes da confirmação. "Saiu" soma despesas realizadas e faturas pagas no mês do pagamento, dividido pelas categorias das compras. Muda a regra anterior (mês da fatura, paga ou não) e difere do "Despesas por banco" do Raiz.
 - **Definida (pedido do usuário):** o quadro Falta confirmar, no Resumo, mostra faturas, contas e receitas em aberto do mês, com "Já paguei" e "Já recebi". A fatura abre o formulário para escolher a conta. No mês atual entram também as contas atrasadas do mês anterior.
 - **Provisória:** despesa e receita têm "Todo mês" (recorrência do Raiz, com quantidade opcional de meses). Cada mês espera a confirmação; encerrar fica em Contas.
+- **Definida (pedido do usuário):** a meta tem uma lista de passos para marcar. Na meta sem número, eles somam 90% em partes iguais, e o teste final ("Passei") dá os 10% que faltam. Nas outras metas, os passos são só uma lista. O próximo passo antigo virou o primeiro da lista.
 
 ## Pendências
 

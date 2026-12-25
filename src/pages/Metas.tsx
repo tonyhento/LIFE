@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { useLocation } from 'react-router'
-import { formatKm, formatPace, formatTime, goalsAverage, isOpenGoal, runsOf, type GoalView } from '../data/areas'
+import { formatKm, formatPace, formatTime, goalsAverage, isOpenGoal, isStepped, runsOf, type GoalView } from '../data/areas'
 import { useLife } from '../data/LifeProvider'
 import { newTask } from '../data/make'
 import { guessHealth } from '../data/capture'
@@ -9,6 +9,7 @@ import { HEALTH_AREA, type Goal, type GoalSource } from '../data/types'
 import { shortDate } from '../lib/dates'
 import { readNumber } from '../lib/number'
 import { GoalDialog } from '../ui/GoalDialog'
+import { GoalSteps } from '../ui/GoalSteps'
 import { GoalList } from '../ui/GoalList'
 import { usePageMenu } from '../ui/PageMenu'
 import { useHealth } from '../ui/Health'
@@ -85,7 +86,7 @@ function GoalDetail({ v, onEdit, onClose }: { v: GoalView; onEdit(): void; onClo
           <Ring ratio={v.ratio} color={areaColor(g.area)} size={104} font={22} />
           <div style={{ minWidth: 0 }}><p style={{ fontWeight: 600 }}>{v.text}</p><p className="muted">{v.pace}</p><p className="muted">{today < g.startsOn ? `Conta a partir de ${shortDate(g.startsOn)}` : `Até ${shortDate(g.dueOn)}`}</p></div>
         </div>
-        {g.source === 'manual' && isOpenGoal(g) ? <Pills label="Como está" options={STEPS} value={g.progress} onChange={(p) => mark(p, p >= 100 ? 'Meta alcançada!' : 'Meta atualizada')} />
+        {isStepped(g) ? null : g.source === 'manual' && isOpenGoal(g) ? <Pills label="Como está" options={STEPS} value={g.progress} onChange={(p) => mark(p, p >= 100 ? 'Meta alcançada!' : 'Meta atualizada')} />
         : g.source === 'manual' ? (
           <form className="field" onSubmit={(e) => { e.preventDefault(); if (n === null || n < 0) return; act('Meta atualizada', { t: 'set', list: 'goals', id: g.id, patch: { progress: Math.round(n * 100) / 100 } }); setText('') }}>
             <label htmlFor="ja-fiz">{`Quanto já fiz${g.unit ? ` (${g.unit})` : ''}`}</label>
@@ -102,9 +103,9 @@ function GoalDetail({ v, onEdit, onClose }: { v: GoalView; onEdit(): void; onClo
             <button type="button" className="btn pri" style={{ width: '100%', marginTop: runs.length ? 12 : 0 }} onClick={() => health.run()}>Anotar corrida</button>
           </div>
         )}
-        {g.nextStep && <div><p className="muted">Próximo passo</p><p>{g.nextStep}</p></div>}
+        <GoalSteps key={g.id} g={g} />
         <div className="pairbtn">
-          {g.nextStep && <button type="button" className="btn" onClick={() => { act('Levado para hoje', { t: 'task.add', task: newTask({ title: g.nextStep!, dueOn: today, area: g.area === 'dinheiro' ? 'pessoal' : g.area, ...(g.area === HEALTH_AREA ? guessHealth(g.nextStep!) : {}) }) }); onClose() }}>Levar para hoje</button>}
+          {g.nextStep && <button type="button" className="btn" onClick={() => { act('Levado para hoje', { t: 'task.add', task: newTask({ title: g.nextStep!, dueOn: today, area: g.area === 'dinheiro' ? 'pessoal' : g.area, ...(g.area === HEALTH_AREA ? guessHealth(g.nextStep!) : {}) }) }); onClose() }}>Levar passo para hoje</button>}
           <button type="button" className="btn" onClick={onEdit}>Editar meta</button>
         </div>
       </div>

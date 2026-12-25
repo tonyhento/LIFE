@@ -8,7 +8,7 @@ export const newHabit = (p: Partial<Habit> & Pick<Habit, 'name' | 'startsOn'>): 
   id: crypto.randomUUID(), kind: 'habito', area: 'pessoal', health: null, goal: 7, days: [], time: null, duration: null, archived: false, position: 0, ...p,
 })
 export const newGoal = (p: Partial<Goal> & Pick<Goal, 'title' | 'target' | 'startsOn' | 'dueOn'>): Goal => ({
-  id: crypto.randomUUID(), area: 'pessoal', source: 'manual', habitId: null, unit: '', progress: 0, nextStep: null, archived: false, position: 0, ...p,
+  id: crypto.randomUUID(), area: 'pessoal', source: 'manual', habitId: null, unit: '', progress: 0, nextStep: null, steps: [], archived: false, position: 0, ...p,
 })
 export const newWorkout = (p: Partial<Workout> & Pick<Workout, 'name' | 'exercises'>): Workout => ({
   id: crypto.randomUUID(), days: [], habitId: null, archived: false, position: 0, ...p,

@@ -57,7 +57,7 @@ const HABIT_COLS = {
 const LISTS: Record<ListName, { table: string; cols: Record<string, string> }> = {
   goals: { table: 'life_goals', cols: {
     title: 'title', area: 'area', source: 'source', habitId: 'habit_id', unit: 'unit', target: 'target', progress: 'progress',
-    startsOn: 'starts_on', dueOn: 'due_on', nextStep: 'next_step', archived: 'archived', position: 'position' } },
+    startsOn: 'starts_on', dueOn: 'due_on', nextStep: 'next_step', steps: 'steps', archived: 'archived', position: 'position' } },
   workouts: { table: 'life_workouts', cols: { name: 'name', exercises: 'exercises', days: 'weekdays', habitId: 'habit_id', archived: 'archived', position: 'position' } },
   books: { table: 'life_books', cols: { title: 'title', author: 'author', pages: 'pages', page: 'page', status: 'status', finishedOn: 'finished_on' } },
   notes: { table: 'life_notes', cols: { title: 'title', body: 'body' } },

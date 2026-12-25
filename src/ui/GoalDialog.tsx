@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { goalUnit, isOpenGoal } from '../data/areas'
+import { finalStep, goalSteps, goalUnit, isOpenGoal, withSteps } from '../data/areas'
 import { guessGoal } from '../data/capture'
 import { useLife } from '../data/LifeProvider'
 import { newGoal } from '../data/make'
@@ -61,7 +61,9 @@ export function GoalDialog({ goal, onClose }: { goal: Goal | null; onClose(): vo
   function own() { if (guess) { setArea(guess.area); setSource(guess.source); setTarget(guess.target) } setTouched(true) }
   const [startsOn, setStart] = useState(goal?.startsOn ?? (december ? today : `${year}-01-01`))
   const [dueOn, setDue] = useState(goal?.dueOn ?? `${year}-12-31`)
-  const [next, setNext] = useState(goal?.nextStep ?? '')
+  const [next, setNext] = useState('')
+  const steps = goal ? goalSteps(goal) : []
+  const [final, setFinal] = useState(goal ? finalStep(goal)?.text ?? '' : '')
   const [error, setError] = useState('')
   const [confirm, setConfirm] = useState(false)
   const [more, setMore] = useState(!!goal && goal.source !== 'manual' && !isHealth(goal.source))
@@ -77,7 +79,8 @@ export function GoalDialog({ goal, onClose }: { goal: Goal | null; onClose(): vo
     if (!startsOn || !dueOn || dueOn <= startsOn) { setMore(true); return setError('O prazo precisa terminar depois do começo.') }
     const fields = {
       title: title.trim(), area, source, habitId: source === 'habito' ? habitId : null, unit: free ? '%' : source === 'manual' ? unit.trim() || (!goal && area === 'dinheiro' ? 'R$' : '') : '',
-      target: Math.round(n * 100) / 100, progress: carried(goal, source, free, n), startsOn, dueOn, nextStep: next.trim() || null,
+      target: Math.round(n * 100) / 100, progress: carried(goal, source, free, n), startsOn, dueOn,
+      ...withSteps(goal, next.trim() ? [...steps, { id: crypto.randomUUID(), text: next.trim(), done: null }] : steps, { id: 'final', text: final.trim(), done: null }),
     }
     if (goal) act('Meta salva', { t: 'set', list: 'goals', id: goal.id, patch: fields })
     else act('Meta criada', { t: 'add', list: 'goals', item: newGoal({ ...fields, position: state.goals.length }) })
@@ -104,7 +107,7 @@ export function GoalDialog({ goal, onClose }: { goal: Goal | null; onClose(): vo
           <label className="field">Quero chegar em{source === 'guardado' ? ' (R$)' : source !== 'manual' && auto ? ` (${auto})` : ''}<input className="input num" inputMode="decimal" value={target} onChange={(e) => { own(); setTarget(e.target.value) }} placeholder={`Ex.: ${source === 'guardado' ? '5.000' : source === 'corrida' ? '5' : '60'}`} /></label>
           {source === 'manual' && <label className="field">De quê<input className="input" value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={24} placeholder={area === 'dinheiro' ? 'R$' : 'candidaturas'} /></label>}
         </div>}
-        {!numbered && <p className="muted">{source === 'habito' ? 'Avança a cada dia em que você marca o hábito. Quando conseguir, toque em Alcancei a meta.' : 'Sem número: você diz em que pé está e marca quando alcançar.'}</p>}
+        {!numbered && <p className="muted">{source === 'habito' ? 'Avança a cada dia em que você marca o hábito. Quando conseguir, toque em Alcancei a meta.' : 'Sem número: os passos que você marcar levam até 90%, e o teste final fecha os 100%.'}</p>}
         <details className="more" open={more} onToggle={(e) => setMore(e.currentTarget.open)}>
           <summary>Mais opções</summary>
           <div className="stack" style={{ gap: 18, paddingTop: 14 }}>
@@ -121,7 +124,8 @@ export function GoalDialog({ goal, onClose }: { goal: Goal | null; onClose(): vo
               <DateField label="Começa" value={startsOn} onChange={setStart} />
               <DateField label="Termina" value={dueOn} onChange={setDue} />
             </div>
-            <label className="field">Próximo passo<input className="input" value={next} onChange={(e) => setNext(e.target.value)} maxLength={160} placeholder="Enviar 2 candidaturas" /></label>
+            {steps.length === 0 && <label className="field">Primeiro passo<input className="input" value={next} onChange={(e) => setNext(e.target.value)} maxLength={160} placeholder="Enviar 2 candidaturas" /></label>}
+            {!numbered && source === 'manual' && <label className="field">Como vai ser o teste final<input className="input" value={final} onChange={(e) => setFinal(e.target.value)} maxLength={160} placeholder="Conversar 15 minutos em inglês" /></label>}
           </div>
         </details>
         {error && <p className="error" role="alert">{error}</p>}

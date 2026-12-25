@@ -1,6 +1,6 @@
 import { addDays, weekDays, weekday } from '../lib/dates'
 import { trainedDays } from './day'
-import { logKey, NO_DAY, type Book, type Goal, type GoalSource, type LifeState, type Run, type Workout } from './types'
+import { logKey, NO_DAY, type Book, type Goal, type GoalStep, type GoalSource, type LifeState, type Run, type Workout } from './types'
 
 /* ---------- Metas ---------- */
 const days = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00Z`) - Date.parse(`${a}T12:00Z`)) / 86_400_000)
@@ -17,6 +17,18 @@ const UNIT: Partial<Record<GoalSource, string>> = { livros: 'livros', habito: 'v
 export const goalUnit = (g: Pick<Goal, 'source' | 'unit'>) => (g.source === 'manual' ? g.unit : g.unit || UNIT[g.source] || '')
 /** Meta sem número ("tirar a certificação"): vai de 0 a 100 e termina quando a pessoa diz que alcançou. */
 export const isOpenGoal = (g: Pick<Goal, 'unit'>) => g.unit === '%'
+/** Passos da meta. O "próximo passo" de antes desta versão vale como o primeiro. */
+export const goalSteps = (g: Goal): GoalStep[] => {
+  const list = (g.steps ?? []).filter((x) => x.id !== 'final')
+  return list.length || !g.nextStep ? list : [{ id: 'proximo', text: g.nextStep, done: null }]
+}
+export const finalStep = (g: Goal) => (g.steps ?? []).find((x) => x.id === 'final')
+/** Meta sem número com passos: eles somam 90% e o teste final dá os 10% que faltam. */
+export const isStepped = (g: Goal) => g.source === 'manual' && isOpenGoal(g) && goalSteps(g).length > 0
+/** Grava os passos e mantém o "próximo passo" igual ao primeiro em aberto. */
+export const withSteps = (g: Goal | null, steps: GoalStep[], final = g ? finalStep(g) : undefined): Pick<Goal, 'steps' | 'nextStep'> =>
+  ({ steps: [...steps, ...(final?.text ? [final] : [])], nextStep: steps.find((x) => !x.done)?.text ?? null })
+const stepsRatio = (g: Goal) => { const all = goalSteps(g); return all.filter((x) => x.done).length / all.length }
 const habitDays = (s: LifeState, g: Goal) => (!g.habitId ? 0 : Object.entries(s.logs).filter(([k, v]) => {
   const [id, day] = k.split('|')
   return v === 'feito' && id === g.habitId && inGoal(g, day)
@@ -33,7 +45,7 @@ export function plannedDays(s: LifeState, g: Goal): number {
 export function goalValue(s: LifeState, g: Goal, savedCents: number | null): number | null {
   switch (g.source) {
     case 'manual':
-      return g.progress
+      return isStepped(g) ? (g.progress >= 100 ? 100 : Math.round(stepsRatio(g) * 90)) : g.progress
     case 'livros':
       return s.books.filter((b) => b.finishedOn && b.finishedOn >= g.startsOn && b.finishedOn <= g.dueOn).length
     case 'habito':
@@ -66,7 +78,7 @@ export function goalView(s: LifeState, g: Goal, today: string, savedCents: numbe
   const ratio = (value ?? 0) / g.target
   const exp = expected(g, today)
   const unit = isMoney(g) || isPercent(g) || !goalUnit(g) ? '' : ` ${goalUnit(g)}`
-  const text = value === null ? 'Conecte à internet para ver' : isPercent(g) ? (ratio >= 1 ? 'Alcançada' : g.source === 'habito' ? `${habitDays(s, g)} de ${plannedDays(s, g)} dias` : `${goalAmount(g, value)} concluído`) : `${goalAmount(g, value)} de ${goalAmount(g, g.target)}${unit}`
+  const text = value === null ? 'Conecte à internet para ver' : isPercent(g) ? (ratio >= 1 ? 'Alcançada' : g.source === 'habito' ? `${habitDays(s, g)} de ${plannedDays(s, g)} dias` : isStepped(g) ? (stepsRatio(g) === 1 ? 'Falta só o teste final' : `${goalSteps(g).filter((x) => x.done).length} de ${goalSteps(g).length} ${goalSteps(g).length === 1 ? 'passo' : 'passos'}`) : `${goalAmount(g, value)} concluído`) : `${goalAmount(g, value)} de ${goalAmount(g, g.target)}${unit}`
   let pace = ''
   if (value !== null) {
     const gap = (exp - ratio) * g.target
