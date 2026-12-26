@@ -5,7 +5,7 @@ export const MAX_BODY = 100_000
 
 export const block = (type: BlockType = 'texto', text = '', more: Partial<Block> = {}): Block => ({ id: crypto.randomUUID(), type, text, ...more })
 
-export interface Command { type: BlockType | 'excluir'; name: string; sign: string; hint: string; group: string; words: string }
+export interface Command { type: BlockType | 'nota' | 'excluir'; name: string; sign: string; hint: string; group: string; words: string }
 export const COMMANDS: Command[] = [
   { type: 'texto', name: 'Texto', sign: 'T', hint: '', group: 'Texto', words: 'texto paragrafo normal' },
   { type: 'h1', name: 'Título grande', sign: 'H1', hint: '#', group: 'Texto', words: 'titulo grande h1' },
@@ -18,7 +18,8 @@ export const COMMANDS: Command[] = [
   { type: 'citacao', name: 'Citação', sign: '”', hint: '>', group: 'Blocos', words: 'citacao frase trecho' },
   { type: 'destaque', name: 'Destaque', sign: '!', hint: '!', group: 'Blocos', words: 'destaque aviso importante' },
   { type: 'divisor', name: 'Divisor', sign: '—', hint: '---', group: 'Blocos', words: 'divisor linha separar' },
-  { type: 'excluir', name: 'Excluir bloco', sign: '×', hint: '', group: 'Este bloco', words: 'excluir apagar remover bloco' },
+  { type: 'nota', name: 'Nota aqui dentro', sign: '↳', hint: '', group: 'Esta nota', words: 'nota dentro pasta subpasta subnota pagina' },
+  { type: 'excluir', name: 'Excluir bloco', sign: '×', hint: '', group: 'Esta nota', words: 'excluir apagar remover bloco' },
 ]
 export const plain = (t: string) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 export const findCommands = (q: string) => COMMANDS.filter((c) => !q || c.words.split(' ').some((w) => w.startsWith(plain(q))))

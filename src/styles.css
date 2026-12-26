@@ -192,12 +192,37 @@ textarea.input { padding: 12px 16px; line-height: 1.5; resize: vertical; }
 .pickpop, .cmds { background: var(--card); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 14px 36px rgb(0 0 0 / .32); padding: 6px; }
 .pickpop { position: absolute; z-index: 6; left: 0; top: calc(100% + 6px); width: 400px; }
 .pickpop input { width: 100%; min-height: 44px; margin-bottom: 4px; padding: 0 12px; border: 0; border-radius: 8px; background: var(--bg); }
-.pickpop ul { max-height: min(396px, 60dvh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
-.pickpop li, .notelist li { display: flex; align-items: center; }
-.pickpop li:hover, .pickpop li:has([aria-current]) { background: var(--raise); }
-.pickpop li { border-radius: 8px; }
-.pickpop li a { flex: 1; min-width: 0; min-height: 44px; padding: 0 0 0 12px; display: flex; align-items: center; gap: 12px; text-decoration: none; }
-.pickpop li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.picklist { max-height: min(396px, 60dvh); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.pickrow, .notelist li { display: flex; align-items: center; }
+.pickrow { border-radius: 8px; }
+.pickrow:hover, .pickrow:has([aria-current]) { background: var(--raise); }
+.pickrow a { flex: 1; min-width: 0; min-height: 44px; display: flex; align-items: center; gap: 12px; text-decoration: none; }
+.pickrow a:focus-visible, .inner > :focus-visible, .moveto button:focus-visible { outline-offset: -2px; border-radius: 8px; }
+.pickrow a > span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pickrow small { max-width: 45%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.twist { flex: none; width: 28px; height: 44px; display: grid; place-items: center; color: var(--muted); }
+.crumb { display: flex; align-items: center; min-width: 0; min-height: 44px; padding-left: 10px; color: var(--muted); text-decoration: none; }
+.crumb + .crumb { padding-left: 2px; }
+.crumb + .picker { margin-left: -8px; }
+.crumb span { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crumb:hover span { color: var(--text); }
+.crumb i { padding: 0 6px; font-style: normal; opacity: .6; }
+.noteback { min-width: 0; gap: 4px; }
+.noteback svg { flex: none; }
+.noteback span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.inner { margin: 0 -8px 12px; }
+.inner > * { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; padding: 0 8px; border-radius: 8px; text-decoration: none; }
+.inner > *:hover { background: var(--card); }
+.inner svg { flex: none; color: var(--muted); }
+.inner span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 550; }
+.inner small, .inner button { color: var(--muted); font-size: 14px; }
+.inner button span { font-weight: 450; }
+.moveto ul { margin: 6px -12px 0; max-height: 44dvh; overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--line) transparent; }
+.moveto .input { margin-top: 8px; min-height: 44px; }
+.moveto li button { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; padding: 0 12px; border-radius: 8px; }
+.moveto li button:hover, .moveto li [aria-pressed='true'] { background: var(--raise); }
+.moveto span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.moveto small { flex: none; max-width: 45%; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pickpop small, .notelist small { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
 .pickpop .btn, .notelist .btn { white-space: nowrap; margin-left: 6px; }
 .cmds { scroll-margin-bottom: 16px; }
@@ -351,6 +376,11 @@ dialog.focus { width: 100vw; height: 100dvh; max-width: none; max-height: none; 
   .shell:has(.blbar) .tabs { display: none; }
   .notebar { margin: -10px 0 8px -8px; }
   .notebar .icon { margin-right: -12px; }
+  .notebar .icon + .icon { margin-left: 4px; }
+  .notebar .sync { flex-shrink: 0; padding: 0 4px; }
+  /* o aviso de banco de testes continua na lista; aqui falta largura */
+  .notebar .sync strong { display: none; }
+  .inner > * { min-height: 44px; }
   .doctitle { font-size: 28px; }
   html:has(.blbar) { scroll-padding-bottom: 72px; }
   html:has(.blbar .cmds) { scroll-padding-bottom: calc(52dvh + 72px); }

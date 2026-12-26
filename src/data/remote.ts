@@ -60,7 +60,7 @@ const LISTS: Record<ListName, { table: string; cols: Record<string, string> }> =
     startsOn: 'starts_on', dueOn: 'due_on', nextStep: 'next_step', steps: 'steps', archived: 'archived', position: 'position' } },
   workouts: { table: 'life_workouts', cols: { name: 'name', exercises: 'exercises', days: 'weekdays', habitId: 'habit_id', archived: 'archived', position: 'position' } },
   books: { table: 'life_books', cols: { title: 'title', author: 'author', pages: 'pages', page: 'page', status: 'status', finishedOn: 'finished_on' } },
-  notes: { table: 'life_notes', cols: { title: 'title', body: 'body' } },
+  notes: { table: 'life_notes', cols: { title: 'title', body: 'body', parentId: 'parent_id' } },
   runs: { table: 'life_runs', cols: { day: 'day', meters: 'meters', seconds: 'seconds', source: 'source' } },
 }
 const SETTINGS_COLS = { wake: 'wake_time', sleep: 'sleep_time', water: 'water_goal_ml', sleepGoal: 'sleep_goal_minutes', meals: 'meals', books: 'books_goal', areas: 'areas' }
@@ -175,10 +175,15 @@ export class SupabaseRemote implements Remote {
       case 'day':
         return check(await db.from('life_days').upsert({ day: c.day, ...columns({ sleep: 'sleep_minutes', meals: 'meals' }, c.patch) }, { onConflict: 'owner_id,day' }))
       case 'add':
-        return check(await db.from(LISTS[c.list].table).upsert({ id: c.item.id, ...columns(LISTS[c.list].cols, c.item) }, once))
       case 'set': {
-        const row = columns(LISTS[c.list].cols, c.patch)
-        return Object.keys(row).length ? check(await db.from(LISTS[c.list].table).update(row).eq('id', c.id)) : undefined
+        const row = columns(LISTS[c.list].cols, c.t === 'add' ? c.item : c.patch)
+        if (c.t === 'set' && !Object.keys(row).length) return
+        const { table } = LISTS[c.list]
+        const send = async (r: Row) => (c.t === 'add' ? await db.from(table).upsert({ id: c.item.id, ...r }, once) : await db.from(table).update(r).eq('id', c.id))
+        const res = await send(row)
+        // a nota de cima foi excluída em outro aparelho: esta fica no primeiro nível, sem se perder
+        if (res.error?.code === '23503' && row.parent_id) return check(await send({ ...row, parent_id: null }))
+        return check(res)
       }
       case 'del':
         return check(await db.from(LISTS[c.list].table).delete().eq('id', c.id))

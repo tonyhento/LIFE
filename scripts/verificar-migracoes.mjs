@@ -143,6 +143,16 @@ await as('authenticated', B, async () => {
 await as('anon', null, async () => check('visitante não lê life_habit_times', !!(await fails('select 1 from public.life_habit_times'))))
 await as('anon', null, async () => check('visitante não lê life_runs', !!(await fails('select 1 from public.life_runs'))))
 
+// --- Etapa 6: notas dentro de notas
+const N = '77777777-7777-4777-8777-777777777777'
+await as('authenticated', A, async () => {
+  await db.query(`insert into public.life_notes (id, title) values ('${N}', 'Estudos')`); await db.query(`insert into public.life_notes (title, parent_id) values ('React', '${N}'), ('SQL', '${N}')`)
+  check('nota não fica dentro dela mesma', !!(await fails(`update public.life_notes set parent_id = id where id = '${N}'`)))
+  await db.query(`insert into public.life_notes (id, title) values ('${W}', 'Some')`); await db.query(`insert into public.life_notes (title, parent_id) values ('Fica', '${W}')`); await db.query(`delete from public.life_notes where id = '${W}'`)
+  check('excluir a nota de cima solta a de dentro', (await rows(`select 1 from public.life_notes where title = 'Fica' and parent_id is null`)).length === 1)
+})
+await as('authenticated', B, async () => check('B não põe nota dentro da nota de A', !!(await fails(`insert into public.life_notes (title, parent_id) values ('x', '${N}')`))))
+
 // --- Cópia de segurança: toda tabela de conta está na lista, e restaurar devolve os mesmos dados
 const source = readFileSync(join(here, '..', 'src', 'data', 'backup.ts'), 'utf8')
 const owned = (await rows(`select distinct table_name t from information_schema.columns where table_schema = 'public' and column_name = 'owner_id' order by 1`)).map((r) => r.t)

@@ -5,7 +5,7 @@ import { completion, logRun, markExercises, waterTo } from './actions'
 import { dayItems, habitItem, itemOpens, taskItem, moment, progress, slices } from './day'
 import { classify, columns, RemoteError, type Remote } from './remote'
 import { LifeStore } from './store'
-import { activeGoals, activeWorkouts, expected, pagesIn, goalsAverage, goalView, trainingWeek, turnPages, splitExercise } from './areas'
+import { activeGoals, activeWorkouts, expected, pagesIn, goalsAverage, goalView, noteTree, trainingWeek, turnPages, splitExercise } from './areas'
 import { newBook, newGoal, newRun, newWorkout } from './make'
 import { DEFAULT_SETTINGS, EMPTY, findArea, logKey, type Change, type Habit, type LifeState, type Task } from './types'
 import { addDays, dayOfYear, weekStart } from '../lib/dates'
@@ -77,7 +77,7 @@ describe('mudanças', () => {
   const goal = newGoal({ id: 'g1', title: 'Treinar 160 vezes', source: 'habito', habitId: 'h1', target: 160, startsOn: '2027-01-01', dueOn: '2027-12-31' })
   const workout = newWorkout({ id: 'w1', name: 'Costas', exercises: ['Remada', 'Puxada'], habitId: 'h1' })
   const book = newBook({ id: 'b1', title: 'Dom Casmurro', pages: 200, page: 195 })
-  const note = { id: 'n1', title: 'Ideias', body: 'texto', updatedAt: '2027-01-01T00:00:00Z' }
+  const note = { id: 'n1', title: 'Ideias', body: 'texto', parentId: null, updatedAt: '2027-01-01T00:00:00Z' }
   const s = state({ tasks: [task()], habits: [habit()], logs: { 'h1|2027-01-05': 'feito' }, water: { '2027-01-05': 250 }, goals: [goal], workouts: [workout], books: [book], notes: [note],
     workoutLogs: { 'w1|2027-01-05': { done: ['Remada'], completed: false } }, days: { '2027-01-05': { sleep: 450, meals: ['Almoço'] } } })
   const all: Change[] = [
@@ -228,7 +228,7 @@ describe('metas, saúde e leituras', () => {
   })
   it('nota escrita sem internet guarda só a última versão na fila', async () => {
     const remote = new FakeRemote(); remote.mode = 'rede'; const s = new LifeStore('n', remote)
-    s.change({ t: 'add', list: 'notes', item: { id: 'n1', title: '', body: '', updatedAt: '' } })
+    s.change({ t: 'add', list: 'notes', item: { id: 'n1', title: '', body: '', parentId: null, updatedAt: '' } })
     for (const body of ['a', 'ab', 'abc']) s.change({ t: 'set', list: 'notes', id: 'n1', patch: { title: '', body, updatedAt: body } })
     await s.sync(); expect(s.getView().pending).toBe(2)
     remote.mode = 'ok'; await s.sync(); expect(remote.db.notes[0].body).toBe('abc')
@@ -238,7 +238,7 @@ describe('metas, saúde e leituras', () => {
     expect(new LifeStore('velho', new FakeRemote()).getView().state).toMatchObject({ goals: [], notes: [], settings: { wake: '05:00', sleepGoal: 480, books: 12 } })
   })
   it('depois de sair, uma nota aberta não volta para o aparelho', () => {
-    const s = new LifeStore('saiu', new FakeRemote()); s.wipe(); s.change({ t: 'add', list: 'notes', item: { id: 'n', title: 'x', body: '', updatedAt: '' } })
+    const s = new LifeStore('saiu', new FakeRemote()); s.wipe(); s.change({ t: 'add', list: 'notes', item: { id: 'n', title: 'x', body: '', parentId: null, updatedAt: '' } })
     expect(Object.keys(localStorage).filter((k) => k.startsWith('life:saiu'))).toEqual([])
   })
 })
@@ -369,4 +369,9 @@ describe('saúde ligada às tarefas e às metas', () => {
     expect(goalView(state(), { ...g, steps: [{ id: 'x', text: 'Curso', done: D }] }, D, null).ratio).toBe(1)
   })
   it('área nova não repete as que já existem', () => { expect(findArea(' saúde ', [])).toBe('treino'); expect(findArea('igreja', ['Igreja'])).toBe('Igreja'); expect(findArea('Família', ['Igreja'])).toBeUndefined() })
+})
+it('notas em círculo ou com ligação quebrada voltam ao primeiro nível', () => {
+  const n = (id: string, parentId: string | null) => ({ id, parentId, title: id, body: '', updatedAt: '' })
+  const t = noteTree(state({ notes: [n('a', 'b'), n('b', 'a'), n('c', 'a'), n('d', 'sumiu'), n('e', 'c')] }))
+  expect(t.children(null).map((x) => x.id)).toEqual(['a', 'b', 'd']); expect(t.inside('a').map((x) => x.id)).toEqual(['c', 'e']); expect(t.path(n('e', 'c')).map((x) => x.id)).toEqual(['a', 'c'])
 })

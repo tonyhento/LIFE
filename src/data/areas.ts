@@ -1,7 +1,7 @@
 import { noteLines } from './blocks'
 import { addDays, weekDays, weekday } from '../lib/dates'
 import { trainedDays } from './day'
-import { logKey, NO_DAY, type Book, type Goal, type GoalStep, type GoalSource, type LifeState, type Run, type Workout } from './types'
+import { logKey, NO_DAY, type Book, type Goal, type GoalStep, type GoalSource, type LifeState, type Note, type Run, type Workout } from './types'
 
 /* ---------- Metas ---------- */
 const days = (a: string, b: string) => Math.round((Date.parse(`${b}T12:00Z`) - Date.parse(`${a}T12:00Z`)) / 86_400_000)
@@ -170,4 +170,23 @@ export function readText(read: ReturnType<typeof readDay>, done: boolean): strin
 
 /* ---------- Notas ---------- */
 export const recentNotes = (s: LifeState) => [...s.notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
+/** Notas dentro de notas. Ligação quebrada ou em círculo (dois aparelhos mudando juntos) volta ao primeiro nível: nenhuma nota some. */
+export function noteTree(s: LifeState) {
+  const byId = new Map(s.notes.map((n) => [n.id, n]))
+  const parent = (n: Note): Note | null => {
+    const first = byId.get(n.parentId ?? '') ?? null
+    const seen = new Set<string>()
+    for (let p = first; p && !seen.has(p.id); p = byId.get(p.parentId ?? '') ?? null) { if (p.id === n.id) return null; seen.add(p.id) }
+    return first
+  }
+  const kids = new Map<string | null, Note[]>()
+  for (const n of recentNotes(s)) { const k = parent(n)?.id ?? null; kids.set(k, [...(kids.get(k) ?? []), n]) }
+  const children = (id: string | null) => kids.get(id) ?? []
+  /** Tudo o que está dentro, em qualquer nível; cada nota vem depois da que a contém. */
+  const inside = (id: string): Note[] => children(id).flatMap((n) => [n, ...inside(n.id)])
+  /** Notas acima desta, da mais alta para a mais próxima. */
+  const path = (n: Note): Note[] => { const p = parent(n); return p ? [...path(p), p] : [] }
+  return { children, inside, path, parent }
+}
+export type NoteTree = ReturnType<typeof noteTree>
 export const noteTitle = (n: { title: string; body: string }) => n.title.trim() || noteLines(n.body)[0]?.slice(0, 60) || 'Sem título'

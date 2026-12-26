@@ -82,7 +82,8 @@ it('tudo que a tela muda chega ao banco igual, e a outra conta não vê nada', a
   const workout = newWorkout({ name: 'Costas', exercises: ['Remada'], days: [1, 4], habitId: habit.id })
   const run = newRun({ day, meters: 2000, seconds: 1200, source: task.id })
   const book = newBook({ title: 'Dom Casmurro', author: 'Machado de Assis', pages: 200 })
-  const note = { id: crypto.randomUUID(), title: '', body: '', updatedAt: '' }
+  const note = { id: crypto.randomUUID(), title: '', body: '', parentId: null, updatedAt: '' }
+  const inner = { ...note, id: crypto.randomUUID(), title: 'Dentro', parentId: note.id }
   const changes: Change[] = [
     { t: 'task.add', task }, { t: 'task.add', task },
     { t: 'task.set', id: task.id, patch: { title: 'Dentista novo', focus: 25, postponed: 1, notes: 'levar exame' } },
@@ -97,7 +98,7 @@ it('tudo que a tela muda chega ao banco igual, e a outra conta não vê nada', a
     { t: 'wlog', workoutId: workout.id, day, log: { done: ['Remada, curvada'], completed: false } }, { t: 'wlog', workoutId: workout.id, day: '2027-01-04', log: { done: [], completed: true } }, { t: 'wlog', workoutId: workout.id, day: '2027-01-04', log: null },
     { t: 'day', day, patch: { sleep: 450 } }, { t: 'day', day, patch: { meals: ['Almoço'] } },
     { t: 'add', list: 'books', item: book }, { t: 'set', list: 'books', id: book.id, patch: { page: 200, status: 'lido', finishedOn: day } },
-    { t: 'add', list: 'notes', item: note }, { t: 'set', list: 'notes', id: note.id, patch: { title: 'Ideias', body: 'linha 1\nlinha 2', updatedAt: 'x' } }, { t: 'set', list: 'notes', id: note.id, patch: { updatedAt: 'y' } },
+    { t: 'add', list: 'notes', item: note }, { t: 'set', list: 'notes', id: note.id, patch: { title: 'Ideias', body: 'linha 1\nlinha 2', updatedAt: 'x' } }, { t: 'set', list: 'notes', id: note.id, patch: { updatedAt: 'y' } }, { t: 'add', list: 'notes', item: inner }, { t: 'add', list: 'notes', item: inner },
     { t: 'water', day, ml: 250 }, { t: 'water', day, ml: 750 },
     { t: 'settings', settings: { ...DEFAULT_SETTINGS, wake: '06:00', sleep: '22:30', water: 2500 } }, { t: 'settings', settings: { wake: '06:15', sleep: '22:30', water: 2500, sleepGoal: 450, meals: ['Almoço', 'Jantar'], books: 6, areas: ['Família', 'Igreja'] } },
   ]
@@ -122,6 +123,11 @@ it('tudo que a tela muda chega ao banco igual, e a outra conta não vê nada', a
 
   expect(after.times).toEqual({ [`${habit.id}|${day}`]: '16:30' })
   expect(after.runs).toEqual([{ ...run, meters: 2500, seconds: 1500 }])
+  // notas: de outra conta não entra; dentro de uma que já foi excluída fica no primeiro nível; excluir a de cima solta a de dentro
+  await b.push({ t: 'add', list: 'notes', item: { ...inner, id: crypto.randomUUID(), title: 'de B' } }); expect((await b.pull(day)).notes).toMatchObject([{ title: 'de B', parentId: null }])
+  const lost = { ...inner, id: crypto.randomUUID(), title: 'Sem dona', parentId: crypto.randomUUID() }
+  await a.push({ t: 'add', list: 'notes', item: lost }); await a.push({ t: 'set', list: 'notes', id: lost.id, patch: { parentId: crypto.randomUUID() } })
+  await a.push({ t: 'del', list: 'notes', id: note.id }); expect((await a.pull(day)).notes.map((n) => [n.title, n.parentId])).toEqual([['Dentro', null], ['Sem dona', null]])
   // excluir o treino solta a tarefa
   await a.push({ t: 'del', list: 'workouts', id: workout.id }); expect((await a.pull(day)).tasks.find((t) => t.id === task.id)).toMatchObject({ health: 'treino', workoutId: null })
   await a.push({ t: 'add', list: 'workouts', item: workout })

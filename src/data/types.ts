@@ -131,7 +131,8 @@ export interface Book {
   status: 'quero' | 'lendo' | 'lido'
   finishedOn: string | null
 }
-export interface Note { id: string; title: string; body: string; updatedAt: string }
+/** `parentId`: nota em que esta fica dentro; nulo no primeiro nível. */
+export interface Note { id: string; title: string; body: string; parentId: string | null; updatedAt: string }
 
 /** Listas simples: incluir, mudar e excluir funcionam igual para todas. */
 export interface Lists { goals: Goal; workouts: Workout; books: Book; notes: Note; runs: Run }

@@ -17,4 +17,4 @@ export const newBook = (p: Partial<Book> & Pick<Book, 'title'>): Book => ({
   id: crypto.randomUUID(), author: null, pages: null, page: 0, status: 'lendo', finishedOn: null, ...p,
 })
 export const newRun = (p: Partial<Run> & Pick<Run, 'day' | 'meters'>): Run => ({ id: crypto.randomUUID(), seconds: null, source: null, ...p })
-export const newNote = (): Note => ({ id: crypto.randomUUID(), title: '', body: '', updatedAt: new Date().toISOString() })
+export const newNote = (parentId: string | null = null): Note => ({ id: crypto.randomUUID(), title: '', body: '', parentId, updatedAt: new Date().toISOString() })

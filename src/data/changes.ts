@@ -58,7 +58,8 @@ export function apply(s: LifeState, c: Change): LifeState {
       return { ...s, [c.list]: listOf(s, c.list).map((x) => (x.id === c.id ? { ...x, ...c.patch } : x)) }
     case 'del':
       return { ...s, [c.list]: listOf(s, c.list).filter((x) => x.id !== c.id), ...(c.list === 'workouts'
-        ? { workoutLogs: without(s.workoutLogs, c.id), tasks: s.tasks.map((t) => (t.workoutId === c.id ? { ...t, workoutId: null } : t)) } : {}) }
+        ? { workoutLogs: without(s.workoutLogs, c.id), tasks: s.tasks.map((t) => (t.workoutId === c.id ? { ...t, workoutId: null } : t)) } : {}),
+        ...(c.list === 'notes' ? { notes: s.notes.filter((n) => n.id !== c.id).map((n) => (n.parentId === c.id ? { ...n, parentId: null } : n)) } : {}) }
   }
 }
 
@@ -118,7 +119,8 @@ export function undo(before: LifeState, c: Change): Change[] {
       if (!x) return []
       const logs = c.list === 'workouts' ? Object.entries(before.workoutLogs).filter(([k]) => k.startsWith(c.id + '|')) : []
       return [{ t: 'add', list: c.list, item: x } as Change, ...logs.map(([k, log]): Change => ({ t: 'wlog', workoutId: c.id, day: k.split('|')[1], log })),
-        ...(c.list === 'workouts' ? before.tasks.filter((t) => t.workoutId === c.id).map((t): Change => ({ t: 'task.set', id: t.id, patch: { workoutId: c.id } })) : [])]
+        ...(c.list === 'workouts' ? before.tasks.filter((t) => t.workoutId === c.id).map((t): Change => ({ t: 'task.set', id: t.id, patch: { workoutId: c.id } })) : []),
+        ...(c.list === 'notes' ? before.notes.filter((n) => n.parentId === c.id).map((n): Change => ({ t: 'set', list: 'notes', id: n.id, patch: { parentId: c.id } })) : [])]
     }
   }
 }

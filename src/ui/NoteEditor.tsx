@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type RefObject } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ChangeEvent, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import { block, COMMANDS, findCommands, LANGS, MAX_BODY, paint, parse, serialize, shortcut, type Block, type Command } from '../data/blocks'
 import { useLife } from '../data/LifeProvider'
 import type { Note } from '../data/types'
@@ -12,7 +12,7 @@ const nameOf = (b: Block) => COMMANDS.find((c) => c.type === b.type)!.name
 const hold = (e: { preventDefault(): void }) => e.preventDefault()
 
 /** Salva sozinho: pouco depois de parar de digitar, ao sair da nota e ao fechar o app. */
-export function NoteEditor({ note, phone, fresh, saverRef, onDirty }: { note: Note; phone: boolean; fresh: boolean; saverRef: RefObject<(() => void) | null>; onDirty(on: boolean): void }) {
+export function NoteEditor({ note, phone, fresh, saverRef, onDirty, onInside, children }: { note: Note; phone: boolean; fresh: boolean; saverRef: RefObject<(() => void) | null>; onDirty(on: boolean): void; onInside(): void; children?: ReactNode }) {
   const { act } = useLife()
   const [doc, setDoc] = useState<Doc>(() => ({ title: note.title, body: note.body, blocks: parse(note.body) }))
   const [base, setBase] = useState({ title: note.title, body: note.body })
@@ -103,6 +103,7 @@ export function NoteEditor({ note, phone, fresh, saverRef, onDirty }: { note: No
     if (type === 'excluir') return remove(b)
     const at = m?.at ?? null
     const text = at === null ? b.text : b.text.slice(0, at) + b.text.slice(at + 1 + m!.q.length)
+    if (type === 'nota') { if (text !== b.text) commit(swap(b.id, { text })); return onInside() }
     if (b.type === 'divisor' || ((type === 'codigo' || type === 'divisor') && text.trim())) {
       // código e divisor não engolem o que já foi escrito: entram logo abaixo
       const n = block(type, '', type === 'codigo' ? { lang: 'ts' } : {})
@@ -243,6 +244,7 @@ export function NoteEditor({ note, phone, fresh, saverRef, onDirty }: { note: No
           onChange={(e) => put({ title: e.target.value.replace(/\n/g, ' ') })}
           onKeyDown={(e) => { if (e.nativeEvent.isComposing) return; if (e.key === 'Enter' || (e.key === 'ArrowDown' && e.currentTarget.selectionStart === doc.title.length)) { e.preventDefault(); go(list[0].id, 0) } }} />
       </div>
+      {children}
       {list.map((b, n) => {
         const shared = {
           id: `bl-${b.id}`, onFocus: () => { setFocus(b.id); if (menu && menu.id !== b.id) setMenu(null) },

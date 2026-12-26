@@ -173,7 +173,7 @@ it('notas: excluir pergunta, desfaz com o que acabou de ser digitado e vale tamb
 it('notas: comandos pela barra, atalhos, desfazer e o mesmo texto ao voltar', async () => {
   const u = open('/notas')
   await u.click(screen.getByRole('button', { name: 'Nova nota' })); await u.keyboard('Git{Enter}/')
-  expect(screen.getAllByRole('option')).toHaveLength(12)
+  expect(screen.getAllByRole('option')).toHaveLength(13)
   await u.keyboard('tit{ArrowDown}{Enter}Voltar{Enter}'); expect(screen.getByLabelText('Título médio')).toHaveValue('Voltar')
   await u.keyboard('/cod{Enter}git status{Enter}git log{Control>}{Enter}{/Control}'); expect(screen.getByLabelText('Código')).toHaveValue('git status\ngit log')
   await u.keyboard('- um{Enter}dois{Enter}{Enter}[[] feita'); expect(screen.getAllByLabelText('Lista').map((x) => (x as HTMLTextAreaElement).value)).toEqual(['um', 'dois'])
@@ -183,6 +183,25 @@ it('notas: comandos pela barra, atalhos, desfazer e o mesmo texto ao voltar', as
   await u.click(screen.getByLabelText('Código')); await u.click(screen.getByRole('button', { name: 'Comandos do bloco' })); await u.click(screen.getByRole('option', { name: 'Excluir bloco' })); expect(screen.queryByLabelText('Código')).toBeNull()
   await u.click(screen.getAllByRole('link', { name: 'Hábitos' })[0]); await u.click(screen.getAllByRole('link', { name: 'Notas' })[0])
   expect(screen.getByLabelText('Título médio')).toHaveValue('Voltar'); expect(screen.getByRole('checkbox', { name: 'Reabrir: feita' })).toBeChecked(); expect(screen.getByRole('separator')).toBeInTheDocument()
+})
+it('notas dentro de notas: criar, abrir pela árvore, mover, buscar e excluir com as de dentro', async () => {
+  const u = open('/notas'); const title = () => screen.getByLabelText('Título da nota'); const pick = () => u.click(screen.getByRole('button', { name: /Trocar de nota/ }))
+  await u.click(screen.getByRole('button', { name: 'Nova nota' })); await u.keyboard('Estudos{Enter}texto /pasta{Enter}')
+  expect(title()).toHaveValue(''); expect(title()).toHaveFocus(); await u.keyboard('React{Enter}hooks')
+  await u.click(screen.getByRole('link', { name: 'Estudos' })); expect(screen.getByLabelText('Texto')).toHaveValue('texto ')
+  await u.click(within(screen.getByRole('navigation', { name: 'Notas aqui dentro' })).getByRole('button', { name: 'Nova nota aqui dentro' })); await u.keyboard('SQL')
+  await u.click(screen.getByRole('button', { name: 'Nova nota' })); await u.keyboard('Casa')
+  // a árvore começa fechada; a busca acha em qualquer nível
+  await pick(); expect(screen.queryByRole('link', { name: /React/ })).toBeNull(); await u.click(screen.getByRole('button', { name: 'Notas dentro de Estudos' })); expect(screen.getByRole('link', { name: /React/ })).toBeInTheDocument()
+  await u.type(screen.getByRole('searchbox'), 'hooks'); await u.click(screen.getByRole('link', { name: /React.*Estudos/ })); expect(title()).toHaveValue('React')
+  // mover: não oferece ela mesma; para dentro de Casa e desfazer
+  await u.click(screen.getByRole('button', { name: 'Organizar nota' })); const d = within(screen.getByRole('dialog', { name: 'Organizar nota' })); expect(d.queryByRole('button', { name: /^React/ })).toBeNull(); expect(d.getByRole('button', { name: 'Estudos' })).toHaveAttribute('aria-pressed', 'true')
+  await u.click(d.getByRole('button', { name: 'Casa' })); expect(screen.getByRole('link', { name: 'Casa' })).toBeInTheDocument(); await u.click(screen.getByRole('button', { name: 'Desfazer' })); await u.click(screen.getByRole('link', { name: 'Estudos' }))
+  // quem contém não pode ir para dentro do que contém
+  await u.click(screen.getByRole('button', { name: 'Organizar nota' })); expect(within(screen.getByRole('dialog')).queryByRole('button', { name: 'SQL' })).toBeNull(); await u.click(screen.getByRole('button', { name: 'Fechar' }))
+  await u.click(screen.getByRole('button', { name: 'Excluir nota' })); await u.click(screen.getByRole('button', { name: 'Excluir as 3' })); expect(title()).toHaveValue('Casa')
+  await u.click(screen.getByRole('button', { name: 'Desfazer' })); await pick(); await u.click(screen.getByRole('link', { name: /Estudos/ })); expect(within(screen.getByRole('navigation', { name: 'Notas aqui dentro' })).getAllByRole('link')).toHaveLength(2)
+  await u.click(screen.getByRole('button', { name: 'Excluir nota' })); await u.click(screen.getByRole('button', { name: 'Excluir só esta' })); await pick(); expect(within(screen.getByRole('dialog')).getAllByRole('link')).toHaveLength(3)
 })
 it('notas no celular: lista, nota, barra de formatar e volta', async () => {
   window.matchMedia = vi.fn(() => ({ matches: true })) as never

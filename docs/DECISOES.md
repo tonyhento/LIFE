@@ -89,6 +89,9 @@
 - **Definida:** a nota continua em texto, no campo `body` de sempre, agora em Markdown. Sem migração, e as notas antigas abrem iguais.
 - **Provisória:** cada bloco é um campo próprio, então a seleção com o mouse não passa de um bloco para o outro. Ctrl+Z desfaz mudanças entre blocos.
 - **Provisória:** "Nova nota" reaproveita uma nota ainda em branco, para não juntar vazias.
+- **Definida (pedido do usuário):** notas dentro de notas, como subpastas (`life_notes.parent_id`). Não há um tipo "pasta": a nota que tem outras dentro faz esse papel e ganha o ícone. As de dentro aparecem logo abaixo do título, o caminho fica no topo e a lista abre em árvore.
+- **Provisória:** o ícone de pasta, no topo, cria uma nota aqui dentro ou move a nota. O "+" cria sempre no primeiro nível.
+- **Definida:** excluir uma nota com outras dentro pergunta se vai tudo ou só ela; nesse caso, as de dentro sobem um nível. O banco nunca apaga em cascata: na dúvida, a nota volta ao primeiro nível.
 
 ## Pendências
 
