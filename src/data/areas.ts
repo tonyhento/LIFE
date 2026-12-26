@@ -1,3 +1,4 @@
+import { noteLines } from './blocks'
 import { addDays, weekDays, weekday } from '../lib/dates'
 import { trainedDays } from './day'
 import { logKey, NO_DAY, type Book, type Goal, type GoalStep, type GoalSource, type LifeState, type Run, type Workout } from './types'
@@ -169,4 +170,4 @@ export function readText(read: ReturnType<typeof readDay>, done: boolean): strin
 
 /* ---------- Notas ---------- */
 export const recentNotes = (s: LifeState) => [...s.notes].sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-export const noteTitle = (n: { title: string; body: string }) => n.title.trim() || n.body.trim().split('\n')[0].slice(0, 60) || 'Sem título'
+export const noteTitle = (n: { title: string; body: string }) => n.title.trim() || noteLines(n.body)[0]?.slice(0, 60) || 'Sem título'

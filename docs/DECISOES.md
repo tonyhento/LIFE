@@ -84,6 +84,11 @@
 - **Definida (pedido do usuário):** o quadro Falta confirmar, no Resumo, mostra faturas, contas e receitas em aberto do mês, com "Já paguei" e "Já recebi". A fatura abre o formulário para escolher a conta. No mês atual entram também as contas atrasadas do mês anterior.
 - **Provisória:** despesa e receita têm "Todo mês" (recorrência do Raiz, com quantidade opcional de meses). Cada mês espera a confirmação; encerrar fica em Contas.
 - **Definida (pedido do usuário):** a meta tem uma lista de passos para marcar. Na meta sem número, eles somam 90% em partes iguais, e o teste final ("Passei") dá os 10% que faltam. Ele só aparece com todos os passos concluídos; um passo novo fecha o teste de novo. Nas outras metas, os passos são só uma lista. O próximo passo antigo virou o primeiro da lista.
+- **Definida (pedido do usuário):** Notas mostra só a nota aberta (opção C do protótipo). O nome dela, no topo, abre as outras. No celular, a lista é uma tela e a nota, outra, com a barra de formatar no lugar das abas.
+- **Definida (pedido do usuário):** `/` abre os comandos, como no Notion, com bloco de código. Dá para excluir a nota aberta ou qualquer uma da lista: a lixeira pergunta no próprio lugar e o aviso tem Desfazer.
+- **Definida:** a nota continua em texto, no campo `body` de sempre, agora em Markdown. Sem migração, e as notas antigas abrem iguais.
+- **Provisória:** cada bloco é um campo próprio, então a seleção com o mouse não passa de um bloco para o outro. Ctrl+Z desfaz mudanças entre blocos.
+- **Provisória:** "Nova nota" reaproveita uma nota ainda em branco, para não juntar vazias.
 
 ## Pendências
 

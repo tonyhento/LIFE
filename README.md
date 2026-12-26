@@ -18,7 +18,7 @@ React 19 · TypeScript · Vite 8 · Supabase
 - **Saúde:** água, sono, treinos montados, corridas (distância e tempo) e refeições do dia. Uma tarefa de Saúde pode ser água, treino, corrida ou sono, e concluí-la já faz o registro. Na anotação rápida: `corrida 2km 20min`.
 - **Áreas:** além das de fábrica, você cria as suas em *+ Nova área* (lista em Perfil).
 - **Leituras:** página atual, livros do ano e lista do que quer ler.
-- **Notas:** texto livre, salvo sozinho.
+- **Notas:** a nota ocupa a tela; as outras ficam no nome dela, com busca. `/` abre os comandos (títulos, listas, tarefas, código com cores, citação, destaque, divisor), e `#`, `-`, `1.`, `[]`, `>`, `!`, ` ``` ` e `---` valem como atalho. Salva sozinha, em Markdown. Excluir fica na lixeira, na nota e na lista.
 - **Botão + do celular:** muda conforme a página (no Financeiro, lança e troca de seção). Em *Anotação rápida*: `dentista amanhã 15h`, `água 500`, `li 12`, `dormi 7h30`, `mercado 45,90`. Mostra o resultado antes de salvar; dinheiro abre o formulário para conferir.
 - **Cópia de segurança:** em Perfil, baixa num arquivo tudo o que é seu no LIFE e no Raiz.
 - **Sem internet:** tudo continua funcionando, menos Financeiro. O que mudar sobe sozinho quando a conexão volta.
@@ -74,6 +74,7 @@ src/
     types.ts         o que é cada coisa (comece por aqui)
     day.ts           regras do dia: itens, progresso, semana, fatias do círculo
     capture.ts       entende o texto da anotação rápida
+    blocks.ts        blocos e comandos das notas (Markdown)
     areas.ts         regras de metas, saúde, leituras e notas
     money.ts         totais do mês e gravação sem duplicar
     changes.ts       aplicar e desfazer mudanças

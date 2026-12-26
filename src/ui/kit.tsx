@@ -12,6 +12,7 @@ const PATHS = {
   leituras: 'M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zM12 6v14', notas: 'M6 3h9l4 4v14H6zM9 12h7M9 16h5', maisareas: 'M5 12h.01M12 12h.01M19 12h.01', menos: 'M5 12h14',
   inicio: 'M4 11l8-7 8 7v9h-5v-6H9v6H4z', hoje: 'M4 5h16v15H4zM8 12l3 3 5-6', habitos: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   perfil: 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4 21c0-4 4-6 8-6s8 2 8 6', mais: 'M12 5v14M5 12h14', ok: 'M4 12l6 6L20 6',
+  lixo: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
   editar: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', antes: 'M15 5l-7 7 7 7', depois: 'M9 5l7 7-7 7', baixo: 'M5 9l7 7 7-7', fechar: 'M6 6l12 12M18 6L6 18', calendario: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
 }
 export function Icon({ name, size = 20, stroke = 1.8 }: { name: keyof typeof PATHS; size?: number; stroke?: number }) {
