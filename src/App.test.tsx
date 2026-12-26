@@ -173,7 +173,7 @@ it('notas: excluir pergunta, desfaz com o que acabou de ser digitado e vale tamb
 it('notas: comandos pela barra, atalhos, desfazer e o mesmo texto ao voltar', async () => {
   const u = open('/notas')
   await u.click(screen.getByRole('button', { name: 'Nova nota' })); await u.keyboard('Git{Enter}/')
-  expect(screen.getAllByRole('option')).toHaveLength(13)
+  expect(screen.getAllByRole('option')).toHaveLength(17)
   await u.keyboard('tit{ArrowDown}{Enter}Voltar{Enter}'); expect(screen.getByLabelText('Título médio')).toHaveValue('Voltar')
   await u.keyboard('/cod{Enter}git status{Enter}git log{Control>}{Enter}{/Control}'); expect(screen.getByLabelText('Código')).toHaveValue('git status\ngit log')
   await u.keyboard('- um{Enter}dois{Enter}{Enter}[[] feita'); expect(screen.getAllByLabelText('Lista').map((x) => (x as HTMLTextAreaElement).value)).toEqual(['um', 'dois'])
@@ -202,6 +202,24 @@ it('notas dentro de notas: criar, abrir pela árvore, mover, buscar e excluir co
   await u.click(screen.getByRole('button', { name: 'Excluir nota' })); await u.click(screen.getByRole('button', { name: 'Excluir as 3' })); expect(title()).toHaveValue('Casa')
   await u.click(screen.getByRole('button', { name: 'Desfazer' })); await pick(); await u.click(screen.getByRole('link', { name: /Estudos/ })); expect(within(screen.getByRole('navigation', { name: 'Notas aqui dentro' })).getAllByRole('link')).toHaveLength(2)
   await u.click(screen.getByRole('button', { name: 'Excluir nota' })); await u.click(screen.getByRole('button', { name: 'Excluir só esta' })); await pick(); expect(within(screen.getByRole('dialog')).getAllByRole('link')).toHaveLength(3)
+})
+it('notas: recolhíveis na mesma página, com título, texto e código um dentro do outro', async () => {
+  const u = open('/notas'); const v = (n: string) => screen.queryAllByLabelText(n).map((x) => (x as HTMLTextAreaElement).value)
+  await u.click(screen.getByRole('button', { name: 'Nova nota' })); await u.keyboard('Pentest{Enter}/recolhivel{ArrowDown}{Enter}Enumeration{Enter}')
+  await u.keyboard('>> ## Port Scanning{Enter}>> Nmap{Enter}/cod{Enter}nmap -p- $IP{Control>}{Enter}{/Control}'); expect(v('Título médio recolhível')).toEqual(['Port Scanning']); expect(v('Recolhível')).toEqual(['Nmap']); expect(v('Texto')).toEqual([''])
+  // Enter em linha vazia sai um nível de cada vez
+  await u.keyboard('{Enter}{Enter}{Enter}fora'); expect(v('Texto')).toEqual(['fora'])
+  await u.click(screen.getByRole('button', { name: 'Recolher: Nmap' })); expect(screen.queryByLabelText('Código')).toBeNull(); await u.click(screen.getByRole('button', { name: 'Recolher: Enumeration' })); expect(v('Título médio recolhível')).toEqual([]); expect(v('Texto')).toEqual(['fora'])
+  // fechado continua fechado ao voltar, e nada se perde
+  await u.click(screen.getAllByRole('link', { name: 'Hábitos' })[0]); await u.click(screen.getAllByRole('link', { name: 'Notas' })[0]); expect(screen.getByRole('button', { name: 'Abrir: Enumeration' })).toHaveAttribute('aria-expanded', 'false')
+  await u.click(screen.getByRole('button', { name: 'Abrir: Enumeration' })); await u.click(screen.getByRole('button', { name: 'Abrir: Nmap' })); expect(v('Código')).toEqual(['nmap -p- $IP'])
+  // Tab leva para dentro do que está acima; Shift+Tab traz de volta
+  await u.click(screen.getByRole('button', { name: 'Recolher: Enumeration' })); await u.click(screen.getByLabelText('Texto')); await u.keyboard('{Tab}'); expect(screen.getByRole('button', { name: 'Recolher: Enumeration' })).toBeInTheDocument(); expect(screen.getByLabelText('Texto')).toHaveFocus()
+  await u.click(screen.getByRole('button', { name: 'Recolher: Enumeration' })); expect(v('Texto')).toEqual([]); await u.click(screen.getByRole('button', { name: 'Abrir: Enumeration' })); await u.click(screen.getByLabelText('Texto')); await u.keyboard('{Shift>}{Tab}{/Shift}'); await u.click(screen.getByRole('button', { name: 'Recolher: Enumeration' })); expect(v('Texto')).toEqual(['fora'])
+  // apagar no começo: deixa de ser recolhível, com o conteúdo à vista
+  await u.click(screen.getByLabelText('Título grande recolhível')); await u.keyboard('{Home}{Backspace}'); expect(v('Título grande')).toEqual(['Enumeration']); expect(v('Título médio recolhível')).toEqual(['Port Scanning']); expect(v('Código')).toEqual(['nmap -p- $IP'])
+  await u.click(screen.getByLabelText('Título médio recolhível')); await u.click(screen.getByRole('button', { name: 'Comandos do bloco' })); await u.click(screen.getByRole('option', { name: 'Excluir bloco' })); expect(v('Código')).toEqual([]); expect(v('Texto')).toEqual(['fora'])
+  await u.keyboard('{Control>}z{/Control}'); expect(v('Código')).toEqual(['nmap -p- $IP'])
 })
 it('notas no celular: lista, nota, barra de formatar e volta', async () => {
   window.matchMedia = vi.fn(() => ({ matches: true })) as never

@@ -92,6 +92,9 @@
 - **Definida (pedido do usuário):** notas dentro de notas, como subpastas (`life_notes.parent_id`). Não há um tipo "pasta": a nota que tem outras dentro faz esse papel e ganha o ícone. As de dentro aparecem logo abaixo do título, o caminho fica no topo e a lista abre em árvore.
 - **Provisória:** o ícone de pasta, no topo, cria uma nota aqui dentro ou move a nota. O "+" cria sempre no primeiro nível.
 - **Definida:** excluir uma nota com outras dentro pergunta se vai tudo ou só ela; nesse caso, as de dentro sobem um nível. O banco nunca apaga em cascata: na dúvida, a nota volta ao primeiro nível.
+- **Definida (pedido do usuário):** blocos recolhíveis na mesma página, como no Notion: texto ou título com setinha, um dentro do outro, com qualquer bloco dentro. Listas também aceitam níveis.
+- **Provisória:** no Markdown, o recolhível é `▾` (aberto) ou `▸` (fechado) no começo da linha, e cada nível são dois espaços. Aberto ou fechado fica salvo na nota.
+- **Provisória:** o atalho é `>>`, porque `>` já é citação. Excluir um recolhível leva o que está dentro (Ctrl+Z, ou a seta da barra no celular, desfaz).
 
 ## Pendências
 
