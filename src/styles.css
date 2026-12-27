@@ -143,6 +143,7 @@ ul + ul { margin-top: 0 !important; }
 .sq { width: 44px; height: 44px; border-radius: 12px; background: var(--raise); }
 .sq[aria-checked='true'] { background: var(--verde); }
 .sq[data-pulado] { background: repeating-linear-gradient(135deg, var(--raise) 0 5px, var(--line) 5px 8px); }
+.sq[data-fora] { background: none; border: 1px solid var(--line); }
 .sq[data-hoje] { box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--text); }
 .sq:disabled { background: none; border: 1px dashed var(--line); opacity: 1; }
 .cups { display: flex; gap: 8px; }

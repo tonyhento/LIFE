@@ -76,8 +76,10 @@ export function HabitDialog({ habit, onClose }: { habit: Habit | null; onClose()
         <div className="field">
           <span aria-hidden="true">Dias da semana{kind === 'habito' && ' (opcional)'}</span>
           <div className="pills" role="group" aria-label="Dias da semana">
+            <button type="button" className="pill" aria-pressed={days.length === 7} onClick={() => setDays(days.length === 7 ? [] : [0, 1, 2, 3, 4, 5, 6])}>Todo dia</button>
             {DAYS.map(([d, l]) => <button key={d} type="button" className="pill" aria-pressed={days.includes(d)} onClick={() => toggle(d)}>{l}</button>)}
           </div>
+          <span className="muted">{days.length ? 'Aparece na lista de Hoje nesses dias.' : kind === 'habito' ? 'Sem escolher, aparece na lista todos os dias, sem horário.' : ''}</span>
         </div>
         {days.length > 0 && (
           <div className="two">

@@ -1,4 +1,4 @@
-import { habitItem } from '../data/day'
+import { habitItem, isHabitDay } from '../data/day'
 import { useLife } from '../data/LifeProvider'
 import { logKey, type Habit } from '../data/types'
 import { addDays, dayName } from '../lib/dates'
@@ -17,8 +17,9 @@ export function HabitWeek({ habits, onEdit, mini }: { habits: Habit[]; onEdit(h:
           <button type="button" className="name" onClick={() => onEdit(h)} aria-label={`Editar ${h.name}`}>{h.name}</button>
           <div className="week">{days.map((d) => {
             const s = state.logs[logKey(h.id, d)]
-            return <button key={d} type="button" className="sq" role="checkbox" aria-checked={s === 'feito'} data-hoje={d === today || undefined} data-pulado={s === 'pulado' || undefined}
-              aria-label={`${h.name}, ${d === today ? 'hoje' : dayName(d)}${s === 'pulado' ? ', pulado' : ''}`}
+            const off = !s && !isHabitDay(h, d)
+            return <button key={d} type="button" className="sq" role="checkbox" aria-checked={s === 'feito'} data-hoje={d === today || undefined} data-pulado={s === 'pulado' || undefined} data-fora={off || undefined}
+              aria-label={`${h.name}, ${d === today ? 'hoje' : dayName(d)}${s === 'pulado' ? ', pulado' : off ? ', fora dos dias marcados' : ''}`}
               onClick={() => health.toggle(habitItem(state, h, d), d, s !== 'feito', null)} />
           })}</div>
         </div>

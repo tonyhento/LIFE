@@ -56,9 +56,9 @@ describe('dia', () => {
     logs: { [logKey('h2', '2027-01-05')]: 'pulado' },
   })
   it('junta tarefas e hábitos do dia, por horário, sem hora no fim', () => {
-    expect(dayItems(s, '2027-01-05').map((i) => i.key)).toEqual(['h2', 't1', 'h1', 't2'])
+    expect(dayItems(s, '2027-01-05').map((i) => i.key)).toEqual(['h2', 't1', 'h1', 't2', 'h3'])
   })
-  it('pulado não conta', () => expect(progress(dayItems(s, '2027-01-05'))).toEqual({ done: 0, total: 3, ratio: 0 }))
+  it('pulado não conta', () => expect(progress(dayItems(s, '2027-01-05'))).toEqual({ done: 0, total: 4, ratio: 0 }))
   it('hábito arquivado continua no dia em que foi feito', () => {
     const x = { ...s, logs: { [logKey('h5', '2027-01-05')]: 'feito' as const } }
     expect(dayItems(x, '2027-01-05').some((i) => i.key === 'h5')).toBe(true)

@@ -337,3 +337,19 @@ it('atividade que passa da meia-noite aparece na lista e nos horários do dia se
   await u.click(screen.getByRole('checkbox', { name: 'Concluir: Lolzada' })); expect(screen.getByRole('checkbox', { name: 'Reabrir: Lolzada' })).toBeChecked(); await u.click(screen.getByRole('button', { name: 'Dia anterior' })); expect(screen.getByText('Tudo feito')).toBeInTheDocument()
   await u.click(screen.getByRole('button', { name: 'Próximo dia' })); await u.click(screen.getByRole('button', { name: 'Próximo dia' })); expect(screen.queryByText(/Lolzada/)).toBeNull()
 })
+it('hábito todo dia entra na lista de Hoje e o horário muda só hoje', async () => {
+  const u = open('/habitos')
+  await u.click(screen.getAllByRole('button', { name: /Novo hábito/ })[0])
+  const d = within(screen.getByRole('dialog', { name: 'Novo hábito ou rotina' }))
+  await u.type(d.getByLabelText('Nome'), 'Higiene matinal'); await u.click(d.getByRole('button', { name: 'Todo dia' })); expect(d.getByRole('button', { name: 'Dom' })).toHaveAttribute('aria-pressed', 'true')
+  fireEvent.change(d.getByLabelText('Horário'), { target: { value: '06:00' } }); await u.click(d.getByRole('button', { name: 'Salvar' }))
+  // hábito de um dia que não é hoje: quadrado apagado e fora da lista
+  const other = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'][new Date().getDay()]
+  await u.click(screen.getAllByRole('button', { name: /Novo hábito/ })[0]); const e = within(screen.getByRole('dialog', { name: 'Novo hábito ou rotina' }))
+  await u.type(e.getByLabelText('Nome'), 'Corrida leve'); await u.click(e.getByRole('button', { name: other })); await u.click(e.getByRole('button', { name: 'Salvar' }))
+  expect(screen.getByRole('checkbox', { name: 'Corrida leve, hoje, fora dos dias marcados' })).toBeInTheDocument(); expect(screen.getByRole('checkbox', { name: 'Higiene matinal, hoje' })).toBeInTheDocument()
+  await u.click(screen.getAllByRole('link', { name: 'Hoje' })[0]); expect(screen.queryByText('Corrida leve')).toBeNull()
+  await u.click(screen.getByRole('button', { name: 'Mudar horário: Higiene matinal, 06:00' })); fireEvent.change(screen.getByLabelText('Horário de hoje'), { target: { value: '11:45' } }); await u.click(screen.getByRole('button', { name: 'Salvar' }))
+  expect(screen.getByRole('button', { name: 'Mudar horário: Higiene matinal, 11:45' })).toBeInTheDocument()
+  await u.click(screen.getByRole('button', { name: 'Próximo dia' })); expect(screen.getByRole('button', { name: 'Mudar horário: Higiene matinal, 06:00' })).toBeInTheDocument()
+})

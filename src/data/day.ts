@@ -28,13 +28,16 @@ export const habitItem = (s: LifeState, h: Habit, day: string): DayItem => ({
   time: s.times[logKey(h.id, day)] ?? h.time, duration: h.duration, status: s.logs[logKey(h.id, day)] ?? 'aberto', health: h.health ?? null,
 })
 
+/** O hábito é para esse dia da semana? Sem dia escolhido, vale para todos. */
+export const isHabitDay = (h: Pick<Habit, 'days'>, day: string) => !h.days.length || h.days.includes(weekday(day))
+
 export function dayItems(s: LifeState, day: string): DayItem[] {
   const tasks = s.tasks
     .filter((t) => t.dueOn === day)
     .map(taskItem)
   const habits = s.habits
     // um registro já feito continua visível no dia dele, mesmo que a regra mude depois
-    .filter((h) => (!h.archived && h.startsOn <= day && h.days.includes(weekday(day))) || (h.days.length > 0 && !!s.logs[logKey(h.id, day)]))
+    .filter((h) => (!h.archived && h.startsOn <= day && isHabitDay(h, day)) || !!s.logs[logKey(h.id, day)])
     .map((h) => habitItem(s, h, day))
   return [...tasks, ...habits].sort((a, b) => (a.time ?? '99').localeCompare(b.time ?? '99') || a.title.localeCompare(b.title))
 }
@@ -59,7 +62,7 @@ export const activeHabits = (s: LifeState) =>
 
 /** Hábitos de hoje: os marcados para este dia da semana e os sem dia certo. */
 export function todayHabits(s: LifeState, day: string) {
-  return activeHabits(s).filter((h) => h.startsOn <= day && (!h.days.length || h.days.includes(weekday(day))))
+  return activeHabits(s).filter((h) => h.startsOn <= day && isHabitDay(h, day))
 }
 const DAY = 1440
 const lasts = (i: Pick<DayItem, 'duration'>) => i.duration ?? 30
