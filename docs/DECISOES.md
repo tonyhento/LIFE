@@ -95,12 +95,14 @@
 - **Definida (pedido do usuário):** blocos recolhíveis na mesma página, como no Notion: texto ou título com setinha, um dentro do outro, com qualquer bloco dentro. Listas também aceitam níveis.
 - **Provisória:** no Markdown, o recolhível é `▾` (aberto) ou `▸` (fechado) no começo da linha, e cada nível são dois espaços. Aberto ou fechado fica salvo na nota.
 - **Provisória:** o atalho é `>>`, porque `>` já é citação. Excluir um recolhível leva o que está dentro (Ctrl+Z, ou a seta da barra no celular, desfaz).
+- **Definida (pedido do usuário):** o círculo do Início vai das 0h às 23:59. Atividade que passa da meia-noite para ali e continua no círculo do dia seguinte. O sono começa quando a última atividade acaba.
+- **Definida (pedido do usuário):** o sono é anotado por "Fui dormir" e "Acordei" (`life_days.bed_time`), e o círculo passa a mostrar esse horário. Continua sendo o da noite que terminou no dia.
+- **Provisória:** a tarefa que virou a noite segue na lista como "agora" até acabar e conta só no dia em que começou.
 
 ## Pendências
 
 | Tema | Situação |
 |---|---|
-| Aplicar `20261222210000_life_horario_do_dia.sql` no 2027-dev | Copiada para o Raiz. Falta rodar o `db push` (docs/BANCOS.md). As três anteriores já estão aplicadas |
 | Publicação em https | Destino a definir. Sem ela, o LIFE não instala no celular |
 | Criar o `2027-prod` | Bloqueado pelo limite de 2 projetos gratuitos ativos (docs/BANCOS.md) |
 | Lembretes com o app fechado | O DIEM agenda no próprio celular; um site não consegue. Exige Web Push com servidor |

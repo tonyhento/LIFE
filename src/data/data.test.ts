@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { apply, undo } from './changes'
 import { capture, guessGoal, guessHealth } from './capture'
 import { completion, logRun, markExercises, waterTo } from './actions'
-import { bedStart, dayItems, habitItem, itemOpens, taskItem, moment, progress, slices } from './day'
+import { dayCircle, dayItems, habitItem, itemOpens, taskItem, moment, overdue, progress, running } from './day'
 import { classify, columns, RemoteError, type Remote } from './remote'
 import { LifeStore } from './store'
 import { activeGoals, activeWorkouts, expected, pagesIn, goalsAverage, goalView, noteTree, trainingWeek, turnPages, splitExercise } from './areas'
@@ -62,10 +62,6 @@ describe('dia', () => {
   it('hábito arquivado continua no dia em que foi feito', () => {
     const x = { ...s, logs: { [logKey('h5', '2027-01-05')]: 'feito' as const } }
     expect(dayItems(x, '2027-01-05').some((i) => i.key === 'h5')).toBe(true)
-  })
-  it('fatia que passa da meia-noite vira duas', () => {
-    expect(slices(1380, 450)).toEqual([{ start: 1380, length: 60 }, { start: 0, length: 390 }])
-    expect(slices(600, 60)).toEqual([{ start: 600, length: 60 }])
   })
   it('agora e atrasado', () => {
     const [i] = dayItems(state({ tasks: [task()] }), '2027-01-05')
@@ -375,12 +371,25 @@ it('notas em círculo ou com ligação quebrada voltam ao primeiro nível', () =
   const t = noteTree(state({ notes: [n('a', 'b'), n('b', 'a'), n('c', 'a'), n('d', 'sumiu'), n('e', 'c')] }))
   expect(t.children(null).map((x) => x.id)).toEqual(['a', 'b', 'd']); expect(t.inside('a').map((x) => x.id)).toEqual(['c', 'e']); expect(t.path(n('e', 'c')).map((x) => x.id)).toEqual(['a', 'c'])
 })
-it('começo do sono no círculo: horário padrão, ou o fim da última atividade da noite', () => {
-  const cfg = { ...DEFAULT_SETTINGS, wake: '06:30', sleep: '23:00' }
-  const item = (time: string, duration: number | null) => ({ time, duration })
-  expect(bedStart([], cfg)).toBe(23 * 60) // sem nada, o padrão
-  expect(bedStart([item('08:00', 30), item('18:00', 60)], cfg)).toBe(23 * 60) // nada passa da hora de dormir
-  expect(bedStart([item('22:00', 240)], cfg)).toBe(2 * 60) // LoL até 2h -> sono começa 2h
-  expect(bedStart([item('22:00', 240), item('23:30', 15)], cfg)).toBe(2 * 60) // pega a que termina mais tarde
-  expect(bedStart([item('05:00', 30)], cfg)).toBe(23 * 60) // 5h30 é de manhã, não empurra
+it('círculo do dia: para à meia-noite, continua no dia seguinte e o sono vem depois da última atividade', () => {
+  const D1 = '2026-12-26'; const D2 = '2026-12-27'
+  const lol = task({ id: 'lol', title: 'Lolzada', dueOn: D1, dueTime: '21:00', duration: 300 })
+  const s = (more: Partial<LifeState> = {}, cfg = {}) => state({ settings: { ...DEFAULT_SETTINGS, wake: '05:30', sleep: '23:30', ...cfg }, ...more })
+  const see = (x: LifeState, day: string) => { const c = dayCircle(x, day); return { items: c.items.map((i) => [i.item.title, i.start, i.start + i.length, i.carried]), sleep: c.sleep.map((i) => [i.start / 60, (i.start + i.length) / 60]) } }
+  // noite comum: a madrugada de ontem para hoje e o começo da próxima
+  expect(see(s(), D1)).toEqual({ items: [], sleep: [[0, 5.5], [23.5, 24]] })
+  // hoje a fatia para às 24h, sem sono por cima; amanhã continua até 2h, e aí começa o sono
+  expect(see(s({ tasks: [lol] }), D1)).toEqual({ items: [['Lolzada', 1260, 1440, false]], sleep: [[0, 5.5]] })
+  expect(see(s({ tasks: [lol] }), D2)).toEqual({ items: [['Lolzada', 0, 120, true]], sleep: [[2, 5.5], [23.5, 24]] })
+  // anotou em Saúde: vale o horário real, inclusive quando dormiu antes da meia-noite
+  expect(see(s({ tasks: [lol], days: { [D2]: { sleep: 360, bedtime: '02:00', meals: [] } } }), D2).sleep).toEqual([[2, 8], [23.5, 24]])
+  expect(see(s({ days: { [D2]: { sleep: 450, bedtime: '23:00', meals: [] } } }), D2).sleep).toEqual([[0, 6.5], [23.5, 24]])
+  expect(see(s({ days: { [D2]: { sleep: 450, bedtime: null, meals: [] } } }), D2).sleep).toEqual([[0, 5.5], [23.5, 24]])
+  // atividade colada em outra, acordar cedo e quem dorme sempre depois da meia-noite
+  expect(see(s({ tasks: [lol, task({ id: 'x', title: 'Lanche', dueOn: D2, dueTime: '02:00', duration: 30 }), task({ id: 'y', title: 'Cedo', dueOn: D2, dueTime: '05:00', duration: 30 })] }), D2).sleep).toEqual([[2.5, 5.5], [23.5, 24]])
+  expect(see(s({}, { sleep: '00:30' }), D1).sleep).toEqual([[0.5, 5.5]])
+  // passou do horário de acordar: sem sono na madrugada. Terminar em ponto à meia-noite não continua
+  expect(see(s({ tasks: [{ ...lol, duration: 600 }] }), D2).sleep).toEqual([[23.5, 24]]); expect(see(s({ tasks: [{ ...lol, duration: 180 }] }), D2).items).toEqual([])
+  // na lista, segue como "agora" até acabar; só depois fica para trás
+  const x = s({ tasks: [lol] }); expect(running(x, D2, 119).map((i) => i.key)).toEqual(['lol']); expect(overdue(x, D2, 119)).toEqual([]); expect(running(x, D2, 120)).toEqual([]); expect(overdue(x, D2, 120)).toHaveLength(1)
 })

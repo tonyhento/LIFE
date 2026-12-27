@@ -1,13 +1,13 @@
 import { Link, useNavigate } from 'react-router'
 import { useAuth } from '../auth/context'
 import { goalsAverage, nights, noteTitle, reading, recentNotes } from '../data/areas'
-import { activeHabits, dayItems, overdue, progress, todayHabits } from '../data/day'
+import { activeHabits, dayCircle, dayItems, overdue, progress, running, todayHabits } from '../data/day'
 import { useLife } from '../data/LifeProvider'
 import { useMoney, useMoneyData } from '../data/MoneyProvider'
 import { loadTotals } from '../data/money'
 import { logKey } from '../data/types'
 import { useGoals } from '../data/useGoals'
-import { dayOfYear, formatMinutes, longDate, monthName } from '../lib/dates'
+import { addDays, dayOfYear, formatMinutes, longDate, monthName } from '../lib/dates'
 import { DayClock } from '../ui/DayClock'
 import { GoalList } from '../ui/GoalList'
 import { HabitWeek } from '../ui/HabitWeek'
@@ -30,7 +30,8 @@ export function Inicio() {
   const habits = todayHabits(state, today)
   const habitsDone = habits.filter((h) => state.logs[logKey(h.id, today)] === 'feito').length
   const open = items.filter((i) => i.status === 'aberto')
-  const late = overdue(state, today).length
+  const night = running(state, today, now)
+  const late = overdue(state, today, now).length
   const ml = state.water[today] ?? 0
   const y = dayOfYear(today)
   const goals = useGoals()
@@ -53,10 +54,11 @@ export function Inicio() {
       <Header title={first ? `${hello}, ${first}` : hello} sub={<><span className="wide">{longDate(today)}. </span>Dia {y.day} de {y.total}</>} />
       <div className="stack home">
         <section className="card hero" aria-label="Seu dia">
-          <DayClock items={items} settings={state.settings} now={now} done={p.done} total={p.total} onPick={dialogs.edit} />
+          <DayClock circle={dayCircle(state, today)} now={now} done={p.done} total={p.total} onPick={dialogs.edit} />
           <div>
             <div className="cardhead"><h2 className="dothead">Seu dia</h2><Link className="btn quiet" to="/hoje">Ver tudo</Link></div>
             {late > 0 && <Link to="/hoje" className="muted" style={{ display: 'block', padding: '8px 0' }}>{late === 1 ? '1 tarefa atrasada' : `${late} tarefas atrasadas`} de outros dias</Link>}
+            {night.length > 0 && <ul>{night.map((i) => <ItemRow key={i.key} item={i} day={addDays(today, -1)} onFocus={dialogs.focus} onTrain={dialogs.train} onTime={dialogs.time} onEdit={dialogs.edit} compact />)}</ul>}
             {items.length === 0
               ? <div style={{ marginTop: 8 }}><p className="muted">Nada marcado para hoje. Cada tarefa com horário vira uma fatia do círculo.</p>
                 <button type="button" className="btn pri" style={{ marginTop: 14 }} onClick={() => dialogs.task(null, today)}>Criar tarefa</button></div>

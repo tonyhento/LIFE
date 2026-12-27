@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react'
 import { capture, guessArea, guessHealth } from '../data/capture'
-import { dayItems, overdue, progress, taskItem, undated } from '../data/day'
+import { dayItems, overdue, progress, running, taskItem, undated } from '../data/day'
 import { useLife } from '../data/LifeProvider'
 import { newTask } from '../data/make'
 import type { Task } from '../data/types'
@@ -13,7 +13,7 @@ import { useDialogs } from '../ui/useDialogs'
 import { Header } from './Header'
 
 export function Hoje() {
-  const { state, today, act } = useLife()
+  const { state, today, now, act } = useLife()
   // guarda a distância até hoje: se virar meia-noite com o app aberto, "Hoje" continua sendo hoje
   const [offset, setOffset] = useState(0)
   const day = addDays(today, offset)
@@ -24,7 +24,8 @@ export function Hoje() {
   const p = progress(items)
   const left = p.total - p.done
   const timed = items.filter((i) => i.time)
-  const late = offset === 0 ? overdue(state, today) : []
+  const late = offset === 0 ? overdue(state, today, now) : []
+  const night = offset === 0 ? running(state, today, now) : []
   const loose = undated(state)
   const date = longDate(day)
 
@@ -52,6 +53,7 @@ export function Hoje() {
         <div className="stack">
           <section className="card">
             <h2 className="dothead">Tarefas</h2>
+            {night.length > 0 && <ul style={{ marginTop: 6 }}>{night.map((i) => <ItemRow key={i.key} item={i} day={addDays(today, -1)} onFocus={dialogs.focus} onTrain={dialogs.train} onTime={dialogs.time} onEdit={dialogs.edit} />)}</ul>}
             {items.length === 0
               ? <p className="muted" style={{ marginTop: 8 }}>Nada marcado para {relativeDay(day, today).toLowerCase()}.</p>
               : <ul style={{ marginTop: 6 }}>{items.map((i) => <ItemRow key={i.key} item={i} day={day} onFocus={dialogs.focus} onTrain={dialogs.train} onTime={dialogs.time} onEdit={dialogs.edit} />)}</ul>}

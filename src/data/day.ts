@@ -1,6 +1,6 @@
 import { guessHealth } from './capture'
-import { minutesOf, weekday } from '../lib/dates'
-import { HEALTH_AREA, logKey, type Area, type Habit, type Health, type LifeState, type Settings, type Task } from './types'
+import { addDays, minutesOf, weekday } from '../lib/dates'
+import { HEALTH_AREA, logKey, type Area, type Habit, type Health, type LifeState, type Task } from './types'
 
 /** O que aparece num dia: tarefa avulsa ou hábito/rotina marcado para aquele dia da semana. */
 export interface DayItem {
@@ -46,8 +46,11 @@ export function progress(items: DayItem[]) {
   return { done, total: valid.length, ratio: valid.length ? done / valid.length : 0 }
 }
 
-export const overdue = (s: LifeState, today: string) =>
-  s.tasks.filter((t) => !t.doneAt && t.dueOn && t.dueOn < today).sort((a, b) => a.dueOn!.localeCompare(b.dueOn!))
+/** Tarefas de dias anteriores em aberto. A que virou a noite só conta como atrasada depois que acaba. */
+export function overdue(s: LifeState, today: string, nowMin: number) {
+  const now = new Set(running(s, today, nowMin).map((i) => i.key))
+  return s.tasks.filter((t) => !t.doneAt && t.dueOn && t.dueOn < today && !now.has(t.id)).sort((a, b) => a.dueOn!.localeCompare(b.dueOn!))
+}
 export const undated = (s: LifeState) => s.tasks.filter((t) => !t.doneAt && !t.dueOn)
 
 /** Hábitos que valem para os círculos (rotinas ficam fora). */
@@ -58,29 +61,38 @@ export const activeHabits = (s: LifeState) =>
 export function todayHabits(s: LifeState, day: string) {
   return activeHabits(s).filter((h) => h.startsOn <= day && (!h.days.length || h.days.includes(weekday(day))))
 }
-/** Fatias do círculo em minutos, sem passar da meia-noite (o que passa vira duas). */
-export function slices(start: number, length: number): { start: number; length: number }[] {
-  const s = ((start % 1440) + 1440) % 1440
-  const len = Math.min(Math.max(length, 0), 1440)
-  return s + len <= 1440
-    ? [{ start: s, length: len }]
-    : [{ start: s, length: 1440 - s }, { start: 0, length: s + len - 1440 }]
-}
+const DAY = 1440
+const lasts = (i: Pick<DayItem, 'duration'>) => i.duration ?? 30
+/** Itens de ontem que passaram da meia-noite e seguem neste dia. */
+export const carried = (s: LifeState, day: string) =>
+  dayItems(s, addDays(day, -1)).filter((i) => i.time && i.status !== 'pulado' && minutesOf(i.time) + lasts(i) > DAY)
+/** Dos que vieram de ontem, os que ainda estão acontecendo. */
+export const running = (s: LifeState, today: string, nowMin: number) =>
+  carried(s, today).filter((i) => moment(i, nowMin + DAY) === 'agora')
 
-/** Onde o sono começa no círculo do dia: o horário padrão ou, se há algo marcado até mais tarde, o fim dessa última atividade. */
-export function bedStart(items: Pick<DayItem, 'time' | 'duration'>[], settings: Settings): number {
-  const wake = minutesOf(settings.wake)
-  const since = (m: number) => (m - wake + 1440) % 1440
-  const timed = items.filter((i) => i.time)
-  let bed = minutesOf(settings.sleep)
-  // empurra o sono para o fim de uma atividade que atravessa o horário de dormir (começa antes, acaba depois); repete para noites com várias
-  for (let guard = 0; guard <= timed.length; guard++) {
-    const late = timed.map((i) => (minutesOf(i.time!) + (i.duration ?? 30)) % 1440)
-      .filter((end, k) => since(minutesOf(timed[k].time!)) < since(bed) && since(end) > since(bed))
-    if (!late.length) break
-    bed = late.reduce((a, b) => (since(b) > since(a) ? b : a))
+export interface Slice { start: number; length: number }
+/**
+ * Círculo de um dia, das 0h às 23h59: nada dá a volta. O que passa da meia-noite para em 24h e continua no círculo do dia seguinte.
+ * O sono tem duas pontas: a madrugada (a noite que termina neste dia) e o fim da noite, e começa quando a última atividade acaba.
+ */
+export function dayCircle(s: LifeState, day: string): { items: (Slice & { item: DayItem; carried: boolean })[]; sleep: Slice[] } {
+  const items = [
+    ...carried(s, day).map((item) => ({ item, carried: true, start: 0, length: Math.min(DAY, minutesOf(item.time!) + lasts(item) - DAY) })),
+    ...dayItems(s, day).filter((i) => i.time).map((item) => { const start = minutesOf(item.time!); return { item, carried: false, start, length: Math.min(lasts(item), DAY - start) } }),
+  ]
+  /** Adia o sono enquanto houver uma atividade em cima do horário de dormir. */
+  const after = (bed: number) => {
+    for (const i of items.filter((x) => x.item.status !== 'pulado').sort((a, b) => a.start - b.start)) if (i.start <= bed && i.start + i.length > bed) bed = i.start + i.length
+    return bed
   }
-  return bed
+  const wake = minutesOf(s.settings.wake)
+  const bed = minutesOf(s.settings.sleep)
+  const log = s.days[day]
+  const real = log?.sleep && log.bedtime ? minutesOf(log.bedtime) : null
+  // anotado em Saúde: vale o horário real; a parte antes da meia-noite é do círculo de ontem
+  const [from, to] = real === null ? [after(bed > wake ? 0 : bed), wake] : real + log.sleep! > DAY ? [0, real + log.sleep! - DAY] : [real, real + log.sleep!]
+  const night = bed > wake ? after(bed) : DAY
+  return { items, sleep: [{ start: from, length: to - from }, { start: night, length: DAY - night }].filter((x) => x.length > 0) }
 }
 
 /** Situação do item agora, para destacar na lista. */

@@ -16,7 +16,8 @@ export function ItemRow({ item, day, onFocus, onTrain, onTime, onEdit, compact }
   const { source, status } = item
   const [menu, setMenu] = useState(false)
   const done = status === 'feito'
-  const when = day === today ? moment(item, now) : null
+  // o que começou ontem e passou da meia-noite segue como "agora" até acabar
+  const when = day === today ? moment(item, now) : day === addDays(today, -1) && moment(item, now + 1440) === 'agora' ? 'agora' : null
   const future = day > today
   const range = item.time ? (item.duration ? `${item.time} às ${timeOf(minutesOf(item.time) + item.duration)}` : item.time) : null
   const opens = itemOpens(item, day, today)
