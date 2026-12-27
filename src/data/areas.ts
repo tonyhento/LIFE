@@ -1,5 +1,5 @@
 import { noteLines } from './blocks'
-import { addDays, weekDays, weekday } from '../lib/dates'
+import { addDays, shortDate, weekDays, weekday } from '../lib/dates'
 import { trainedDays } from './day'
 import { logKey, NO_DAY, type Book, type Goal, type GoalStep, type GoalSource, type LifeState, type Note, type Run, type Workout } from './types'
 
@@ -50,7 +50,7 @@ export function goalValue(s: LifeState, g: Goal, savedCents: number | null): num
     case 'manual':
       return isStepped(g) ? (isTestOpen(g) && g.progress >= 100 ? 100 : Math.round(stepsRatio(g) * 90)) : g.progress
     case 'livros':
-      return s.books.filter((b) => b.finishedOn && b.finishedOn >= g.startsOn && b.finishedOn <= g.dueOn).length
+      return booksFor(s, g).length
     case 'habito':
       if (!isOpenGoal(g)) return habitDays(s, g)
       // cumprir todos os dias ainda não é alcançar: o 100% quem dá é a pessoa
@@ -88,7 +88,7 @@ export function goalView(s: LifeState, g: Goal, today: string, savedCents: numbe
     const left = Math.round((g.target - value) * 100) / 100
     const behind = isMoney(g) ? Math.round(gap * 100) / 100 : Math.ceil(gap - 1e-9)
     const rest = days(today, g.dueOn)
-    pace = ratio >= 1 ? (isPercent(g) ? '' : 'Concluída') : today < g.startsOn ? 'Ainda não começou' : today > g.dueOn ? 'Prazo encerrado'
+    pace = ratio >= 1 ? (isPercent(g) ? '' : 'Concluída') : today < g.startsOn && !(g.source === 'livros' && value > 0) ? 'Ainda não começou' : today > g.dueOn ? 'Prazo encerrado'
       // a maior distância não cresce todo dia: ritmo não faz sentido, falta quanto faz
       : isPercent(g) && g.source === 'manual' ? (rest === 0 ? 'O prazo é hoje' : rest === 1 ? 'Falta 1 dia' : `Faltam ${rest} dias`)
       : g.source === 'corrida' ? `${left === 1 ? 'Falta' : 'Faltam'} ${goalAmount(g, left)} km`
@@ -141,8 +141,18 @@ export const formatPace = (r: Pick<Run, 'meters' | 'seconds'>) => (r.seconds ? `
 
 /* ---------- Leituras ---------- */
 export const reading = (s: LifeState) => s.books.filter((b) => b.status === 'lendo')
-export const readIn = (s: LifeState, year: string) =>
-  s.books.filter((b) => b.finishedOn?.startsWith(year)).sort((a, b) => b.finishedOn!.localeCompare(a.finishedOn!))
+const finished = (s: LifeState, ok: (day: string) => boolean) => s.books.filter((b) => b.finishedOn && ok(b.finishedOn)).sort((a, b) => b.finishedOn!.localeCompare(a.finishedOn!))
+/** Livros que contam na meta: os concluídos no prazo e os do mês anterior ao começo, se nenhuma outra meta de livros já os conta. */
+export const booksFor = (s: LifeState, g: Goal) =>
+  finished(s, (d) => inGoal(g, d) || (d < g.startsOn && d >= addDays(g.startsOn, -31) && !s.goals.some((x) => x.id !== g.id && x.source === 'livros' && inGoal(x, d))))
+/** A meta de livros que Leituras acompanha: a que está valendo ou, se não há, a próxima. Sem meta, o número do Perfil no ano atual. */
+export function bookPlan(s: LifeState, today: string): { goal: Goal | null; target: number; when: string; read: Book[] } {
+  const year = today.slice(0, 4)
+  const goal = activeGoals(s).filter((g) => g.source === 'livros' && g.dueOn >= today).sort((a, b) => a.startsOn.localeCompare(b.startsOn) || a.dueOn.localeCompare(b.dueOn))[0]
+  if (!goal) return { goal: null, target: s.settings.books, when: `em ${year}`, read: finished(s, (d) => d.startsWith(year)) }
+  const whole = goal.startsOn.slice(0, 4) === goal.dueOn.slice(0, 4) && goal.dueOn.endsWith('12-31')
+  return { goal, target: goal.target, when: whole ? `em ${goal.dueOn.slice(0, 4)}` : `até ${shortDate(goal.dueOn)}`, read: booksFor(s, goal) }
+}
 /** Avança páginas; chegar ao fim conclui o livro. */
 export function turnPages(b: Book, n: number, today: string): Partial<Omit<Book, 'id'>> {
   const page = Math.max(0, Math.min(b.pages ?? 20000, b.page + n))

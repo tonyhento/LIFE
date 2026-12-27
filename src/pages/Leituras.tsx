@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { reading, readIn, turnPages } from '../data/areas'
+import { bookPlan, reading, turnPages } from '../data/areas'
 import { useLife } from '../data/LifeProvider'
 import type { Book } from '../data/types'
 import { shortDate } from '../lib/dates'
@@ -20,17 +20,15 @@ export function Leituras() {
     { label: 'Novo livro', run: () => setOpen({ book: null }) },
     ...(book ? [{ label: 'Mais 10 páginas', run: () => plus10(book) }, { label: 'Atualizar página', run: () => setOpen({ book }) }] : []),
   ] })
-  const year = today.slice(0, 4)
-  const read = readIn(state, year)
-  const older = state.books.filter((b) => b.status === 'lido' && !b.finishedOn?.startsWith(year)).sort((a, b) => b.finishedOn!.localeCompare(a.finishedOn!))
+  const { target: goal, when, read } = bookPlan(state, today)
+  const older = state.books.filter((b) => b.status === 'lido' && !read.includes(b)).sort((a, b) => b.finishedOn!.localeCompare(a.finishedOn!))
   const want = state.books.filter((b) => b.status === 'quero')
-  const goal = state.settings.books
   function plus10(b: Book) { const patch = turnPages(b, 10, today); act(patch.status ? 'Livro concluído' : `+10 páginas em ${b.title}`, { t: 'set', list: 'books', id: b.id, patch }) }
   const line = (b: Book) => <li className="row" key={b.id}><button type="button" className="grow" aria-label={`Editar ${b.title}`} onClick={() => setOpen({ book: b })}><span>{b.title}</span><small>{[b.author, b.finishedOn && `terminei em ${shortDate(b.finishedOn)}`].filter(Boolean).join(' · ')}</small></button>
     {b.status === 'quero' && <button type="button" className="btn quiet" onClick={() => act('Boa leitura', { t: 'set', list: 'books', id: b.id, patch: { status: 'lendo' } })}>Começar</button>}</li>
   return (
     <>
-      <Header title="Leituras" sub={`Meta de ${goal} ${goal === 1 ? 'livro' : 'livros'} em ${year}`} />
+      <Header title="Leituras" sub={`Meta de ${goal} ${goal === 1 ? 'livro' : 'livros'} ${when}`} />
       <div className="cols">
         <section className="card">
           <div className="cardhead"><h2>Lendo agora</h2><button type="button" className="btn pri" onClick={() => setOpen({ book: null })}><Icon name="mais" />&nbsp;Livro</button></div>
@@ -48,11 +46,11 @@ export function Leituras() {
         </section>
         <div className="stack">
           <section className="card">
-            <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}><Ring ratio={read.length / goal} color="var(--lilas)" size={104} font={22} /><div><h2>Já li</h2><p className="muted">{read.length} de {goal} no ano</p></div></div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 18 }}><Ring ratio={read.length / goal} color="var(--lilas)" size={104} font={22} /><div><h2>Já li</h2><p className="muted">{read.length} de {goal} {when}</p></div></div>
             {read.length > 0 && <ul style={{ marginTop: 12 }}>{read.map(line)}</ul>}
           </section>
           {want.length > 0 && <section className="card"><h2>Quero ler</h2><ul style={{ marginTop: 6 }}>{want.map(line)}</ul></section>}
-          {older.length > 0 && <section className="card"><h2>Anos anteriores</h2><ul style={{ marginTop: 6 }}>{older.map(line)}</ul></section>}
+          {older.length > 0 && <section className="card"><h2>Lidos antes</h2><ul style={{ marginTop: 6 }}>{older.map(line)}</ul></section>}
         </div>
       </div>
       {open && <BookDialog book={open.book} onClose={() => setOpen(null)} />}

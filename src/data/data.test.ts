@@ -5,9 +5,9 @@ import { completion, logRun, markExercises, waterTo } from './actions'
 import { dayCircle, dayItems, habitItem, itemOpens, taskItem, moment, overdue, progress, running } from './day'
 import { classify, columns, RemoteError, type Remote } from './remote'
 import { LifeStore } from './store'
-import { activeGoals, activeWorkouts, expected, pagesIn, goalsAverage, goalView, noteTree, trainingWeek, turnPages, splitExercise } from './areas'
+import { activeGoals, activeWorkouts, bookPlan, expected, pagesIn, goalsAverage, goalView, noteTree, trainingWeek, turnPages, splitExercise } from './areas'
 import { newBook, newGoal, newRun, newWorkout } from './make'
-import { DEFAULT_SETTINGS, EMPTY, findArea, logKey, type Change, type Habit, type LifeState, type Task } from './types'
+import { DEFAULT_SETTINGS, EMPTY, findArea, logKey, type Change, type Habit, type LifeState, type Task, type Goal } from './types'
 import { addDays, dayOfYear, weekStart } from '../lib/dates'
 import { safeRedirect } from '../lib/redirect'
 import { readSupabaseEnv } from '../lib/env'
@@ -392,4 +392,20 @@ it('círculo do dia: para à meia-noite, continua no dia seguinte e o sono vem d
   expect(see(s({ tasks: [{ ...lol, duration: 600 }] }), D2).sleep).toEqual([[23.5, 24]]); expect(see(s({ tasks: [{ ...lol, duration: 180 }] }), D2).items).toEqual([])
   // na lista, segue como "agora" até acabar; só depois fica para trás
   const x = s({ tasks: [lol] }); expect(running(x, D2, 119).map((i) => i.key)).toEqual(['lol']); expect(overdue(x, D2, 119)).toEqual([]); expect(running(x, D2, 120)).toEqual([]); expect(overdue(x, D2, 120)).toHaveLength(1)
+})
+it('Leituras segue a meta de livros: a que está valendo, senão a próxima, senão o Perfil', () => {
+  const T = '2026-12-26'; const g = (p: Partial<Goal>) => newGoal({ title: 'Ler', area: 'leitura', source: 'livros', target: 5, startsOn: '2027-01-01', dueOn: '2027-12-31', ...p })
+  const next = g({})
+  expect(bookPlan(state(), T)).toEqual({ goal: null, target: 12, when: 'em 2026', read: [] })
+  expect(bookPlan(state({ goals: [next, g({ source: 'manual', startsOn: '2026-01-01' })] }), T)).toMatchObject({ target: 5, when: 'em 2027' })
+  expect(bookPlan(state({ goals: [next, g({ target: 3, startsOn: '2026-12-01', dueOn: '2027-03-31' })] }), T)).toMatchObject({ target: 3, when: 'até 31/03/27' })
+  expect(bookPlan(state({ goals: [{ ...next, archived: true }] }), T).goal).toBeNull(); expect(bookPlan(state({ goals: [next] }), '2028-01-01')).toMatchObject({ goal: null, when: 'em 2028' })
+  // o livro concluído em 2027 conta igual nas duas telas
+  const s = state({ goals: [next], books: [newBook({ title: 'A Nuvem', status: 'lido', finishedOn: '2027-01-20' }), newBook({ title: 'O Timbre' }), newBook({ title: 'velho', status: 'lido', finishedOn: '2026-11-02' })] })
+  expect(bookPlan(s, '2027-02-01').read.map((b) => b.title)).toEqual(['A Nuvem']); expect(goalView(s, next, '2027-02-01', null)).toMatchObject({ value: 1, ratio: 0.2 })
+  // terminou antes da virada: já entra na meta de 2027, a não ser que outra meta de livros conte aquele dia
+  const early = { ...s, books: [newBook({ title: 'A Nuvem', status: 'lido' as const, finishedOn: '2026-12-29' })] }
+  expect(bookPlan(early, '2026-12-29').read).toHaveLength(1); expect(goalView(early, next, '2026-12-29', null)).toMatchObject({ value: 1, pace: 'À frente do ritmo' })
+  expect(goalView({ ...early, books: [] }, next, '2026-12-29', null).pace).toBe('Ainda não começou')
+  const both = { ...early, goals: [next, g({ startsOn: '2026-01-01', dueOn: '2026-12-31' })] }; expect(both.goals.map((x) => goalView(both, x, '2027-01-02', null).value)).toEqual([0, 1])
 })

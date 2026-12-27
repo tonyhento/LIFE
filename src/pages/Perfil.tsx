@@ -1,6 +1,8 @@
 import { useState } from 'react'
+import { Link } from 'react-router'
 import { useAuth } from '../auth/context'
 import { waterTo } from '../data/actions'
+import { bookPlan } from '../data/areas'
 import { useLife } from '../data/LifeProvider'
 import { findArea, type Settings } from '../data/types'
 import { formatMinutes } from '../lib/dates'
@@ -25,6 +27,7 @@ export function Perfil() {
     if (r.ok) { if (mode === 'supabase') wipe() } else setError(r.error)
   }
   const [meals, setMeals] = useState(state.settings.meals.join('\n'))
+  const plan = bookPlan(state, today)
   const [books, setBooks] = useState(String(state.settings.books))
   function saveMeals() {
     const list = [...new Set(meals.split('\n').map((m) => m.trim().slice(0, 40)).filter(Boolean))].slice(0, 10)
@@ -55,7 +58,7 @@ export function Perfil() {
           </div>
           <Pills label="Meta de água por dia" options={[1500, 2000, 2500, 3000].map((n) => ({ value: n, label: `${(n / 1000).toLocaleString('pt-BR')} L` }))} value={state.settings.water} onChange={(water) => act('Salvo', { t: 'settings', settings: { ...state.settings, water } }, ...waterTo(state, today, state.water[today] ?? 0, water))} />
           <Pills label="Meta de sono por noite" options={[360, 420, 450, 480, 540].map((n) => ({ value: n, label: formatMinutes(n) }))} value={state.settings.sleepGoal} onChange={(sleepGoal) => set({ sleepGoal })} />
-          <label className="field">Livros por ano<input className="input" type="number" inputMode="numeric" min={1} max={365} value={books} onChange={(e) => setBooks(e.target.value)} onBlur={saveBooks} /></label>
+          {plan.goal ? <p className="muted">Livros: {plan.target} {plan.when}, pela meta <Link to="/metas">{plan.goal.title}</Link>.</p> : <label className="field">Livros por ano<input className="input" type="number" inputMode="numeric" min={1} max={365} value={books} onChange={(e) => setBooks(e.target.value)} onBlur={saveBooks} /></label>}
           <label className="field">Refeições do dia, uma por linha<textarea className="input" rows={4} value={meals} onChange={(e) => setMeals(e.target.value)} onBlur={saveMeals} /></label>
           <label className="field">Suas áreas, uma por linha<textarea className="input" rows={3} value={areas} onChange={(e) => setAreas(e.target.value)} onBlur={saveAreas} placeholder={'Igreja\nFamília'} /></label>
           <p className="muted" style={{ marginTop: -12 }}>Aparecem junto de Trabalho, Estudo, Saúde e das outras. Tirar da lista não muda o que já usa a área.</p>

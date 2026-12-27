@@ -149,7 +149,7 @@ it('leituras: páginas pela anotação e conclusão do livro', async () => {
   await u.click(screen.getByRole('button', { name: 'Livro' })); await u.type(screen.getByLabelText('Título'), 'Dom Casmurro'); await u.type(screen.getByLabelText('Total de páginas'), '30'); await u.click(screen.getByRole('button', { name: 'Salvar' }))
   await u.click(screen.getByRole('button', { name: 'Adicionar nesta página' })); await u.click(screen.getByRole('button', { name: 'Anotação rápida' })); await u.type(screen.getByRole('textbox', { name: 'Anotar' }), 'li 12{Enter}'); expect(screen.getByText('página 12 de 30')).toBeInTheDocument()
   await u.click(screen.getByRole('button', { name: 'Mais 10 páginas em Dom Casmurro' })); await u.click(screen.getByRole('button', { name: 'Mais 10 páginas em Dom Casmurro' }))
-  expect(screen.getByText('1 de 12 no ano')).toBeInTheDocument()
+  expect(screen.getByText(`1 de 12 em ${new Date().getFullYear()}`)).toBeInTheDocument()
 })
 it('notas: salva ao trocar de nota, sem apertar nada; nota em branco não se repete', async () => {
   const u = open('/notas')
