@@ -25,6 +25,7 @@ export function apply(s: LifeState, c: Change): LifeState {
         habits: s.habits.filter((h) => h.id !== c.id),
         logs: without(s.logs, c.id),
         times: without(s.times, c.id),
+        reasons: without(s.reasons, c.id),
         goals: unlink(s.goals, c.id),
         workouts: unlink(s.workouts, c.id),
       }
@@ -32,7 +33,10 @@ export function apply(s: LifeState, c: Change): LifeState {
       const logs = { ...s.logs }
       if (c.status) logs[logKey(c.habitId, c.day)] = c.status
       else delete logs[logKey(c.habitId, c.day)]
-      return { ...s, logs }
+      const reasons = { ...s.reasons }
+      if (c.status === 'pulado' && c.note) reasons[logKey(c.habitId, c.day)] = c.note
+      else delete reasons[logKey(c.habitId, c.day)]
+      return { ...s, logs, reasons }
     }
     case 'time': {
       const times = { ...s.times }
@@ -90,14 +94,14 @@ export function undo(before: LifeState, c: Change): Change[] {
       const logs = Object.entries(before.logs).filter(([k]) => k.startsWith(c.id + '|'))
       return [
         { t: 'habit.add', habit: h },
-        ...logs.map(([k, status]): Change => ({ t: 'log', habitId: c.id, day: k.split('|')[1], status })),
+        ...logs.map(([k, status]): Change => ({ t: 'log', habitId: c.id, day: k.split('|')[1], status, note: before.reasons[k] ?? null })),
         ...Object.entries(before.times).filter(([k]) => k.startsWith(c.id + '|')).map(([k, time]): Change => ({ t: 'time', habitId: c.id, day: k.split('|')[1], time })),
         ...before.goals.filter((g) => g.habitId === c.id).map((g): Change => ({ t: 'set', list: 'goals', id: g.id, patch: { habitId: c.id } })),
         ...before.workouts.filter((w) => w.habitId === c.id).map((w): Change => ({ t: 'set', list: 'workouts', id: w.id, patch: { habitId: c.id } })),
       ]
     }
     case 'log':
-      return [{ ...c, status: before.logs[logKey(c.habitId, c.day)] ?? null }]
+      return [{ ...c, status: before.logs[logKey(c.habitId, c.day)] ?? null, note: before.reasons[logKey(c.habitId, c.day)] ?? null }]
     case 'time':
       return [{ ...c, time: before.times[logKey(c.habitId, c.day)] ?? null }]
     case 'water':

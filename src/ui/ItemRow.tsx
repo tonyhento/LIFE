@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { useLife } from '../data/LifeProvider'
 import { formatKm } from '../data/areas'
 import { itemOpens, moment, type DayItem } from '../data/day'
-import { areaLabel } from '../data/types'
+import { areaLabel, logKey } from '../data/types'
 import { addDays, formatMinutes, minutesOf, relativeDay, timeOf } from '../lib/dates'
 import { useHealth } from './Health'
 import { areaColor, Check, Dialog, Icon } from './kit'
@@ -13,7 +13,7 @@ export function ItemRow({ item, day, onFocus, onTrain, onTime, onEdit, compact, 
   /** Começou em `day` e continua no dia seguinte, que é o que está na tela. */
   carried?: boolean
 }) {
-  const { act, today, now } = useLife()
+  const { state, act, today, now } = useLife()
   const health = useHealth()
   const { source, status } = item
   const [menu, setMenu] = useState(false)
@@ -29,7 +29,8 @@ export function ItemRow({ item, day, onFocus, onTrain, onTime, onEdit, compact, 
   const amount = source.kind === 'task' ? source.task.amount : null
   const plan = !amount ? null : item.health === 'corrida' ? formatKm(amount) : `${amount.toLocaleString('pt-BR')} ml`
 
-  const note = [carried && `desde ${relativeDay(day, today).toLowerCase()}, ${item.time}`, plan, focus, status === 'pulado' && 'pulado'].filter(Boolean).join(' · ')
+  const why = source.kind === 'habit' ? state.reasons[logKey(source.habit.id, day)] : null
+  const note = [carried && `desde ${relativeDay(day, today).toLowerCase()}, ${item.time}`, plan, focus, status === 'pulado' && `pulado${why ? `: ${why}` : ''}`].filter(Boolean).join(' · ')
   const pick = (run: () => void) => () => { setMenu(false); run() }
 
   function later() {
@@ -62,6 +63,7 @@ export function ItemRow({ item, day, onFocus, onTrain, onTime, onEdit, compact, 
             <div className="stack" style={{ gap: 8 }}>
               {opens !== 'editar' && <button type="button" className="btn pri" onClick={pick(open)}>{opens === 'foco' ? 'Fazer com foco' : 'Ver exercícios'}</button>}
               {!done && !future && <button type="button" className="btn" onClick={pick(later)}>{source.kind === 'task' ? 'Passar para amanhã' : status === 'pulado' ? 'Voltar para o dia' : 'Pular'}</button>}
+              {status === 'pulado' && <button type="button" className="btn" onClick={pick(() => health.habitDay(item, day))}>{why ? 'Mudar motivo' : 'Dizer o motivo'}</button>}
               <button type="button" className="btn" onClick={pick(() => onTime(item, day))}>{item.time ? 'Mudar horário' : 'Definir horário'}</button>
               <button type="button" className="btn" onClick={pick(() => onEdit(item))}>Editar</button>
             </div>

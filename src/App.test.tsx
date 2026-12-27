@@ -347,9 +347,25 @@ it('hábito todo dia entra na lista de Hoje e o horário muda só hoje', async (
   const other = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'][new Date().getDay()]
   await u.click(screen.getAllByRole('button', { name: /Novo hábito/ })[0]); const e = within(screen.getByRole('dialog', { name: 'Novo hábito ou rotina' }))
   await u.type(e.getByLabelText('Nome'), 'Corrida leve'); await u.click(e.getByRole('button', { name: other })); await u.click(e.getByRole('button', { name: 'Salvar' }))
-  expect(screen.getByRole('checkbox', { name: 'Corrida leve, hoje, fora dos dias marcados' })).toBeInTheDocument(); expect(screen.getByRole('checkbox', { name: 'Higiene matinal, hoje' })).toBeInTheDocument()
+  expect(screen.getByRole('checkbox', { name: 'Corrida leve, hoje, sem este hábito no dia' })).toBeInTheDocument(); expect(screen.getByRole('checkbox', { name: 'Higiene matinal, hoje' })).toBeInTheDocument()
   await u.click(screen.getAllByRole('link', { name: 'Hoje' })[0]); expect(screen.queryByText('Corrida leve')).toBeNull()
   await u.click(screen.getByRole('button', { name: 'Mudar horário: Higiene matinal, 06:00' })); fireEvent.change(screen.getByLabelText('Horário de hoje'), { target: { value: '11:45' } }); await u.click(screen.getByRole('button', { name: 'Salvar' }))
   expect(screen.getByRole('button', { name: 'Mudar horário: Higiene matinal, 11:45' })).toBeInTheDocument()
   await u.click(screen.getByRole('button', { name: 'Próximo dia' })); expect(screen.getByRole('button', { name: 'Mudar horário: Higiene matinal, 06:00' })).toBeInTheDocument()
+})
+it('hábitos da semana: marca fora do dia, justifica o pulado e muda depois', async () => {
+  const u = open('/habitos'); const go = (n: string) => u.click(screen.getAllByRole('link', { name: n })[0])
+  const add = async (name: string, day: string) => {
+    await u.click(screen.getAllByRole('button', { name: /Novo hábito/ })[0]); const d = within(screen.getByRole('dialog', { name: 'Novo hábito ou rotina' }))
+    await u.type(d.getByLabelText('Nome'), name); await u.click(d.getByRole('button', { name: day })); await u.click(d.getByRole('button', { name: 'Salvar' }))
+  }
+  const other = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'][new Date().getDay()]
+  await add('Violão', other); await add('Meditar', 'Todo dia'); expect(screen.getByText('0/1')).toBeInTheDocument()
+  await u.click(screen.getByRole('checkbox', { name: 'Violão, hoje, sem este hábito no dia' })); expect(screen.getByRole('checkbox', { name: 'Violão, hoje' })).toBeChecked(); expect(screen.getByText('1/2')).toBeInTheDocument()
+  await go('Hoje'); expect(screen.getByRole('checkbox', { name: 'Reabrir: Violão' })).toBeChecked()
+  await u.click(screen.getByRole('button', { name: 'Opções de Meditar' })); await u.click(screen.getByRole('button', { name: 'Pular' })); expect(screen.getByText('pulado')).toBeInTheDocument()
+  await u.click(screen.getByRole('button', { name: 'Opções de Meditar' })); await u.click(screen.getByRole('button', { name: 'Dizer o motivo' })); await u.click(screen.getByRole('button', { name: 'Viagem' })); await u.click(screen.getByRole('button', { name: 'Salvar motivo' }))
+  expect(screen.getByText('pulado: Viagem')).toBeInTheDocument()
+  await go('Hábitos'); await u.click(screen.getByRole('button', { name: 'Meditar, hoje, pulado: Viagem' })); expect(screen.getByLabelText(/^Motivo de ter pulado/)).toHaveValue('Viagem')
+  await u.click(screen.getByRole('button', { name: 'Eu fiz' })); expect(screen.getByRole('checkbox', { name: 'Meditar, hoje' })).toBeChecked(); expect(screen.getByText('2/2')).toBeInTheDocument()
 })

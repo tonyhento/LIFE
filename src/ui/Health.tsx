@@ -9,13 +9,16 @@ import { maskTime, parseTime, sleepMinutes } from '../data/sleep'
 import { formatMinutes, minutesOf, timeOf } from '../lib/dates'
 import { readNumber } from '../lib/number'
 import { DateField } from './DateField'
+import { HabitDayDialog } from './HabitDayDialog'
 import { Dialog } from './kit'
 import { ReadDialog } from './ReadDialog'
 
-type Open = { k: 'run'; day: string; item?: DayItem; run?: Run } | { k: 'sleep'; day: string; item: DayItem } | { k: 'read'; day: string; item: DayItem; done: boolean }
+type Open = { k: 'run'; day: string; item?: DayItem; run?: Run } | { k: 'sleep'; day: string; item: DayItem } | { k: 'read'; day: string; item: DayItem; done: boolean } | { k: 'habit'; day: string; item: DayItem }
 interface HealthActions {
   /** Conclui ou reabre. Corrida pede distância e tempo; sono pede quanto dormiu; leitura, qual livro, se houver mais de um aberto. */
   toggle(item: DayItem, day: string, done: boolean, text?: string | null): void
+  /** Hábito pulado ou em aberto num dia: dizer que fez, justificar ou limpar. */
+  habitDay(item: DayItem, day: string): void
   /** Anota uma corrida, ou corrige uma já anotada. */
   run(run?: Run): void
 }
@@ -57,6 +60,7 @@ export function HealthProvider({ children }: { children: ReactNode }) {
       act(read ? readText(read, done)
         : done && amount ? `Feita: +${amount} ml de água` : text === undefined ? (done ? 'Feita' : 'Reaberta') : text, ...completion(state, item, on, done))
     },
+    habitDay: (item, day) => setOpen({ k: 'habit', day, item }),
     run: (run) => setOpen({ k: 'run', day: run?.day ?? today, run }),
   }), [state, today, act])
   const close = () => setOpen(null)
@@ -64,6 +68,7 @@ export function HealthProvider({ children }: { children: ReactNode }) {
     <Context value={value}>
       {children}
       {open?.k === 'run' && <RunDialog day={open.day} item={open.item} run={open.run} onClose={close} />}
+      {open?.k === 'habit' && open.item.source.kind === 'habit' && <HabitDayDialog item={open.item} habit={open.item.source.habit} day={open.day} onClose={close} onDone={() => { close(); value.toggle(open.item, open.day, true) }} />}
       {open?.k === 'read' && <ReadDialog item={open.item} day={open.day} done={open.done} onClose={close} />}
       {open?.k === 'sleep' && <SleepDialog day={open.day} item={open.item} onClose={close} />}
     </Context>

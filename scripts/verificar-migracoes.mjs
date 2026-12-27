@@ -136,6 +136,10 @@ await as('authenticated', A, async () => {
   await db.query(`insert into public.life_habits (id, name, area) values ('${H4}', 'Treinar', 'treino')`)
   for (const t of ['17:00', '16:30']) await db.query(`insert into public.life_habit_times (habit_id, day, start_time) values ('${H4}', '2027-01-05', '${t}') on conflict (habit_id, day) do update set habit_id = excluded.habit_id, day = excluded.day, start_time = excluded.start_time`)
   check('horário do dia troca sem duplicar', (await rows(`select 1 from public.life_habit_times where start_time = '16:30'`)).length === 1)
+  await db.query(`insert into public.life_habit_logs (habit_id, logged_on, status, note) values ('${H4}', '2027-01-12', 'pulado', 'Viagem') on conflict (habit_id, logged_on) do update set status = excluded.status, note = excluded.note`)
+  check('hábito pulado guarda o motivo', (await rows(`select 1 from public.life_habit_logs where note = 'Viagem'`)).length === 1)
+  check('motivo só em hábito pulado', !!(await fails(`update public.life_habit_logs set status = 'feito' where logged_on = '2027-01-12'`)))
+  await db.query(`delete from public.life_habit_logs where logged_on = '2027-01-12'`)
 })
 await as('authenticated', B, async () => {
   check('B não vê horários de A', (await rows('select 1 from public.life_habit_times')).length === 0)

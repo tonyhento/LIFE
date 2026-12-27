@@ -409,3 +409,10 @@ it('Leituras segue a meta de livros: a que está valendo, senão a próxima, sen
   expect(goalView({ ...early, books: [] }, next, '2026-12-29', null).pace).toBe('Ainda não começou')
   const both = { ...early, goals: [next, g({ startsOn: '2026-01-01', dueOn: '2026-12-31' })] }; expect(both.goals.map((x) => goalView(both, x, '2027-01-02', null).value)).toEqual([0, 1])
 })
+it('motivo do pulo: some ao marcar feito e volta ao desfazer', () => {
+  const D = '2027-01-05'; const s0 = state({ habits: [habit()] }); const k = logKey('h1', D)
+  const skip = { t: 'log' as const, habitId: 'h1', day: D, status: 'pulado' as const, note: 'Viagem' }; const s1 = apply(s0, skip); expect(s1.reasons).toEqual({ [k]: 'Viagem' })
+  const done = { t: 'log' as const, habitId: 'h1', day: D, status: 'feito' as const }; const s2 = apply(s1, done); expect(s2.reasons).toEqual({})
+  expect(undo(s1, done).reduce(apply, s2)).toEqual(s1)
+  const del = { t: 'habit.del' as const, id: 'h1' }; expect(undo(s1, del).reduce(apply, apply(s1, del))).toMatchObject({ logs: s1.logs, reasons: s1.reasons })
+})

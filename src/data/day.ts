@@ -60,9 +60,9 @@ export const undated = (s: LifeState) => s.tasks.filter((t) => !t.doneAt && !t.d
 export const activeHabits = (s: LifeState) =>
   s.habits.filter((h) => h.kind === 'habito' && !h.archived).sort((a, b) => a.position - b.position || a.name.localeCompare(b.name))
 
-/** Hábitos de hoje: os marcados para este dia da semana e os sem dia certo. */
+/** Hábitos de hoje: os marcados para este dia da semana, os sem dia certo e o que foi feito fora do dia. */
 export function todayHabits(s: LifeState, day: string) {
-  return activeHabits(s).filter((h) => h.startsOn <= day && isHabitDay(h, day))
+  return activeHabits(s).filter((h) => (h.startsOn <= day && isHabitDay(h, day)) || s.logs[logKey(h.id, day)] === 'feito')
 }
 const DAY = 1440
 const lasts = (i: Pick<DayItem, 'duration'>) => i.duration ?? 30

@@ -147,6 +147,8 @@ export interface LifeState {
   logs: Record<string, LogStatus>
   /** hábito|dia -> horário só daquele dia */
   times: Record<string, string>
+  /** Por que o hábito foi pulado naquele dia, na mesma chave de `logs`. */
+  reasons: Record<string, string>
   /** dia -> ml */
   water: Record<string, number>
   settings: Settings
@@ -160,7 +162,7 @@ export interface LifeState {
   runs: Run[]
 }
 export const EMPTY: LifeState = {
-  tasks: [], habits: [], logs: {}, times: {}, water: {}, settings: DEFAULT_SETTINGS, goals: [], workouts: [], workoutLogs: {}, days: {}, books: [], notes: [], runs: [],
+  tasks: [], habits: [], logs: {}, times: {}, reasons: {}, water: {}, settings: DEFAULT_SETTINGS, goals: [], workouts: [], workoutLogs: {}, days: {}, books: [], notes: [], runs: [],
 }
 export const NO_DAY: DayLog = { sleep: null, bedtime: null, meals: [] }
 
@@ -173,7 +175,7 @@ export type Change =
   | { t: 'habit.add'; habit: Habit }
   | { t: 'habit.set'; id: string; patch: Partial<Omit<Habit, 'id'>> }
   | { t: 'habit.del'; id: string }
-  | { t: 'log'; habitId: string; day: string; status: LogStatus | null }
+  | { t: 'log'; habitId: string; day: string; status: LogStatus | null; note?: string | null }
   | { t: 'water'; day: string; ml: number }
   | { t: 'settings'; settings: Settings }
   | { t: 'wlog'; workoutId: string; day: string; log: WorkoutLog | null }

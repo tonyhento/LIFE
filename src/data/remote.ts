@@ -102,7 +102,7 @@ export class SupabaseRemote implements Remote {
         .select('id,title,notes,due_on,due_time,duration_minutes,area,done_at,focus_minutes,postponed,health,health_amount,workout_id,created_at')
         .or(`done_at.is.null,due_on.gte.${since}`).order('created_at').order('id').range(a, b)),
       this.all((a, b) => this.db.from('life_habits').select('*').order('created_at').order('id').range(a, b)),
-      this.all((a, b) => this.db.from('life_habit_logs').select('habit_id,logged_on,status').gte('logged_on', logsSince)
+      this.all((a, b) => this.db.from('life_habit_logs').select('habit_id,logged_on,status,note').gte('logged_on', logsSince)
         .order('logged_on').order('habit_id').range(a, b)),
       this.all((a, b) => this.db.from('life_water').select('day,ml').gte('day', since).order('day').range(a, b)),
       this.db.from('life_settings').select(Object.values(SETTINGS_COLS).join(',')).maybeSingle(),
@@ -123,6 +123,7 @@ export class SupabaseRemote implements Remote {
       tasks: tasks.map(toTask),
       habits: habits.map(toHabit),
       logs: Object.fromEntries(logs.map((l) => [logKey(l.habit_id, l.logged_on), l.status])),
+      reasons: Object.fromEntries(logs.filter((l) => l.note).map((l) => [logKey(l.habit_id, l.logged_on), l.note])),
       times: Object.fromEntries(times.map((x) => [logKey(x.habit_id, x.day), hm(x.start_time)!])),
       water: Object.fromEntries(water.map((w) => [w.day, w.ml])),
       settings: cfg
@@ -157,7 +158,7 @@ export class SupabaseRemote implements Remote {
         return check(await db.from('life_habits').delete().eq('id', c.id))
       case 'log':
         return check(c.status
-          ? await db.from('life_habit_logs').upsert({ habit_id: c.habitId, logged_on: c.day, status: c.status }, { onConflict: 'habit_id,logged_on' })
+          ? await db.from('life_habit_logs').upsert({ habit_id: c.habitId, logged_on: c.day, status: c.status, note: c.status === 'pulado' ? c.note ?? null : null }, { onConflict: 'habit_id,logged_on' })
           : await db.from('life_habit_logs').delete().eq('habit_id', c.habitId).eq('logged_on', c.day))
       case 'time':
         return check(c.time

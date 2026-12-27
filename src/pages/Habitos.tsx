@@ -27,7 +27,7 @@ export function Habitos() {
           <h2>Últimos 7 dias</h2>
           {habits.length === 0 ? <p className="muted" style={{ marginTop: 6 }}>Nenhum hábito ainda. Comece com um ou dois. Ex.: treinar, ler 10 páginas, dormir cedo.</p> : <>
             <HabitWeek habits={habits} onEdit={dialogs.habit} />
-            <p className="muted" style={{ marginTop: 16 }}>Toque no quadrado para marcar. Toque no nome para editar. Quadrado apagado é dia em que o hábito não está marcado, então ele não aparece na lista daquele dia.</p>
+            <p className="muted" style={{ marginTop: 16 }}>Toque no quadrado para marcar, mesmo num dia que não é do hábito. Num pulado ou num dia que passou, dá para dizer que fez ou o motivo. Toque no nome para editar.</p>
           </>}
         </section>
         <section className="card">
