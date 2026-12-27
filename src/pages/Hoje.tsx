@@ -1,10 +1,10 @@
 import { useState, type FormEvent } from 'react'
 import { capture, guessArea, guessHealth } from '../data/capture'
-import { dayItems, overdue, progress, running, taskItem, undated } from '../data/day'
+import { carried, dayItems, overdue, progress, taskItem, undated } from '../data/day'
 import { useLife } from '../data/LifeProvider'
 import { newTask } from '../data/make'
 import type { Task } from '../data/types'
-import { addDays, longDate, relativeDay, shortDate } from '../lib/dates'
+import { addDays, longDate, minutesOf, relativeDay, shortDate, timeOf } from '../lib/dates'
 import { useHealth } from '../ui/Health'
 import { ItemRow } from '../ui/ItemRow'
 import { areaColor, Check, Icon, Ring } from '../ui/kit'
@@ -25,7 +25,9 @@ export function Hoje() {
   const left = p.total - p.done
   const timed = items.filter((i) => i.time)
   const late = offset === 0 ? overdue(state, today, now) : []
-  const night = offset === 0 ? running(state, today, now) : []
+  // o que veio da véspera e passou da meia-noite; se já ficou para trás, aparece só lá embaixo
+  const before = addDays(day, -1)
+  const night = carried(state, day).filter((i) => !late.some((t) => t.id === i.key))
   const loose = undated(state)
   const date = longDate(day)
 
@@ -53,9 +55,9 @@ export function Hoje() {
         <div className="stack">
           <section className="card">
             <h2 className="dothead">Tarefas</h2>
-            {night.length > 0 && <ul style={{ marginTop: 6 }}>{night.map((i) => <ItemRow key={i.key} item={i} day={addDays(today, -1)} onFocus={dialogs.focus} onTrain={dialogs.train} onTime={dialogs.time} onEdit={dialogs.edit} />)}</ul>}
+            {night.length > 0 && <ul style={{ marginTop: 6 }}>{night.map((i) => <ItemRow key={i.key} item={i} day={before} onFocus={dialogs.focus} onTrain={dialogs.train} onTime={dialogs.time} onEdit={dialogs.edit} carried />)}</ul>}
             {items.length === 0
-              ? <p className="muted" style={{ marginTop: 8 }}>Nada marcado para {relativeDay(day, today).toLowerCase()}.</p>
+              ? night.length === 0 && <p className="muted" style={{ marginTop: 8 }}>Nada marcado para {relativeDay(day, today).toLowerCase()}.</p>
               : <ul style={{ marginTop: 6 }}>{items.map((i) => <ItemRow key={i.key} item={i} day={day} onFocus={dialogs.focus} onTrain={dialogs.train} onTime={dialogs.time} onEdit={dialogs.edit} />)}</ul>}
             <QuickTask day={day} onForm={() => dialogs.task(null, day)} />
           </section>
@@ -72,8 +74,12 @@ export function Hoje() {
             <Ring ratio={p.ratio} color="var(--verde)" size={116} font={23} />
             <div><p className="num bignum">{p.done}</p><p className="muted">{p.done === 1 ? 'tarefa concluída' : 'tarefas concluídas'}</p></div>
           </div>
-          {timed.length > 0
-            ? <ul>{timed.map((i) => (
+          {timed.length + night.length > 0
+            ? <ul>{night.map((i) => (
+              <li className="row" data-s={i.status} key={`${i.key}-antes`}>
+                <button type="button" className="slot" onClick={() => dialogs.time(i, before)} aria-label={`Mudar horário: ${i.title}, continua até ${timeOf(minutesOf(i.time!) + (i.duration ?? 30))}`}><i style={{ background: areaColor(i.area) }} /><b>00:00</b><span>{i.title}, até {timeOf(minutesOf(i.time!) + (i.duration ?? 30))}</span></button>
+              </li>
+            ))}{timed.map((i) => (
               <li className="row" data-s={i.status} key={i.key}>
                 <button type="button" className="slot" onClick={() => dialogs.time(i, day)} aria-label={`Mudar horário: ${i.time}, ${i.title}`}><i style={{ background: areaColor(i.area) }} /><b>{i.time}</b><span>{i.title}</span></button>
               </li>

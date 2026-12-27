@@ -8,8 +8,10 @@ import { useHealth } from './Health'
 import { areaColor, Check, Dialog, Icon } from './kit'
 
 /** Linha do dia: o quadrado conclui, o nome abre o cronômetro (estudo), os exercícios (treino) ou a edição, e os três pontos mostram o resto. */
-export function ItemRow({ item, day, onFocus, onTrain, onTime, onEdit, compact }: {
+export function ItemRow({ item, day, onFocus, onTrain, onTime, onEdit, compact, carried }: {
   item: DayItem; day: string; onFocus(i: DayItem): void; onTrain(i: DayItem, day: string): void; onTime(i: DayItem, day: string): void; onEdit(i: DayItem): void; compact?: boolean
+  /** Começou em `day` e continua no dia seguinte, que é o que está na tela. */
+  carried?: boolean
 }) {
   const { act, today, now } = useLife()
   const health = useHealth()
@@ -17,7 +19,8 @@ export function ItemRow({ item, day, onFocus, onTrain, onTime, onEdit, compact }
   const [menu, setMenu] = useState(false)
   const done = status === 'feito'
   // o que começou ontem e passou da meia-noite segue como "agora" até acabar
-  const when = day === today ? moment(item, now) : day === addDays(today, -1) && moment(item, now + 1440) === 'agora' ? 'agora' : null
+  const when = carried ? (day === addDays(today, -1) && moment(item, now + 1440) === 'agora' ? 'agora' : null) : day === today ? moment(item, now) : null
+  const until = carried && item.time ? `até ${timeOf(minutesOf(item.time) + (item.duration ?? 30))}` : null
   const future = day > today
   const range = item.time ? (item.duration ? `${item.time} às ${timeOf(minutesOf(item.time) + item.duration)}` : item.time) : null
   const opens = itemOpens(item, day, today)
@@ -26,7 +29,7 @@ export function ItemRow({ item, day, onFocus, onTrain, onTime, onEdit, compact }
   const amount = source.kind === 'task' ? source.task.amount : null
   const plan = !amount ? null : item.health === 'corrida' ? formatKm(amount) : `${amount.toLocaleString('pt-BR')} ml`
 
-  const note = [plan, focus, status === 'pulado' && 'pulado'].filter(Boolean).join(' · ')
+  const note = [carried && `desde ${relativeDay(day, today).toLowerCase()}, ${item.time}`, plan, focus, status === 'pulado' && 'pulado'].filter(Boolean).join(' · ')
   const pick = (run: () => void) => () => { setMenu(false); run() }
 
   function later() {
@@ -48,7 +51,7 @@ export function ItemRow({ item, day, onFocus, onTrain, onTime, onEdit, compact }
         <span>{item.title}</span>
         {(when || note) && <small>{when && <b>{when}</b>}{when && note && ' · '}{note}</small>}
       </button>
-      {item.time && <button type="button" className="when" onClick={() => onTime(item, day)} aria-label={`Mudar horário: ${item.title}, ${item.time}`}>{item.time}</button>}
+      {item.time && <button type="button" className="when" onClick={() => onTime(item, day)} aria-label={`Mudar horário: ${item.title}, ${until ?? item.time}`}>{until ?? item.time}</button>}
       <span className="tag">{areaLabel(item.area)}</span>
       {!compact && <button type="button" className="icon" aria-haspopup="dialog" onClick={() => setMenu(true)} aria-label={`Opções de ${item.title}`}><Icon name="maisareas" stroke={3} /></button>}
       {menu && (

@@ -58,7 +58,7 @@ export function Inicio() {
           <div>
             <div className="cardhead"><h2 className="dothead">Seu dia</h2><Link className="btn quiet" to="/hoje">Ver tudo</Link></div>
             {late > 0 && <Link to="/hoje" className="muted" style={{ display: 'block', padding: '8px 0' }}>{late === 1 ? '1 tarefa atrasada' : `${late} tarefas atrasadas`} de outros dias</Link>}
-            {night.length > 0 && <ul>{night.map((i) => <ItemRow key={i.key} item={i} day={addDays(today, -1)} onFocus={dialogs.focus} onTrain={dialogs.train} onTime={dialogs.time} onEdit={dialogs.edit} compact />)}</ul>}
+            {night.length > 0 && <ul>{night.map((i) => <ItemRow key={i.key} item={i} day={addDays(today, -1)} onFocus={dialogs.focus} onTrain={dialogs.train} onTime={dialogs.time} onEdit={dialogs.edit} compact carried />)}</ul>}
             {items.length === 0
               ? <div style={{ marginTop: 8 }}><p className="muted">Nada marcado para hoje. Cada tarefa com horário vira uma fatia do círculo.</p>
                 <button type="button" className="btn pri" style={{ marginTop: 14 }} onClick={() => dialogs.task(null, today)}>Criar tarefa</button></div>

@@ -1,4 +1,4 @@
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { MemoryRouter } from 'react-router'
 import { beforeEach, expect, it, vi } from 'vitest'
@@ -329,4 +329,11 @@ it('Beber água como hábito: os copos marcam o hábito e o hábito completa os 
   await go('Saúde'); await u.click(screen.getByRole('button', { name: '2000 ml' })); await go('Hábitos'); expect(box()).toBeChecked()
   await go('Saúde'); await u.click(screen.getByRole('button', { name: '500 ml' })); await go('Hábitos'); expect(box()).not.toBeChecked()
   await u.click(box()); await go('Saúde'); expect(screen.getByRole('button', { name: '2000 ml' })).toHaveAttribute('aria-pressed', 'true')
+})
+it('atividade que passa da meia-noite aparece na lista e nos horários do dia seguinte, sem contar nele', async () => {
+  const u = open('/hoje')
+  await u.click(screen.getByRole('button', { name: 'Criar com mais detalhes' })); await u.type(screen.getByLabelText('Nome'), 'Lolzada'); fireEvent.change(screen.getByLabelText('Horário'), { target: { value: '23:30' } }); await u.selectOptions(screen.getByLabelText('Duração'), '60'); await u.click(screen.getByRole('button', { name: 'Salvar' }))
+  await u.click(screen.getByRole('button', { name: 'Próximo dia' })); expect(screen.getByText('desde hoje, 23:30')).toBeInTheDocument(); expect(screen.getByRole('button', { name: 'Mudar horário: Lolzada, até 00:30' })).toBeInTheDocument(); expect(screen.getByText('Lolzada, até 00:30')).toBeInTheDocument(); expect(screen.queryByText(/Nada marcado/)).toBeNull(); expect(screen.queryByText(/faltando/)).toBeNull()
+  await u.click(screen.getByRole('checkbox', { name: 'Concluir: Lolzada' })); expect(screen.getByRole('checkbox', { name: 'Reabrir: Lolzada' })).toBeChecked(); await u.click(screen.getByRole('button', { name: 'Dia anterior' })); expect(screen.getByText('Tudo feito')).toBeInTheDocument()
+  await u.click(screen.getByRole('button', { name: 'Próximo dia' })); await u.click(screen.getByRole('button', { name: 'Próximo dia' })); expect(screen.queryByText(/Lolzada/)).toBeNull()
 })

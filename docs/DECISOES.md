@@ -97,7 +97,7 @@
 - **Provisória:** o atalho é `>>`, porque `>` já é citação. Excluir um recolhível leva o que está dentro (Ctrl+Z, ou a seta da barra no celular, desfaz).
 - **Definida (pedido do usuário):** o círculo do Início vai das 0h às 23:59. Atividade que passa da meia-noite para ali e continua no círculo do dia seguinte. O sono começa quando a última atividade acaba.
 - **Definida (pedido do usuário):** o sono é anotado por "Fui dormir" e "Acordei" (`life_days.bed_time`), e o círculo passa a mostrar esse horário. Continua sendo o da noite que terminou no dia.
-- **Provisória:** a tarefa que virou a noite segue na lista como "agora" até acabar e conta só no dia em que começou.
+- **Provisória:** a tarefa que vira a noite aparece também na lista e nos horários do dia seguinte ("desde ontem, 21:00", "até 02:00"), sem contar no progresso dele: ela conta só no dia em que começou.
 
 ## Pendências
 
