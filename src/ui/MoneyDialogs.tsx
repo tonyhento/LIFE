@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react'
 import { useLife } from '../data/LifeProvider'
 import { moneyError, useMoney } from '../data/MoneyProvider'
 import type { Account, Card, PiggyBalance, ProjectionItem, ProjectionMonth } from '../data/moneyTypes'
-import { monthName, shortDate } from '../lib/dates'
+import { addDays, monthName, shortDate } from '../lib/dates'
 import { centsToInput, formatCents, parseMoney } from '../raiz/financeiro/domain/money'
 import { DateField } from './DateField'
 import { Dialog, Tiles } from './kit'
@@ -125,8 +125,11 @@ export function ReserveDialog({ piggy, accounts, onClose }: { piggy: PiggyBalanc
     if (plan === undefined || plan === null || plan < 0) return setError('Confira quanto quer guardar por mês.')
     if (initial === undefined || initial === null || initial < 0) return setError('Confira quanto já tem guardado.')
     const fields = { goalCents, goalDate: until || null, monthlyPlanCents: plan }
+    // o banco só soma o que vem depois da data de referência: com a de hoje, guardar no dia da criação sumiria.
+    // Sem valor inicial não há nada já contado, então vale também o que foi guardado antes.
+    const referenceDate = addDays(today, initial ? -1 : -365)
     void save(piggy ? 'Reserva salva' : 'Reserva criada', () => (piggy ? service.updatePiggyPlan(piggy.id, fields)
-      : service.createPiggy({ ...fields, name, accountId: place || null, initialBalanceCents: initial, referenceDate: today })))
+      : service.createPiggy({ ...fields, name, accountId: place || null, initialBalanceCents: initial, referenceDate })))
   }
   const title = piggy ? `Editar ${piggy.name}` : 'Nova reserva'
   return (

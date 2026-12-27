@@ -236,6 +236,20 @@ describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
     expect((await s.piggies(today)).find((p) => p.name === 'Apartamento')).toMatchObject({ balanceCents: 10000, goalCents: 500000, monthlyPlanCents: 5000 })
   }, 30_000)
 
+  it('guardar no mesmo dia em que a reserva foi criada entra no saldo dela', async () => {
+    const u = open('/financeiro/reservas')
+    for (const [n, start] of [['Do zero', ''], ['Com valor', '100']]) {
+      await waitFor(() => expect(screen.getByRole('button', { name: /Nova reserva/ })).toBeEnabled()); await u.click(screen.getByRole('button', { name: /Nova reserva/ }))
+      const d = within(screen.getByRole('dialog', { name: 'Nova reserva' })); await u.type(d.getByLabelText('Nome da reserva'), n); if (start) await u.type(d.getByLabelText('Quanto já tem guardado'), start)
+      await u.click(d.getByRole('button', { name: 'Criar reserva' })); await gone()
+      const box = within((await screen.findByRole('heading', { name: n })).closest('section')!); await u.click(box.getByRole('button', { name: 'Guardar' }))
+      const l = within(screen.getByRole('dialog', { name: 'Novo lançamento' })); await u.type(l.getByLabelText('Valor'), '20'); await u.click(l.getByRole('button', { name: 'Conferir' })); await u.click(l.getByRole('button', { name: 'Confirmar' })); await gone()
+      await waitFor(() => expect(text(box.getByText(/^R\$/).textContent)).toBe(start ? 'R$ 120,00' : 'R$ 20,00'))
+    }
+    // desfaz, para não mudar as contas dos outros testes
+    for (const t of await s.transactions(today, today)) if (/Guardado em (Do zero|Com valor)/.test(t.description ?? '')) await s.deleteTransaction(t.id)
+  }, 30_000)
+
   it('paga fatura sem compras lançadas: conta uma vez e fecha a fatura', async () => {
     const id = await s.createAccount({ name: 'Nubank', bank: 'Nubank', initialBalanceCents: 100000, referenceDate: addDays(today, -40) })
     await s.createCard({ name: 'Nubank', bank: 'Nubank', accountId: id, hasCredit: true, closingDay: 8, dueDay: 16, paymentAccountId: id, limitCents: null })

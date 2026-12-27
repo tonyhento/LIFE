@@ -99,6 +99,7 @@
 - **Definida (pedido do usuário):** o sono é anotado por "Fui dormir" e "Acordei" (`life_days.bed_time`), e o círculo passa a mostrar esse horário. Continua sendo o da noite que terminou no dia.
 - **Provisória:** a tarefa que vira a noite aparece também na lista e nos horários do dia seguinte ("desde ontem, 21:00", "até 02:00"), sem contar no progresso dele: ela conta só no dia em que começou.
 - **Definida (pedido do usuário):** Leituras segue a meta de livros lidos (a que está valendo ou a próxima), e não um número próprio. O andamento é por livro concluído, não por página. Conta a data em que terminou; o que for concluído até 31 dias antes de a meta começar também entra nela, se nenhuma outra meta de livros já o conta. O "Livros por ano" do Perfil só vale quando não há meta.
+- **Correção:** guardar no mesmo dia em que a reserva foi criada não entrava no saldo dela, porque o banco só soma o que vem depois da data de referência, e a reserva nascia com a de hoje. Agora ela nasce com a de ontem ou, sem valor inicial, com a de um ano antes. Transferir, guardar e resgatar também avisam quando o saldo informado da conta já inclui o dia.
 
 ## Pendências
 

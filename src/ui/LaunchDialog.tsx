@@ -98,6 +98,8 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
     if (!date) return no('Escolha a data.')
     const v = formatCents(cents)
     const later = date > today ? ` Fica agendado até ${shortDate(date)}.` : ''
+    // o que é até o dia do saldo informado já está nele
+    const known = (acc: string) => (date <= accounts.find((a) => a.id === acc)!.referenceDate ? ` O saldo informado de ${name(acc)} já inclui esse dia, então ele não muda.` : '')
     const tx = { accountId: from, amountCents: cents, occurredOn: date }
     switch (kind) {
       case 'despesa':
@@ -111,17 +113,15 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
           return { error: null, entry: { bill: { kind, accountId: from, description: text, category: kind === 'despesa' ? category : null, amountCents: cents, firstDate: date, times: n } },
             text: `${v} todo mês, no dia ${Number(date.slice(8))}, ${kind === 'despesa' ? 'saindo de' : 'entrando em'} ${name(from)}${n ? `, ${n === 1 ? '1 vez' : `${n} vezes`}` : ''}. O saldo só muda quando você tocar em ${kind === 'despesa' ? 'Já paguei' : 'Já recebi'}, em cada mês.`, done: kind === 'despesa' ? 'Conta fixa criada' : 'Renda fixa criada' }
         }
-        const ref = accounts.find((a) => a.id === from)!.referenceDate
-        const known = date <= ref ? ` O saldo informado de ${name(from)} já inclui esse dia, então ele não muda.` : ''
         return { error: null, entry: { tx: { ...tx, kind, status, description: text, category: kind === 'despesa' ? category : null } },
           text: status === 'pendente' ? `${v} ${kind === 'despesa' ? 'a pagar' : 'a receber'} em ${shortDate(date)}. O saldo de ${name(from)} só muda quando você marcar como ${kind === 'despesa' ? 'paga' : 'recebida'}.`
-            : `${v} ${kind === 'despesa' ? 'saindo de' : 'entrando em'} ${name(from)}.${later}${known}`, done: kind === 'despesa' ? 'Despesa lançada' : 'Receita lançada' }
+            : `${v} ${kind === 'despesa' ? 'saindo de' : 'entrando em'} ${name(from)}.${later}${known(from)}`, done: kind === 'despesa' ? 'Despesa lançada' : 'Receita lançada' }
       }
       case 'transferencia':
         if (!toId) return no('Escolha para qual conta vai.')
         if (toId === from) return no('Escolha contas diferentes.')
         return { error: null, entry: { tx: { ...tx, kind, toAccountId: toId, description: 'Transferência entre contas' } },
-          text: `${v} de ${name(from)} para ${name(toId)}. Não conta como despesa.${later}`, done: 'Transferência lançada' }
+          text: `${v} de ${name(from)} para ${name(toId)}. Não conta como despesa.${later}${known(from)}${known(toId)}`, done: 'Transferência lançada' }
       case 'compra': {
         const n = Number(parts)
         if (!text.trim()) return no('Diga o que foi. Ex.: Fone de ouvido')
@@ -144,11 +144,11 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
           text: `Pagamento ${cents >= openCents ? 'integral' : `parcial, ficam ${formatCents(openCents - cents)},`} da fatura de ${monthName(payMonth)}, saindo de ${name(from)}. ${missing ? `${formatCents(missing)} em compras ainda não lançadas entram como uma compra só, em ${category}. ` : ''}Conta como gasto de ${monthName(date)}.${later}`, done: 'Pagamento lançado' }
       case 'guardar':
         return { error: null, entry: { tx: { ...tx, kind, piggyBankId: piggy!.id, description: `Guardado em ${piggy!.name}` } },
-          text: `${v} de ${name(from)} para ${piggy!.name}.${later}`, done: `Guardado em ${piggy!.name}` }
+          text: `${v} de ${name(from)} para ${piggy!.name}.${later}${lockedAccount ? '' : known(from)}`, done: `Guardado em ${piggy!.name}` }
       case 'resgatar':
         if (cents > piggy!.balanceCents) return no(`${piggy!.name} tem ${formatCents(piggy!.balanceCents)}.`)
         return { error: null, entry: { tx: { ...tx, kind, piggyBankId: piggy!.id, description: `Resgate de ${piggy!.name}` } },
-          text: `${v} de ${piggy!.name} para ${name(from)}.${later}`, done: `Resgatado de ${piggy!.name}` }
+          text: `${v} de ${piggy!.name} para ${name(from)}.${later}${lockedAccount ? '' : known(from)}`, done: `Resgatado de ${piggy!.name}` }
     }
   }
   const checked = check()
