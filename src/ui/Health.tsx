@@ -5,6 +5,8 @@ import { apply } from '../data/changes'
 import { habitItem, isTraining, type DayItem } from '../data/day'
 import { useLife } from '../data/LifeProvider'
 import { logKey, type Change, type LifeState, type Run } from '../data/types'
+import { maskTime, parseTime, sleepMinutes } from '../data/sleep'
+import { formatMinutes, minutesOf, timeOf } from '../lib/dates'
 import { readNumber } from '../lib/number'
 import { DateField } from './DateField'
 import { Dialog } from './kit'
@@ -113,28 +115,38 @@ function RunDialog({ day: first, item, run, onClose }: { day: string; item?: Day
   )
 }
 
-function SleepDialog({ day, item, onClose }: { day: string; item: DayItem; onClose(): void }) {
+function TimeField({ label, value, onChange, autoFocus }: { label: string; value: string; onChange(v: string): void; autoFocus?: boolean }) {
+  return <label className="field">{label}<input className="input num" inputMode="numeric" autoComplete="off" placeholder="--:--" maxLength={5} value={value} autoFocus={autoFocus} onChange={(e) => onChange(maskTime(e.target.value))} /></label>
+}
+
+/** Registra o sono por horário: você diz quando foi dormir e quando acordou, e ele calcula as horas. Sem `item`, é o card da Saúde. */
+export function SleepDialog({ day, item, onClose }: { day: string; item?: DayItem; onClose(): void }) {
   const { state, act } = useLife()
-  const start = dayLog(state, day).sleep ?? state.settings.sleepGoal
-  const [h, setH] = useState(String(Math.floor(start / 60)))
-  const [m, setM] = useState(String(start % 60))
+  const log = dayLog(state, day)
+  const [bed, setBed] = useState(log.bedtime ?? state.settings.sleep)
+  const [wake, setWake] = useState(log.bedtime && log.sleep != null ? timeOf(minutesOf(log.bedtime) + log.sleep) : state.settings.wake)
   const [error, setError] = useState('')
+  const b = parseTime(bed)
+  const w = parseTime(wake)
+  const minutes = b && w ? sleepMinutes(b, w) : null
+  const title = item?.title ?? 'Sono'
   function save(e: FormEvent) {
     e.preventDefault()
-    const minutes = Number(h || 0) * 60 + Number(m || 0)
-    if (!/^\d*$/.test(h + m) || Number(m) > 59 || minutes < 1 || minutes > 1440) return setError('Confira as horas e os minutos.')
-    act('Sono anotado', ...completion(state, item, day, true), { t: 'day', day, patch: { sleep: minutes } })
+    if (!b || !w) return setError('Confira os horários (24h, ex.: 23:30).')
+    if (minutes === 0) return setError('O horário de acordar não pode ser igual ao de dormir.')
+    act('Sono anotado', ...(item ? completion(state, item, day, true) : []), { t: 'day', day, patch: { sleep: minutes, bedtime: b } })
     onClose()
   }
   return (
-    <Dialog label={item.title} onClose={onClose}>
+    <Dialog label={title} onClose={onClose}>
       <form className="sheet" onSubmit={save} noValidate>
-        <div className="cardhead"><h2 style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{item.title}</h2><button type="button" className="btn quiet" onClick={onClose}>Cancelar</button></div>
-        <p className="muted">Quanto você dormiu na última noite?</p>
+        <div className="cardhead"><h2 style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{title}</h2><button type="button" className="btn quiet" onClick={onClose}>Cancelar</button></div>
+        <p className="muted">Quando você foi dormir e quando acordou?</p>
         <div className="two">
-          <label className="field">Horas<input className="input num" inputMode="numeric" maxLength={2} value={h} onChange={(e) => setH(e.target.value.trim())} autoFocus /></label>
-          <label className="field">Minutos<input className="input num" inputMode="numeric" maxLength={2} value={m} onChange={(e) => setM(e.target.value.trim())} /></label>
+          <TimeField label="Fui dormir" value={bed} onChange={setBed} autoFocus />
+          <TimeField label="Acordei" value={wake} onChange={setWake} />
         </div>
+        {minutes ? <p className="muted" aria-live="polite">{formatMinutes(minutes)} de sono</p> : null}
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn pri">Salvar</button>
       </form>

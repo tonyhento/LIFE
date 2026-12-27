@@ -109,7 +109,7 @@ export class SupabaseRemote implements Remote {
       list('workouts'),
       this.all((a, b) => this.db.from('life_workout_logs').select('workout_id,logged_on,done,completed').gte('logged_on', since)
         .order('logged_on').order('workout_id').range(a, b)),
-      this.all((a, b) => this.db.from('life_days').select('day,sleep_minutes,meals').gte('day', since).order('day').range(a, b)),
+      this.all((a, b) => this.db.from('life_days').select('day,sleep_minutes,bed_time,meals').gte('day', since).order('day').range(a, b)),
       list('books'),
       list('notes'),
       list('runs'),
@@ -131,7 +131,7 @@ export class SupabaseRemote implements Remote {
       goals,
       workouts: workouts.map((r) => fromRow<Workout>(LISTS.workouts.cols, r)),
       workoutLogs: Object.fromEntries(workoutLogs.map((l) => [logKey(l.workout_id, l.logged_on), { done: l.done, completed: l.completed }])),
-      days: Object.fromEntries(days.map((d) => [d.day, { sleep: d.sleep_minutes, meals: d.meals }])),
+      days: Object.fromEntries(days.map((d) => [d.day, { sleep: d.sleep_minutes, bedtime: hm(d.bed_time), meals: d.meals }])),
       books: books.map((r) => fromRow<Book>(LISTS.books.cols, r)),
       notes: notes.map((r): Note => ({ ...fromRow<Note>(LISTS.notes.cols, r), updatedAt: r.updated_at })),
       runs: runs.map((r) => fromRow<Run>(LISTS.runs.cols, r)),
@@ -173,7 +173,7 @@ export class SupabaseRemote implements Remote {
           ? await db.from('life_workout_logs').upsert({ workout_id: c.workoutId, logged_on: c.day, done: c.log.done, completed: c.log.completed }, { onConflict: 'workout_id,logged_on' })
           : await db.from('life_workout_logs').delete().eq('workout_id', c.workoutId).eq('logged_on', c.day))
       case 'day':
-        return check(await db.from('life_days').upsert({ day: c.day, ...columns({ sleep: 'sleep_minutes', meals: 'meals' }, c.patch) }, { onConflict: 'owner_id,day' }))
+        return check(await db.from('life_days').upsert({ day: c.day, ...columns({ sleep: 'sleep_minutes', bedtime: 'bed_time', meals: 'meals' }, c.patch) }, { onConflict: 'owner_id,day' }))
       case 'add':
       case 'set': {
         const row = columns(LISTS[c.list].cols, c.t === 'add' ? c.item : c.patch)

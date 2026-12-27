@@ -98,7 +98,8 @@ await as('authenticated', A, async () => {
   const goal = (extra = '') => `insert into public.life_goals (title, target, starts_on, due_on${extra ? ', ' + extra.split('=')[0] : ''}) values ('Meta', 160, '2027-01-01', '2027-12-31'${extra ? ', ' + extra.split('=')[1] : ''})`
   await db.query(goal(`habit_id='${H}'`)); await db.query(`insert into public.life_workouts (id, name, exercises, habit_id) values ('${W}', 'Costas', '{Remada,Puxada}', '${H}')`)
   await db.query(`insert into public.life_workout_logs (workout_id, logged_on, done) values ('${W}', '2027-01-05', '{Remada}')`)
-  await db.query(`insert into public.life_days (day, sleep_minutes, meals) values ('2027-01-05', 450, '{Almoço}')`)
+  await db.query(`insert into public.life_days (day, sleep_minutes, bed_time, meals) values ('2027-01-05', 450, '23:00', '{Almoço}')`)
+  check('sono guarda o horário de dormir', (await rows(`select 1 from public.life_days where bed_time = '23:00'`)).length === 1)
   await db.query(`insert into public.life_books (title, pages, page) values ('Dom Casmurro', 200, 10)`); await db.query(`insert into public.life_notes (title, body) values ('Ideias', 'água; ''aspas''')`)
   check('meta com prazo invertido recusada', !!(await fails(`insert into public.life_goals (title, target, starts_on, due_on) values ('x', 1, '2027-02-01', '2027-01-01')`)))
   check('página além do total recusada', !!(await fails(`update public.life_books set page = 201`)))

@@ -1,6 +1,6 @@
 import { guessHealth } from './capture'
 import { minutesOf, weekday } from '../lib/dates'
-import { HEALTH_AREA, logKey, type Area, type Habit, type Health, type LifeState, type Task } from './types'
+import { HEALTH_AREA, logKey, type Area, type Habit, type Health, type LifeState, type Settings, type Task } from './types'
 
 /** O que aparece num dia: tarefa avulsa ou hábito/rotina marcado para aquele dia da semana. */
 export interface DayItem {
@@ -65,6 +65,22 @@ export function slices(start: number, length: number): { start: number; length: 
   return s + len <= 1440
     ? [{ start: s, length: len }]
     : [{ start: s, length: 1440 - s }, { start: 0, length: s + len - 1440 }]
+}
+
+/** Onde o sono começa no círculo do dia: o horário padrão ou, se há algo marcado até mais tarde, o fim dessa última atividade. */
+export function bedStart(items: Pick<DayItem, 'time' | 'duration'>[], settings: Settings): number {
+  const wake = minutesOf(settings.wake)
+  const since = (m: number) => (m - wake + 1440) % 1440
+  const timed = items.filter((i) => i.time)
+  let bed = minutesOf(settings.sleep)
+  // empurra o sono para o fim de uma atividade que atravessa o horário de dormir (começa antes, acaba depois); repete para noites com várias
+  for (let guard = 0; guard <= timed.length; guard++) {
+    const late = timed.map((i) => (minutesOf(i.time!) + (i.duration ?? 30)) % 1440)
+      .filter((end, k) => since(minutesOf(timed[k].time!)) < since(bed) && since(end) > since(bed))
+    if (!late.length) break
+    bed = late.reduce((a, b) => (since(b) > since(a) ? b : a))
+  }
+  return bed
 }
 
 /** Situação do item agora, para destacar na lista. */

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { apply, undo } from './changes'
 import { capture, guessGoal, guessHealth } from './capture'
 import { completion, logRun, markExercises, waterTo } from './actions'
-import { dayItems, habitItem, itemOpens, taskItem, moment, progress, slices } from './day'
+import { bedStart, dayItems, habitItem, itemOpens, taskItem, moment, progress, slices } from './day'
 import { classify, columns, RemoteError, type Remote } from './remote'
 import { LifeStore } from './store'
 import { activeGoals, activeWorkouts, expected, pagesIn, goalsAverage, goalView, noteTree, trainingWeek, turnPages, splitExercise } from './areas'
@@ -79,7 +79,7 @@ describe('mudanças', () => {
   const book = newBook({ id: 'b1', title: 'Dom Casmurro', pages: 200, page: 195 })
   const note = { id: 'n1', title: 'Ideias', body: 'texto', parentId: null, updatedAt: '2027-01-01T00:00:00Z' }
   const s = state({ tasks: [task()], habits: [habit()], logs: { 'h1|2027-01-05': 'feito' }, water: { '2027-01-05': 250 }, goals: [goal], workouts: [workout], books: [book], notes: [note],
-    workoutLogs: { 'w1|2027-01-05': { done: ['Remada'], completed: false } }, days: { '2027-01-05': { sleep: 450, meals: ['Almoço'] } } })
+    workoutLogs: { 'w1|2027-01-05': { done: ['Remada'], completed: false } }, days: { '2027-01-05': { sleep: 450, bedtime: null, meals: ['Almoço'] } } })
   const all: Change[] = [
     { t: 'task.add', task: task({ id: 'x' }) }, { t: 'task.set', id: 't1', patch: { title: 'Z', doneAt: 'agora' } }, { t: 'task.del', id: 't1' },
     { t: 'habit.set', id: 'h1', patch: { goal: 2 } }, { t: 'habit.del', id: 'h1' }, { t: 'log', habitId: 'h1', day: '2027-01-05', status: null },
@@ -374,4 +374,13 @@ it('notas em círculo ou com ligação quebrada voltam ao primeiro nível', () =
   const n = (id: string, parentId: string | null) => ({ id, parentId, title: id, body: '', updatedAt: '' })
   const t = noteTree(state({ notes: [n('a', 'b'), n('b', 'a'), n('c', 'a'), n('d', 'sumiu'), n('e', 'c')] }))
   expect(t.children(null).map((x) => x.id)).toEqual(['a', 'b', 'd']); expect(t.inside('a').map((x) => x.id)).toEqual(['c', 'e']); expect(t.path(n('e', 'c')).map((x) => x.id)).toEqual(['a', 'c'])
+})
+it('começo do sono no círculo: horário padrão, ou o fim da última atividade da noite', () => {
+  const cfg = { ...DEFAULT_SETTINGS, wake: '06:30', sleep: '23:00' }
+  const item = (time: string, duration: number | null) => ({ time, duration })
+  expect(bedStart([], cfg)).toBe(23 * 60) // sem nada, o padrão
+  expect(bedStart([item('08:00', 30), item('18:00', 60)], cfg)).toBe(23 * 60) // nada passa da hora de dormir
+  expect(bedStart([item('22:00', 240)], cfg)).toBe(2 * 60) // LoL até 2h -> sono começa 2h
+  expect(bedStart([item('22:00', 240), item('23:30', 15)], cfg)).toBe(2 * 60) // pega a que termina mais tarde
+  expect(bedStart([item('05:00', 30)], cfg)).toBe(23 * 60) // 5h30 é de manhã, não empurra
 })

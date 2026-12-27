@@ -3,9 +3,9 @@ import { activeWorkouts, dayLog, formatKm, formatPace, formatTime, mealsDone, ni
 import { markExercises, waterTo } from '../data/actions'
 import { useLife } from '../data/LifeProvider'
 import type { Workout } from '../data/types'
-import { formatMinutes, monthName, shortDate } from '../lib/dates'
+import { formatMinutes, minutesOf, monthName, shortDate, timeOf } from '../lib/dates'
 import { ExerciseName } from '../ui/ExerciseName'
-import { useHealth } from '../ui/Health'
+import { SleepDialog, useHealth } from '../ui/Health'
 import { Nights } from '../ui/Nights'
 import { Check, Icon, Ring } from '../ui/kit'
 import { Water } from '../ui/Water'
@@ -69,20 +69,21 @@ function Runs() {
 
 function Sleep() {
   const { state, today, act } = useLife()
-  const minutes = dayLog(state, today).sleep
+  const log = dayLog(state, today)
+  const [open, setOpen] = useState(false)
   const slept = nights(state, today).flatMap((n) => (n.minutes === null ? [] : [n.minutes]))
-  const set = (n: number | null) => act(null, { t: 'day', day: today, patch: { sleep: n === null ? null : Math.min(1440, Math.max(0, n)) } })
   return (
     <section className="card">
       <div className="cardhead"><h2 className="dothead">Sono</h2>{slept.length > 0 && <span className="muted">média {formatMinutes(Math.round(slept.reduce((a, b) => a + b, 0) / slept.length))}</span>}</div>
       <div className="stepper" style={{ margin: '10px 0 18px' }}>
-        {minutes === null ? <button type="button" className="btn" onClick={() => set(state.settings.sleepGoal)}>Anotar sono</button> : <>
-          <button type="button" className="btn" aria-label="15 minutos a menos" onClick={() => set(minutes - 15)}><Icon name="menos" /></button>
-          <span className="num" aria-live="polite">{formatMinutes(minutes)}</span>
-          <button type="button" className="btn" aria-label="15 minutos a mais" onClick={() => set(minutes + 15)}><Icon name="mais" /></button>
-          <button type="button" className="btn quiet" style={{ marginLeft: 'auto' }} onClick={() => set(null)}>Limpar</button></>}
+        {log.sleep === null ? <button type="button" className="btn" onClick={() => setOpen(true)}>Anotar sono</button> : <>
+          <span className="num" aria-live="polite">{formatMinutes(log.sleep)}</span>
+          {log.bedtime && <span className="muted">das {log.bedtime} às {timeOf(minutesOf(log.bedtime) + log.sleep)}</span>}
+          <button type="button" className="btn quiet" style={{ marginLeft: 'auto' }} onClick={() => setOpen(true)}>Editar</button>
+          <button type="button" className="btn quiet" onClick={() => act(null, { t: 'day', day: today, patch: { sleep: null, bedtime: null } })}>Limpar</button></>}
       </div>
       <div className="end"><Nights /></div>
+      {open && <SleepDialog day={today} onClose={() => setOpen(false)} />}
     </section>
   )
 }

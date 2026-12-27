@@ -118,6 +118,8 @@ export interface WorkoutLog { done: string[]; completed: boolean }
 export interface DayLog {
   /** Minutos dormidos na noite que terminou neste dia. */
   sleep: number | null
+  /** Horário em que foi dormir nessa noite (HH:MM, pode passar da meia-noite). Nulo = não informado. */
+  bedtime?: string | null
   meals: string[]
 }
 /** Corrida feita. `source`: tarefa ("id") ou hábito ("id|dia") que ela concluiu. */
@@ -160,7 +162,7 @@ export interface LifeState {
 export const EMPTY: LifeState = {
   tasks: [], habits: [], logs: {}, times: {}, water: {}, settings: DEFAULT_SETTINGS, goals: [], workouts: [], workoutLogs: {}, days: {}, books: [], notes: [], runs: [],
 }
-export const NO_DAY: DayLog = { sleep: null, meals: [] }
+export const NO_DAY: DayLog = { sleep: null, bedtime: null, meals: [] }
 
 /** Uma mudança. Todas podem ser repetidas sem duplicar nada (o id nasce no aparelho). */
 export type Change =

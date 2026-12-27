@@ -1,5 +1,5 @@
 import { minutesOf } from '../lib/dates'
-import { slices, type DayItem } from '../data/day'
+import { bedStart, slices, type DayItem } from '../data/day'
 import type { Settings } from '../data/types'
 import { areaColor } from './kit'
 
@@ -13,7 +13,7 @@ export function DayClock({ items, settings, now, done, total, onPick }: {
   items: DayItem[]; settings: Settings; now: number | null; done: number; total: number; onPick(i: DayItem): void
 }) {
   const wake = minutesOf(settings.wake)
-  const sleep = minutesOf(settings.sleep)
+  const bed = bedStart(items, settings)
   const timed = items.filter((i) => i.time)
   const arc = (s: { start: number; length: number }, color: string, opacity: number, width: number, extra: object = {}) => (
     <circle key={`${s.start}`} cx="132" cy="132" r={R} fill="none" stroke={color} strokeWidth={width} opacity={opacity}
@@ -26,7 +26,7 @@ export function DayClock({ items, settings, now, done, total, onPick }: {
     <div className="clock">
       <svg viewBox="-16 -16 296 296" role="img" aria-label={label}>
         <circle cx="132" cy="132" r={R} fill="none" stroke="var(--raise)" strokeWidth="26" />
-        <g>{slices(sleep, (wake - sleep + 1440) % 1440).map((s) => arc(s, 'var(--muted)', 0.45, 26))}</g>
+        <g>{slices(bed, (wake - bed + 1440) % 1440).map((s) => arc(s, 'var(--muted)', 0.45, 26))}</g>
         {timed.map((i) => (
           <g key={i.key} className="slice" onClick={() => onPick(i)}>
             <title>{`${i.time} ${i.title}`}</title>
