@@ -10,6 +10,7 @@ import { centsToInput, formatCents, parseMoney } from '../raiz/financeiro/domain
 import type { NewPurchase, NewTransaction } from '../raiz/financeiro/service'
 import { monthName, shortDate } from '../lib/dates'
 import { DateField } from './DateField'
+import { MoneyInput } from './MoneyInput'
 import { Dialog, Pills, Tiles } from './kit'
 
 export const LAUNCH = {
@@ -187,7 +188,7 @@ export function LaunchDialog({ start, data, onClose }: { start: LaunchStart; dat
         {(kind === 'despesa' || kind === 'receita') && !repeats && <Pills<Status> label="Situação" options={STATUS} value={status} onChange={edit(setChosen)} />}
         {kind === 'compra' && <Pills<Payment> label="Pagamento" options={PAYMENT} value={payment} onChange={edit((v: Payment) => { setPayment(v); setMonth(null) })} />}
         <div className="two">
-          <label className="field">{fixed || (kind === 'compra' && payment === 'mensal') ? 'Valor por mês' : 'Valor'}<input className="input num" inputMode="decimal" value={value} onChange={(e) => edit(setValue)(e.target.value)} placeholder="0,00" autoComplete="off" /></label>
+          <label className="field">{fixed || (kind === 'compra' && payment === 'mensal') ? 'Valor por mês' : 'Valor'}<MoneyInput value={value} onChange={edit(setValue)} /></label>
           <DateField label={kind === 'compra' ? (payment === 'mensal' ? 'Primeira cobrança' : 'Data da compra') : fixed ? (kind === 'despesa' ? 'Primeiro vencimento' : 'Primeiro recebimento') : status === 'pendente' && (kind === 'despesa' || kind === 'receita') ? (kind === 'despesa' ? 'Vence em' : 'Previsto para') : 'Data'} value={date} onChange={(v) => { edit(setDate)(v); if (kind === 'compra') setMonth(null) }} />
           {(kind === 'despesa' || kind === 'receita' || kind === 'compra') && (
             <label className="field" style={kind === 'compra' && payment === 'parcelada' ? undefined : { gridColumn: '1 / -1' }}>Descrição<input className="input" value={text} onChange={(e) => edit(setText)(e.target.value)} maxLength={120}

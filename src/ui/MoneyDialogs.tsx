@@ -5,6 +5,7 @@ import type { Account, Card, PiggyBalance, ProjectionItem, ProjectionMonth } fro
 import { addDays, monthName, shortDate } from '../lib/dates'
 import { centsToInput, formatCents, parseMoney } from '../raiz/financeiro/domain/money'
 import { DateField } from './DateField'
+import { MoneyInput } from './MoneyInput'
 import { Dialog, Tiles } from './kit'
 
 const day = (t: string) => { const n = Number(t); return /^\d{1,2}$/.test(t) && n >= 1 && n <= 31 ? n : null }
@@ -81,13 +82,13 @@ export function AccountDialog({ account, card, onClose }: { account: Account | n
         <div className="cardhead"><h2>{title}</h2><button type="button" className="btn quiet" onClick={onClose}>Cancelar</button></div>
         <label className="field">Nome da conta<input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Nubank" autoComplete="off" autoFocus={!account} /></label>
         <div className="two">
-          <label className="field">Saldo<input className="input num" inputMode="text" value={balance} onChange={(e) => setBalance(e.target.value)} placeholder="0,00" autoComplete="off" /></label>
+          <label className="field">Saldo<MoneyInput value={balance} onChange={setBalance} negative /></label>
           <DateField label="Saldo no fim do dia" max={today} value={ref} onChange={setRef} />
         </div>
         <p className="muted">O saldo já deve incluir tudo o que aconteceu até {ref ? shortDate(ref) : 'esse dia'}. Só lançamentos de depois mudam o valor.</p>
         {!card && <Tiles label="Cartão de crédito" options={[{ value: 'nao', label: 'Sem cartão' }, { value: 'sim', label: 'Com cartão' }]} value={credit ? 'sim' : 'nao'} onChange={(v) => setCredit(v === 'sim')} />}
         {credit && <>
-          <label className="field">Limite do cartão (opcional)<input className="input num" inputMode="decimal" value={limit} onChange={(e) => setLimit(e.target.value)} placeholder="1.200,00" autoComplete="off" /></label>
+          <label className="field">Limite do cartão (opcional)<MoneyInput value={limit} onChange={setLimit} placeholder="1.200,00" /></label>
           <div className="two">
             <label className="field">Dia que fecha<input className="input" inputMode="numeric" maxLength={2} value={closing} onChange={(e) => setClosing(e.target.value.trim())} placeholder="8" autoComplete="off" /></label>
             <label className="field">Dia que vence<input className="input" inputMode="numeric" maxLength={2} value={due} onChange={(e) => setDue(e.target.value.trim())} placeholder="16" autoComplete="off" /></label>
@@ -138,15 +139,15 @@ export function ReserveDialog({ piggy, accounts, onClose }: { piggy: PiggyBalanc
         <div className="cardhead"><h2 style={{ minWidth: 0, overflowWrap: 'anywhere' }}>{title}</h2><button type="button" className="btn quiet" onClick={onClose}>Cancelar</button></div>
         {!piggy && <>
           <label className="field">Nome da reserva<input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Apartamento" autoComplete="off" autoFocus /></label>
-          <label className="field">Quanto já tem guardado<input className="input num" inputMode="decimal" value={start} onChange={(e) => setStart(e.target.value)} placeholder="0,00" autoComplete="off" /></label>
+          <label className="field">Quanto já tem guardado<MoneyInput value={start} onChange={setStart} /></label>
           <Tiles label="Onde fica o dinheiro" options={[{ value: '', label: 'Fora das contas' }, ...accounts.filter((a) => !a.archived).map((a) => ({ value: a.id, label: a.name }))]} value={place} onChange={setPlace} />
           <p className="muted">{place ? 'O valor guardado continua nesta conta, mas sai do disponível dela.' : 'Você pode guardar a partir de qualquer conta.'}</p>
         </>}
         <div className="two">
-          <label className="field">Meta (opcional)<input className="input num" inputMode="decimal" value={goal} onChange={(e) => setGoal(e.target.value)} placeholder="5.000,00" autoComplete="off" /></label>
+          <label className="field">Meta (opcional)<MoneyInput value={goal} onChange={setGoal} placeholder="5.000,00" /></label>
           <DateField label="Até quando" value={until} onChange={setUntil} />
         </div>
-        <label className="field">Quero guardar por mês (opcional)<input className="input num" inputMode="decimal" value={monthly} onChange={(e) => setMonthly(e.target.value)} placeholder="0,00" autoComplete="off" /></label>
+        <label className="field">Quero guardar por mês (opcional)<MoneyInput value={monthly} onChange={setMonthly} /></label>
         <p className="muted">O valor por mês entra na Projeção. Ele não move dinheiro sozinho.</p>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn pri" disabled={busy}>{busy ? 'Gravando…' : piggy ? 'Salvar' : 'Criar reserva'}</button>

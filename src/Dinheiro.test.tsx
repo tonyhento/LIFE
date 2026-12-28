@@ -77,7 +77,8 @@ describe('Dinheiro com o banco de verdade', () => {
   it('lança pela tela os sete tipos, com conferência nos que movem dinheiro', async () => {
     const u = open('/financeiro')
     let d = await launch(u, 'Receita')
-    await u.type(d.getByLabelText('Valor'), '2.000,00'); await u.type(d.getByLabelText('Descrição'), 'Salário')
+    await u.type(d.getByLabelText('Valor'), '2000'); expect(d.getByLabelText('Valor')).toHaveValue('2.000'); await u.tab(); expect(d.getByLabelText('Valor')).toHaveValue('2.000,00')
+    await u.clear(d.getByLabelText('Valor'));await u.type(d.getByLabelText('Valor'), '2.000,00'); await u.type(d.getByLabelText('Descrição'), 'Salário')
     await u.click(d.getByRole('button', { name: 'Salvar lançamento' }))
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull())
 

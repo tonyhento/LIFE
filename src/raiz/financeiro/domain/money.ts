@@ -36,7 +36,7 @@ export function parseMoney(input: string): number | null {
   return negative ? -cents : cents
 }
 
-/** Centavos -> texto editável ("1234,56"). */
+/** Centavos -> texto editável ("1.234,56"). */
 export function centsToInput(cents: number): string {
-  return (cents / 100).toFixed(2).replace('.', ',')
+  return (cents / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }

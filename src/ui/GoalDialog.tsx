@@ -4,9 +4,11 @@ import { guessGoal } from '../data/capture'
 import { useLife } from '../data/LifeProvider'
 import { newGoal } from '../data/make'
 import { HEALTH_AREA, type Goal, type GoalArea, type GoalSource } from '../data/types'
+import { typeMoney } from '../lib/moneyText'
 import { readNumber } from '../lib/number'
 import { AreaPicker } from './AreaPicker'
 import { DateField } from './DateField'
+import { MoneyInput } from './MoneyInput'
 import { Dialog, Pills, Tiles } from './kit'
 
 const SOURCES: { value: GoalSource; label: string }[] = [
@@ -104,7 +106,8 @@ export function GoalDialog({ goal, onClose }: { goal: Goal | null; onClose(): vo
         }} />{source !== 'manual' && <p className="muted" style={{ marginTop: 8 }}>{HINT[source]}</p>}</div>}
         {choice && <Pills label="Como acompanhar" options={MEASURE} value={numbered ? 'numero' : 'alcancar'} onChange={(v) => { own(); setWants(v === 'numero'); setError('') }} />}
         {numbered && <div className="two">
-          <label className="field">Quero chegar em{source === 'guardado' ? ' (R$)' : source !== 'manual' && auto ? ` (${auto})` : ''}<input className="input num" inputMode="decimal" value={target} onChange={(e) => { own(); setTarget(e.target.value) }} placeholder={`Ex.: ${source === 'guardado' ? '5.000' : source === 'corrida' ? '5' : '60'}`} /></label>
+          <label className="field">Quero chegar em{source === 'guardado' ? ' (R$)' : source !== 'manual' && auto ? ` (${auto})` : ''}{source === 'guardado' ? <MoneyInput value={/^\d+(,\d{1,2})?$/.test(target) ? typeMoney(target) : target} onChange={(v) => { own(); setTarget(v) }} placeholder="5.000,00" />
+            : <input className="input num" inputMode="decimal" value={target} onChange={(e) => { own(); setTarget(e.target.value) }} placeholder={`Ex.: ${source === 'corrida' ? '5' : '60'}`} />}</label>
           {source === 'manual' && <label className="field">De quê<input className="input" value={unit} onChange={(e) => setUnit(e.target.value)} maxLength={24} placeholder={area === 'dinheiro' ? 'R$' : 'candidaturas'} /></label>}
         </div>}
         {!numbered && <p className="muted">{source === 'habito' ? 'Avança a cada dia em que você marca o hábito. Quando conseguir, toque em Alcancei a meta.' : 'Sem número: os passos que você marcar levam até 90%, e o teste final fecha os 100%.'}</p>}

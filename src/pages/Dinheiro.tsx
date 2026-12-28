@@ -13,6 +13,7 @@ import { addMonths, formatMonth, monthKey } from '../raiz/financeiro/domain/date
 import { isOverdue } from '../raiz/financeiro/domain/invoices'
 import { centsToInput, formatCents, parseMoney } from '../raiz/financeiro/domain/money'
 import { DateField } from '../ui/DateField'
+import { MoneyInput } from '../ui/MoneyInput'
 import { Bar, Dialog, Icon, Pills, Ring } from '../ui/kit'
 import { LAUNCH, LaunchDialog, STATUS, type Status, type LaunchKind, type LaunchStart } from '../ui/LaunchDialog'
 import { AccountDialog, MonthDialog, ReserveDialog } from '../ui/MoneyDialogs'
@@ -341,7 +342,7 @@ function EditDialog({ tx, onClose }: { tx: Transaction; onClose(): void }) {
         <Pills<Status> label="Situação" options={STATUS} value={status} onChange={setStatus} />
         <label className="field">Descrição<input className="input" value={text} onChange={(e) => setText(e.target.value)} maxLength={120} /></label>
         <div className="two">
-          <label className="field">Valor<input className="input num" inputMode="decimal" value={value} onChange={(e) => setValue(e.target.value)} /></label>
+          <label className="field">Valor<MoneyInput value={value} onChange={setValue} /></label>
           <DateField label="Data" value={date} onChange={setDate} />
         </div>
         {status === 'pendente' ? <p className="muted">Fica fora do saldo até você marcar como {tx.kind === 'despesa' ? 'paga' : 'recebida'}.</p>
