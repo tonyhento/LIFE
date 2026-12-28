@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from './App'
 import { AuthProvider } from './auth/AuthProvider'
-import { categoryNamed, invoiceDue, loadMonth, moneyAlerts, monthTotals, saveOnce, settle } from './data/money'
+import { categoryNamed, invoiceDue, loadMonth, moneyAlerts, monthTotals, nextMonths, saveOnce, settle } from './data/money'
 import { expected } from './data/confirm'
 import { createMonthly, postDue } from './data/monthly'
 import { addDays, monthTitle, shortDate, today as deviceToday } from './lib/dates'
@@ -305,6 +305,28 @@ describe('Dinheiro com o banco de verdade', () => {
     expect(d.getByText('Fone')).toBeInTheDocument(); expect(d.getByText('Apartamento')).toBeInTheDocument()
     // as linhas que contam somam o total da tabela
     for (const m of months) expect(items.filter((i) => i.month === m.month && i.counts && i.kind === 'despesa').reduce((x, i) => x + i.amountCents, 0)).toBe(m.commitmentsCents)
+  }, 30_000)
+
+  it('Projeção: pagamento parcial da fatura desconta do que falta pagar', async () => {
+    const next = `${addDays(`${month}-28`, 5).slice(0, 7)}-01`
+    const c = (await s.cards()).find((x) => x.accountId === bb)!
+    const read = async () => (await nextMonths(s, today)).months[0]
+    const start = await read()
+    const buy = crypto.randomUUID(); await s.registerPurchase({ id: buy, cardId: c.id, description: 'Pneus', category: 'Outros', installmentsTotal: 1, totalCents: 18627, purchaseDate: today, firstInvoiceMonth: next })
+    const full = await read(); expect(full.commitmentsCents - start.commitmentsCents).toBe(18627)
+    const pay = crypto.randomUUID(); await s.createTransaction({ id: pay, kind: 'pagamento_fatura', accountId: bb, cardId: c.id, invoiceMonth: next, amountCents: 3200, occurredOn: today })
+    const part = await read()
+    expect(part.commitmentsCents).toBe(full.commitmentsCents - 3200); expect(part.surplusAfterCents).toBe(full.surplusAfterCents + 3200)
+    // o que falta é o mesmo que Contas mostra como próxima fatura
+    const inv = (await s.allInvoices()).find((i) => i.cardId === c.id && i.month === next)!
+    const line = (await nextMonths(s, today)).items.find((i) => i.source === 'fatura' && i.sourceId === c.id && i.month === next)!
+    expect(line.openCents! - inv.openCents).toBe(line.amountCents - inv.totalCents)
+    const u = open('/financeiro/projecao')
+    await u.click((await screen.findAllByRole('button', { name: /^Ver / }))[0])
+    const d = within(screen.getByRole('dialog'))
+    expect(text(d.getByText(/já pagos de/).textContent)).toContain(text(`${formatCents(line.paidCents!)} já pagos de ${formatCents(line.amountCents)}`)); expect(text(d.getByText('Já pago').parentElement!.textContent)).toBe(text(`Já pago${formatCents(-line.paidCents!)}`))
+    expect(text(d.getByRole('region', { name: 'A pagar' }).querySelector('.cardhead')!.textContent)).toBe(`A pagar${text(formatCents(part.commitmentsCents))}`)
+    await s.deleteTransaction(pay); await s.deletePurchase(buy); expect(await read()).toEqual(start)
   }, 30_000)
 
   it('despesa pendente só sai do saldo quando é paga; compra mostra o vencimento da fatura', async () => {

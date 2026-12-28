@@ -114,6 +114,7 @@
 - **Definida (pedido do usuário, 28/12/2026):** os campos de valor do Financeiro (e da meta de dinheiro guardado) põem ponto e vírgula sozinhos. `1500` continua sendo mil e quinhentos reais: o ponto entra ao digitar e os centavos se completam ao sair do campo. Ponto digitado no fim vale como vírgula.
 - **Definida (pedido do usuário, 28/12/2026):** na barra do celular, o + fica sempre no centro, com o mesmo espaço dos dois lados. Se as áreas ligadas couberem (até três, com Ajustes), tudo fica direto na barra e o Mais some. Com só o Financeiro ligado, entram Lançamentos e Ajustes, e o + do Início oferece os lançamentos.
 - **Provisória:** a anotação rápida só dá exemplos das partes ligadas; ela continua entendendo todas.
+- **Definida (pedido do usuário, 28/12/2026):** a Projeção conta só o que falta. Pagamento parcial de fatura, conta paga antes ou receita recebida antes já mexeram no saldo, então saem do mês futuro. A janela do mês mostra o que já foi pago. O cálculo usa o `open_cents` que o banco já devolvia; não há migração nova.
 
 ## Pendências
 

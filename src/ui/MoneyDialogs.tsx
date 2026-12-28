@@ -165,7 +165,7 @@ export function MonthDialog({ month: m, items, onClose }: { month: ProjectionMon
   const mine = items.filter((i) => i.month === m.month)
   const title = monthName(m.month).split(' de ')[0]
   const label = `${title[0].toUpperCase()}${title.slice(1)} de ${m.month.slice(0, 4)}`
-  const detail = (i: ProjectionItem) => [i.source === 'lancamento' && i.kind === 'receita' ? 'receita lançada' : i.source === 'lancamento' ? 'despesa lançada' : SOURCE[i.source], brief(i.detail), i.paidCents ? `${formatCents(i.paidCents)} já ${i.kind === 'receita' ? 'recebido' : 'pago'}` : ''].filter(Boolean).join(' · ')
+  const detail = (i: ProjectionItem) => [i.source === 'lancamento' && i.kind === 'receita' ? 'receita lançada' : i.source === 'lancamento' ? 'despesa lançada' : SOURCE[i.source], brief(i.detail), i.paidCents ? `${formatCents(i.paidCents)} já ${i.kind === 'receita' ? 'recebidos' : i.kind === 'aporte' ? 'guardados' : 'pagos'} de ${formatCents(i.amountCents)}` : ''].filter(Boolean).join(' · ')
   const group = (kind: ProjectionItem['kind'], name: string, total: number) => {
     const rows = mine.filter((i) => i.kind === kind && i.counts)
     if (!rows.length && kind === 'aporte') return null
@@ -174,10 +174,10 @@ export function MonthDialog({ month: m, items, onClose }: { month: ProjectionMon
         <div className="cardhead"><h3 style={{ fontSize: 16 }}>{name}</h3><span className="num" style={{ fontSize: 16 }}>{formatCents(total)}</span></div>
         {rows.length === 0 ? <p className="muted">Nada previsto.</p> : <ul>{rows.map((i) => (
           <li key={`${i.source}${i.sourceId}${i.invoiceKey ?? ''}`}>
-            <div className="row"><span className="grow"><span>{i.description}</span><small>{detail(i)}</small></span><span className="num" style={{ fontSize: 15 }}>{formatCents(i.amountCents)}</span></div>
+            <div className="row"><span className="grow"><span>{i.description}</span><small>{detail(i)}</small></span><span className="num" style={{ fontSize: 15 }}>{formatCents(i.openCents ?? i.amountCents)}</span></div>
             {i.source === 'fatura' && <ul className="inside">{mine.filter((x) => !x.counts && x.invoiceKey === i.invoiceKey).map((x) => (
               <li key={`${x.source}${x.sourceId}${x.detail ?? ''}`}><span>{x.description}{x.detail && <small> {brief(x.detail)}</small>}</span><span>{formatCents(x.amountCents)}</span></li>
-            ))}</ul>}
+            ))}{!!i.paidCents && <li><span>Já pago</span><span>{formatCents(-i.paidCents)}</span></li>}</ul>}
           </li>
         ))}</ul>}
       </section>

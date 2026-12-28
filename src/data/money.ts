@@ -186,8 +186,21 @@ export async function settle(s: FinanceService, t: Transaction, today: string) {
 
 export const savedCents = (p: PiggyBalance[]) => p.filter((x) => !x.archived).reduce((a, x) => a + x.balanceCents, 0)
 
-/** Meses da projeção a partir do próximo, com os itens que formam cada número. */
-export const nextMonths = (s: FinanceService, today: string) => s.projection(monthStart(addMonths(monthKey(today), 1)), 6, today)
+/**
+ * Meses da projeção a partir do próximo, com os itens que formam cada número. Conta só o que
+ * falta: o que já foi pago ou recebido adiantado já mexeu no saldo de hoje.
+ */
+export async function nextMonths(s: FinanceService, today: string) {
+  const { months, items } = await s.projection(monthStart(addMonths(monthKey(today), 1)), 6, today)
+  return {
+    items,
+    months: months.map((m) => {
+      const open = (kind: ProjectionItem['kind']) => items.filter((i) => i.month === m.month && i.counts && i.kind === kind).reduce((x, i) => x + (i.openCents ?? i.amountCents), 0)
+      const [incomeCents, commitmentsCents, plannedSavingCents] = [open('receita'), open('despesa'), open('aporte')]
+      return { ...m, incomeCents, commitmentsCents, plannedSavingCents, surplusBeforeCents: incomeCents - commitmentsCents, surplusAfterCents: incomeCents - commitmentsCents - plannedSavingCents }
+    }),
+  }
+}
 
 /**
  * Grava uma vez só. O id nasce antes do envio; se a resposta se perder, confere

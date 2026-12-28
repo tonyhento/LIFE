@@ -455,7 +455,7 @@ function Projecao() {
   return (
     <section className="card">
       <h2>Próximos meses</h2>
-      <p className="muted" style={{ margin: '6px 0 14px', maxWidth: '62ch' }}>Receitas e contas que se repetem, faturas com as parcelas de cada mês e o que você planejou guardar. Para incluir uma conta fixa ou o salário, use Lançar e escolha Todo mês. Toque num mês para ver de onde vem cada valor, em reais.</p>
+      <p className="muted" style={{ margin: '6px 0 14px', maxWidth: '62ch' }}>Receitas e contas que se repetem, faturas com as parcelas de cada mês e o que você planejou guardar. O que já foi pago adiantado não entra de novo. Para incluir uma conta fixa ou o salário, use Lançar e escolha Todo mês. Toque num mês para ver de onde vem cada valor, em reais.</p>
       <table className="table tap">
         <thead><tr><th scope="col">Mês</th><th scope="col">Entra</th><th scope="col">A pagar</th><th scope="col">Sobra</th></tr></thead>
         <tbody>{data.months.map((m) => <tr key={m.month} onClick={() => setOpen(m.month)}><th scope="row"><button type="button" aria-label={`Ver ${formatMonth(m.month)}`}>{formatMonth(m.month)}</button></th><td>{plain(m.incomeCents)}</td><td>{plain(m.commitmentsCents)}</td><td style={{ color: m.surplusAfterCents < 0 ? 'var(--rosa)' : undefined }}>{plain(m.surplusAfterCents)}</td></tr>)}</tbody>
