@@ -28,8 +28,6 @@ export interface MonthData {
   purchases: Purchase[]
   /** O que cai na fatura deste mês, mesmo comprado em outro. */
   installments: BilledPart[]
-  /** O que saiu para pagar faturas neste mês, dividido pelas categorias das compras delas. */
-  paid: { cents: number; category: string }[]
   /** Previsão do Raiz para o mês (e, no mês atual, também o anterior). */
   planned: ProjectionItem[]
   /** Receitas e despesas em aberto dos meses de `planned`. */
@@ -65,28 +63,6 @@ async function monthInstallments(db: SupabaseClient, month: string): Promise<Mon
       boughtOn: p?.purchase_date ? String(p.purchase_date).slice(0, 10) : null, number: Number(r.number), total: Number(r.installments_total),
       monthly: p?.recurrence_id ? { recurrenceId: p.recurrence_id, month: monthStart(String(p.recurrence_month)) } : null,
     }
-  })
-}
-
-/**
- * Faturas pagas no mês. O dinheiro sai quando a fatura é paga, não quando a compra é
- * feita; o pagamento se divide pelas categorias da fatura, sem perder centavo.
- */
-async function paidParts(db: SupabaseClient, transactions: Transaction[], known: { month: string; parts: BilledPart[] }, today: string): Promise<MonthData['paid']> {
-  const pays = transactions.filter((t) => t.kind === 'pagamento_fatura' && t.status === 'efetivado' && t.occurredOn <= today && t.invoiceMonth)
-  const byMonth = new Map([[monthKey(known.month), known.parts]])
-  await Promise.all([...new Set(pays.map((t) => monthKey(t.invoiceMonth!)))].filter((m) => !byMonth.has(m)).map(async (m) => { byMonth.set(m, await monthInstallments(db, m)) }))
-  return pays.flatMap((t) => {
-    const parts = byMonth.get(monthKey(t.invoiceMonth!))!.filter((p) => p.cardId === t.cardId)
-    const total = parts.reduce((x, p) => x + p.cents, 0)
-    if (!total) return [{ cents: t.amountCents, category: 'Outros' }]
-    let [seen, given] = [0, 0]
-    return parts.map((p) => {
-      seen += p.cents
-      const cents = Math.round((t.amountCents * seen) / total) - given
-      given += cents
-      return { cents, category: p.category }
-    })
   })
 }
 
@@ -131,25 +107,33 @@ export async function loadMonth(s: FinanceService, db: SupabaseClient, month: st
     s.recurrences(), purchaseExtras(db, from, to), ownCategories(db),
     s.projection(first, first === from ? 1 : 2, today), s.transactions(first, to),
   ])
-  const paid = await paidParts(db, transactions, { month, parts: installments }, today)
-  return { paid, planned: projection.items, openTx: nearby.filter((t) => (t.kind === 'receita' || t.kind === 'despesa') && isOpen(t, today)), recurrences, ...extras, ownCategories: own, month, balances, accounts, cards, invoices, piggies, investments, transactions, purchases, installments }
+  return { planned: projection.items, openTx: nearby.filter((t) => (t.kind === 'receita' || t.kind === 'despesa') && isOpen(t, today)), recurrences, ...extras, ownCategories: own, month, balances, accounts, cards, invoices, piggies, investments, transactions, purchases, installments }
+}
+
+type Spent = Pick<MonthData, 'transactions' | 'purchases' | 'purchaseCategory' | 'installments'>
+/**
+ * Gastos do mês por categoria, com as mesmas linhas de Lançamentos: despesas, compras no
+ * crédito feitas no mês pelo valor da compra, e o que foi comprado antes e cai na fatura deste mês.
+ */
+export function monthSpending(d: Spent) {
+  const by = new Map<string, number>()
+  const add = (c: string | null | undefined, cents: number) => { const k = c?.trim() || 'Outros'; by.set(k, (by.get(k) ?? 0) + cents) }
+  const here = new Set(d.purchases.map((p) => p.id))
+  for (const t of d.transactions) if (t.kind === 'despesa') add(t.category, t.amountCents)
+  for (const p of d.purchases) add(d.purchaseCategory.get(p.id), p.installments.reduce((x, i) => x + i.amountCents, 0))
+  for (const i of d.installments) if (!here.has(i.purchaseId)) add(i.category, i.cents)
+  return [...by].map(([name, cents]) => ({ name, cents })).sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name))
 }
 
 /**
- * Entrou, saiu e para onde foi, só com o que já aconteceu: despesas realizadas e
- * faturas pagas no mês. Compra no crédito conta quando a fatura é paga.
- * Transferência e cofrinho não são despesa.
+ * Entrou e saiu contam só o dinheiro que já mexeu nas contas: compra no crédito sai quando a
+ * fatura é paga. Transferência e reserva não são gasto. As categorias são outra conta (`monthSpending`).
  */
-export function monthTotals(d: Pick<MonthData, 'transactions' | 'paid'>, today: string) {
+export function monthTotals(d: Spent, today: string) {
   const real = d.transactions.filter((t) => t.status === 'efetivado' && t.occurredOn <= today)
-  const inCents = real.filter((t) => t.kind === 'receita').reduce((a, t) => a + t.amountCents, 0)
-  const by = new Map<string, number>()
-  const add = (c: string | null, cents: number) => { const k = c?.trim() || 'Outros'; by.set(k, (by.get(k) ?? 0) + cents) }
-  for (const t of real) if (t.kind === 'despesa') add(t.category, t.amountCents)
-  for (const p of d.paid) add(p.category, p.cents)
-  const categories = [...by].map(([name, cents]) => ({ name, cents })).sort((a, b) => b.cents - a.cents || a.name.localeCompare(b.name))
-  const outCents = categories.reduce((a, c) => a + c.cents, 0)
-  return { inCents, outCents, leftCents: inCents - outCents, categories }
+  const sum = (...kinds: Transaction['kind'][]) => real.filter((t) => kinds.includes(t.kind)).reduce((a, t) => a + t.amountCents, 0)
+  const [inCents, outCents] = [sum('receita'), sum('despesa', 'pagamento_fatura')]
+  return { inCents, outCents, leftCents: inCents - outCents, categories: monthSpending(d) }
 }
 
 /** O que não pode passar despercebido: conta no vermelho e fatura vencida em aberto. */
@@ -164,9 +148,9 @@ export const cashCents = (balances: AccountBalance[]) => balances.filter((b) => 
 /** Entrou, saiu e saldo de hoje, para o Início. */
 export async function loadTotals(s: FinanceService, db: SupabaseClient, today: string) {
   const month = monthKey(today)
-  const [transactions, installments, balances, invoices] = await Promise.all([s.transactions(monthStart(month), lastDayOfMonth(month)), monthInstallments(db, month), s.balances(today), s.allInvoices()])
-  const paid = await paidParts(db, transactions, { month, parts: installments }, today)
-  return { ...monthTotals({ transactions, paid }, today), alerts: moneyAlerts(balances, invoices, today), cash: cashCents(balances) }
+  const [from, to] = [monthStart(month), lastDayOfMonth(month)]
+  const [transactions, purchases, extras, installments, balances, invoices] = await Promise.all([s.transactions(from, to), s.purchasesBetween(from, to), purchaseExtras(db, from, to), monthInstallments(db, month), s.balances(today), s.allInvoices()])
+  return { ...monthTotals({ transactions, purchases, installments, purchaseCategory: extras.purchaseCategory }, today), alerts: moneyAlerts(balances, invoices, today), cash: cashCents(balances) }
 }
 
 /** Dia em que vence a fatura do mês informado (dia 31 vira o último dia do mês). */

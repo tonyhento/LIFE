@@ -340,8 +340,8 @@ ul + ul { margin-top: 0 !important; }
 .plus > * { min-height: 52px; padding: 4px 8px; line-height: 1.2; text-decoration: none; }
 .plus > :first-child:last-child, .plus > :last-child:nth-child(odd) { grid-column: 1 / -1; }
 .plus > [aria-current='page'] { background: var(--text); color: var(--bg); }
-.spend { display: grid; grid-template-columns: 96px minmax(0, 1fr) 100px; gap: 12px; align-items: center; min-height: 34px; }
-.spend > span:first-child { overflow: hidden; text-overflow: ellipsis; }
+.spend { display: grid; grid-template-columns: 104px minmax(0, 1fr) 100px; gap: 12px; align-items: center; min-height: 34px; }
+.spend > span:first-child { overflow-wrap: anywhere; line-height: 1.25; }
 .spend > :last-child { text-align: right; white-space: nowrap; font-size: 14px; }
 .moneyhome { display: grid; gap: 20px; align-items: stretch; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); }
 @media (max-width: 1160px) { .moneyhome { grid-template-columns: minmax(0, 1fr); } }

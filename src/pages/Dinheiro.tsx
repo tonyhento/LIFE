@@ -115,9 +115,9 @@ export function Totals({ t, cash }: { t: ReturnType<typeof monthTotals>; cash?: 
 }
 
 export function SpendList({ items }: { items: ReturnType<typeof monthTotals>['categories'] }) {
-  if (!items.length) return <p className="muted" style={{ marginTop: 12 }}>Nada saiu neste mês.</p>
+  if (!items.length) return <p className="muted" style={{ marginTop: 12 }}>Nenhum gasto lançado neste mês.</p>
   return (
-    <div style={{ marginTop: 12 }}>{items.map((c) => (
+    <div style={{ marginTop: 16 }}><h3 style={{ fontSize: 15 }}>Gastos por categoria</h3><p className="muted" style={{ fontSize: 13, margin: '2px 0 6px' }}>Tudo o que foi lançado no mês. Compra no crédito entra aqui, mas só conta em Saiu quando a fatura é paga.</p>{items.map((c) => (
       <div className="spend" key={c.name}><span>{c.name}</span><Bar ratio={c.cents / items[0].cents} color={CATEGORY_COLOR[c.name] ?? 'var(--muted)'} /><span className="num">{formatCents(c.cents)}</span></div>
     ))}</div>
   )

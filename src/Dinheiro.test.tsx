@@ -6,7 +6,7 @@ import { MemoryRouter } from 'react-router'
 import { beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AppRoutes } from './App'
 import { AuthProvider } from './auth/AuthProvider'
-import { categoryNamed, invoiceDue, loadMonth, moneyAlerts, monthTotals, nextMonths, saveOnce, settle } from './data/money'
+import { categoryNamed, invoiceDue, loadMonth, loadTotals, moneyAlerts, monthTotals, nextMonths, saveOnce, settle } from './data/money'
 import { expected } from './data/confirm'
 import { createMonthly, postDue } from './data/monthly'
 import { addDays, monthTitle, shortDate, today as deviceToday } from './lib/dates'
@@ -139,18 +139,23 @@ describe('Dinheiro com o banco de verdade', () => {
     expect(fone.installments.map((i) => i.amountCents)).toEqual([3334, 3333, 3333]); expect(fone.installments[0].invoiceMonth.slice(0, 7)).toBe(suggestInvoiceMonth({ closingDay: 8, dueDay: 16 }, today))
   }, 60_000)
 
-  it('compra no crédito só sai quando a fatura é paga, dividida pelas categorias', async () => {
+  it('compra no crédito só sai quando a fatura é paga, e já conta na categoria dela', async () => {
     const [fone] = await s.purchases(card)
     const at = fone.installments[1].invoiceMonth
     const load = async (m: string) => loadMonth(s, a.asSupabase(), m.slice(0, 7), today)
-    expect(monthTotals(await load(at), today)).toMatchObject({ outCents: 0, leftCents: 0, categories: [] })
+    expect(monthTotals(await load(at), today)).toMatchObject({ outCents: 0, leftCents: 0, categories: [{ name: 'Lazer', cents: 3333 }] })
     const [wait] = expected(await load(at), today); expect(wait).toMatchObject({ title: 'Fatura BB Visa', cents: 3333, forecast: 0, account: 'Banco do Brasil', parts: [{ title: 'Fone', cents: 3333 }] })
-    // outra compra na mesma fatura e pagamento parcial: divide sem perder centavo, no mês em que foi pago
+    // outra compra na mesma fatura e pagamento parcial: a categoria mostra a compra inteira; Saiu, só o que foi pago
+    const start = monthTotals(await load(month), today)
     const buy = crypto.randomUUID(); await s.registerPurchase({ id: buy, cardId: card, description: 'Curso', category: 'Estudos', installmentsTotal: 1, totalCents: 6667, purchaseDate: today, firstInvoiceMonth: at })
     const before = monthTotals(await load(month), today); const id = crypto.randomUUID()
     await s.createTransaction({ id, kind: 'pagamento_fatura', accountId: bb, cardId: card, invoiceMonth: at, amountCents: 5001, occurredOn: today })
     const after = monthTotals(await load(month), today); const of = (t: typeof after, n: string) => t.categories.find((c) => c.name === n)?.cents ?? 0
-    expect(after.outCents - before.outCents).toBe(5001); expect([of(after, 'Lazer') - of(before, 'Lazer'), of(after, 'Estudos') - of(before, 'Estudos')].sort()).toEqual([1667, 3334])
+    expect(after.outCents - before.outCents).toBe(5001); expect(before.outCents).toBe(start.outCents); expect(of(before, 'Estudos') - of(start, 'Estudos')).toBe(6667); expect(after.categories).toEqual(before.categories)
+    // Resumo, Início e o filtro de Lançamentos mostram o mesmo valor em toda categoria
+    expect((await loadTotals(s, a.asSupabase(), today)).categories).toEqual(after.categories)
+    const u = open('/financeiro/lancamentos'); await screen.findByRole('radio', { name: 'Todas' }); expect(screen.getAllByRole('radio').length - 1).toBe(after.categories.length)
+    for (const c of after.categories) { await u.click(screen.getByRole('radio', { name: c.name })); expect(text(screen.getByText(new RegExp(`^${c.name}: `)).textContent)).toContain(text(formatCents(c.cents))) }
     expect(expected(await load(at), today)[0].cents).toBe(4999)
     await s.deleteTransaction(id); await s.deletePurchase(buy)
   })

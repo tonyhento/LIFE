@@ -115,6 +115,8 @@
 - **Definida (pedido do usuário, 28/12/2026):** na barra do celular, o + fica sempre no centro, com o mesmo espaço dos dois lados. Se as áreas ligadas couberem (até três, com Ajustes), tudo fica direto na barra e o Mais some. Com só o Financeiro ligado, entram Lançamentos e Ajustes, e o + do Início oferece os lançamentos.
 - **Provisória:** a anotação rápida só dá exemplos das partes ligadas; ela continua entendendo todas.
 - **Definida (pedido do usuário, 28/12/2026):** a Projeção conta só o que falta. Pagamento parcial de fatura, conta paga antes ou receita recebida antes já mexeram no saldo, então saem do mês futuro. A janela do mês mostra o que já foi pago. O cálculo usa o `open_cents` que o banco já devolvia; não há migração nova.
+- **Definida (pedido do usuário, 28/12/2026):** "Gastos por categoria", no Resumo e no Início, soma as mesmas linhas de Lançamentos (compra no crédito entra quando é feita). Substitui a divisão do pagamento da fatura pelas categorias, que mostrava R$ 7,31 onde havia R$ 42,58 em compras. Entrou, Saiu e Saldo não mudam: só o que mexeu nas contas.
+- **Provisória:** compra parcelada entra na categoria pelo valor total no mês da compra, e cada parcela aparece de novo no mês da fatura, igual à lista de Lançamentos. Por isso não se soma a categoria de um mês com a do outro.
 
 ## Pendências
 
