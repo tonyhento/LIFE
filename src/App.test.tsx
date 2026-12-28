@@ -391,3 +391,20 @@ it('trocar a senha confere a atual antes', async () => {
   await type('Repita a senha nova', 'Nova12345'); await go(); expect(await screen.findByText('A senha atual não confere.')).toBeInTheDocument(); expect(updatePassword).not.toHaveBeenCalled()
   await type('Senha atual', 'Certa123'); await go(); await waitFor(() => expect(done).toHaveBeenCalled()); expect(updatePassword).toHaveBeenCalledWith('Nova12345')
 })
+it('treino do dia: dá para pular pela própria janela, com ou sem motivo, e voltar', async () => {
+  const u = open('/habitos')
+  await u.click(screen.getByRole('button', { name: 'Novo hábito' })); await u.type(screen.getByLabelText('Nome'), 'Treinar'); await u.click(screen.getByRole('button', { name: 'Salvar' }))
+  await u.click(screen.getAllByRole('link', { name: 'Hoje' })[0])
+  const train = async () => { await u.click(screen.getByRole('button', { name: 'Ver exercícios: Treinar' })); return within(screen.getByRole('dialog', { name: 'Treinar' })) }
+  await u.click((await train()).getByRole('button', { name: 'Pular treino' })); await u.click(screen.getByRole('button', { name: 'Sem tempo' }))
+  expect(screen.queryByRole('dialog')).toBeNull(); expect(screen.getByText(/pulado: Sem tempo/)).toBeInTheDocument()
+  await u.click((await train()).getByRole('button', { name: 'Voltar para o dia' })); expect(screen.queryByText(/pulado: Sem tempo/)).toBeNull()
+  await u.click((await train()).getByRole('button', { name: 'Pular treino' })); await u.click(screen.getByRole('button', { name: 'Pular sem motivo' })); expect(screen.getByRole('button', { name: 'Ver exercícios: Treinar' })).toHaveTextContent('pulado')
+  await u.click(screen.getByRole('button', { name: 'Desfazer' })); expect(screen.getByRole('button', { name: 'Ver exercícios: Treinar' })).not.toHaveTextContent('pulado')
+})
+it('exemplos da anotação: nove, e tocar preenche o campo com algo que o LIFE entende', async () => {
+  const u = open('/hoje')
+  await u.click(screen.getByRole('button', { name: 'Adicionar nesta página' })); await u.click(screen.getByRole('button', { name: 'Anotação rápida' }))
+  const all = within(screen.getByRole('group', { name: 'Exemplos' })).getAllByRole('button'); expect(all).toHaveLength(9)
+  for (const b of all) { await u.click(b); expect(screen.getByRole('textbox', { name: 'Anotar' })).toHaveValue(b.textContent!); expect(screen.getByRole('button', { name: 'Anotar' })).toBeEnabled() }
+})

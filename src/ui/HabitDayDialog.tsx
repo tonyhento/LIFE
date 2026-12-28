@@ -5,7 +5,8 @@ import { logKey, type Habit } from '../data/types'
 import { longDate } from '../lib/dates'
 import { Dialog } from './kit'
 
-const REASONS = ['Sem tempo', 'Doente', 'Viagem', 'Descanso']
+// oxlint-disable-next-line react/only-export-components
+export const REASONS = ['Sem tempo', 'Doente', 'Viagem', 'Descanso']
 
 /** Um hábito num dia que passou em branco ou foi pulado: dizer que fez, justificar ou limpar. */
 export function HabitDayDialog({ item, habit, day, onDone, onClose }: { item: DayItem; habit: Habit; day: string; onDone(): void; onClose(): void }) {

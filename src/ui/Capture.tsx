@@ -11,7 +11,11 @@ import { runToast } from './Health'
 import { LAUNCH, type LaunchStart } from './LaunchDialog'
 
 /** Exemplos de cada parte: os das partes desligadas não aparecem. */
-const EXAMPLES: [Part, string][] = [['saude', 'água'], ['hoje', 'treino 18h30'], ['saude', 'corrida 2km 20min'], ['financeiro', 'mercado 45,90'], ['leituras', 'li 12'], ['saude', 'dormi 7h30']]
+const EXAMPLES: [Part, string][] = [
+  ['saude', 'água 300 ml'], ['hoje', 'treino 18h30'], ['saude', 'corrida 2km 20min'],
+  ['saude', 'dormi 7h30'], ['leituras', 'li 12 páginas'], ['hoje', 'dentista amanhã 15h'],
+  ['financeiro', 'mercado 45,90'], ['financeiro', 'salário 2.000'], ['hoje', 'reunião sexta 10h'],
+]
 const MONEY = ['mercado 45,90', 'uber 23,50', 'salário 2.000,00']
 
 /** Campo único: entende uma linha e mostra para onde ela vai ANTES de salvar. */
@@ -22,8 +26,10 @@ export function Capture({ onDone }: { onDone(): void }) {
   const got = capture(text, life.today)
   const book = reading(life.state)[0]
   const { hidden } = life.state.settings
-  const examples = EXAMPLES.filter(([p]) => !hidden.includes(p))
-  const onlyMoney = examples.length === 1 && examples[0][0] === 'financeiro'
+  const visible = EXAMPLES.filter(([p]) => !hidden.includes(p))
+  const onlyMoney = visible.length > 0 && visible.every(([p]) => p === 'financeiro')
+  // três por linha, só com linhas completas
+  const examples = onlyMoney ? MONEY : visible.slice(0, visible.length < 3 ? 3 : visible.length - (visible.length % 3)).map(([, s]) => s)
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -68,8 +74,8 @@ export function Capture({ onDone }: { onDone(): void }) {
         <button className="btn pri" disabled={!got}>Anotar</button>
       </div>
       <p className="muted" aria-live="polite" style={{ minHeight: 20 }}>{preview}</p>
-      <div className="pills">
-        {(onlyMoney ? MONEY : examples.map(([, s]) => s)).map((s) => <button key={s} type="button" className="pill" onClick={() => setText(s)}>{s}</button>)}
+      <div className="examples" role="group" aria-label="Exemplos">
+        {examples.map((s) => { const [first, ...more] = s.split(' '); return <button key={s} type="button" className="pill" onClick={() => setText(s)}><b>{first}</b> <small>{more.join(' ')}</small></button> })}
       </div>
     </form>
   )

@@ -82,7 +82,7 @@ function Shell() {
         <button type="button" className="tab add" aria-label="Adicionar nesta página" aria-haspopup="dialog" onClick={() => { const menu = pageMenu.current ?? onlyMoney; if (menu) setPlus(menu); else setAdding(true) }}><Icon name="mais" size={26} stroke={2.6} /></button>
         <div className="wing">
           {right.map(tab)}
-          {rest.length > 0 && <button type="button" className="tab" aria-haspopup="dialog" aria-current={rest.some((n) => pathname.startsWith(n.to)) ? 'page' : undefined} onClick={() => setMore(true)}><Icon name="maisareas" size={24} stroke={3.2} />Mais</button>}
+          {rest.length > 0 && <button type="button" className="tab" aria-haspopup="dialog" aria-current={rest.some((n) => pathname.startsWith(n.to)) ? 'page' : undefined} onClick={() => setMore(true)}><Icon name="grade" size={24} stroke={3.6} />Mais</button>}
         </div>
       </nav>
       {asking === 'sim' && <NameDialog welcome onClose={() => { nameLater(user!.id); setAsking('fim') }} />}
