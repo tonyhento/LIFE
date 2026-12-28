@@ -18,6 +18,7 @@ import { Perfil } from './pages/Perfil'
 import { Saude } from './pages/Saude'
 import { Capture } from './ui/Capture'
 import { HealthProvider } from './ui/Health'
+import { NameDialog } from './ui/NameDialog'
 import { InstallDialog } from './ui/InstallDialog'
 import { Dialog, Icon, Logo } from './ui/kit'
 import { PageMenuContext, type PageMenu } from './ui/PageMenu'
@@ -34,6 +35,11 @@ type Item = (typeof NAV)[number] | typeof PERFIL
 const FIRST: readonly string[] = ['/', '/hoje', '/habitos']
 const COLOR: Record<string, string> = { '/metas': 'var(--rosa)', '/financeiro': 'var(--mar)', '/saude': 'var(--agua)', '/leituras': 'var(--lilas)', '/notas': 'var(--sol)' }
 
+/** "Agora não" vale até sair da conta: a marca é apagada junto com a cópia do aparelho. */
+const askedKey = (uid: string) => `life:${uid}:nome-depois`
+function askedName(uid: string) { try { return !!localStorage.getItem(askedKey(uid)) } catch { return false } }
+function nameLater(uid: string) { try { localStorage.setItem(askedKey(uid), '1') } catch { /* navegação privada */ } }
+
 function Shell() {
   const { state, today, toast, dismiss, loaded, status } = useLife()
   const { hasUpdate } = usePwa()
@@ -44,18 +50,21 @@ function Shell() {
   const { pathname } = useLocation()
   const [more, setMore] = useState(false)
   const [offer, setOffer] = useState(suggestInstall)
+  const [asking, setAsking] = useState<'ainda' | 'sim' | 'fim'>('ainda')
   const [installing, setInstalling] = useState(false)
   useEffect(keepData, [])
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   useEffect(() => { if (params.has('anotar')) setParams({}, { replace: true }) }, [params, setParams])
   const open = dayItems(state, today).filter((i) => i.status === 'aberto').length
-  const { user } = useAuth()
+  const { user, mode } = useAuth()
   const name = state.settings.name ?? user?.name ?? ''
   const nav = NAV.filter((n) => !(state.settings.hidden as string[]).includes(n.to.slice(1)))
   const tabs = [...nav.filter((n) => FIRST.includes(n.to)), ...nav.filter((n) => !FIRST.includes(n.to))].slice(0, 3)
   const rest: readonly Item[] = [...nav.filter((n) => !tabs.includes(n)), PERFIL]
   const tab = (n: Item | undefined) => { if (!n) return <span />; return <NavLink to={n.to} end className="tab"><Icon name={n.icon} size={24} />{n.label}</NavLink> }
   const side = (n: Item) => <NavLink key={n.to} to={n.to} end={n.to === '/'} className="nav"><Icon name={n.icon} /><span>{n.label}</span>{n.to === '/hoje' && open > 0 && <span className="num" style={{ fontSize: 13 }} aria-label={`${open} em aberto`}>{open}</span>}</NavLink>
+  // só depois de sincronizar dá para saber se já existe um nome; aberta, a pergunta não some numa nova sincronização
+  if (asking === 'ainda' && mode === 'supabase' && status === 'ok') setAsking(state.settings.name === null && !askedName(user!.id) ? 'sim' : 'fim')
   return (
     <div className="shell">
       <aside className="side">
@@ -78,6 +87,7 @@ function Shell() {
         {tab(tabs[2])}
         <button type="button" className="tab" aria-haspopup="dialog" aria-current={rest.some((n) => pathname.startsWith(n.to)) ? 'page' : undefined} onClick={() => setMore(true)}><Icon name="maisareas" size={24} stroke={3.2} />Mais</button>
       </nav>
+      {asking === 'sim' && <NameDialog welcome onClose={() => { nameLater(user!.id); setAsking('fim') }} />}
       {installing && <InstallDialog onClose={() => setInstalling(false)} />}
       {more && (
         <Dialog label="Mais áreas" onClose={() => setMore(false)}>

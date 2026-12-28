@@ -110,6 +110,7 @@
 - **Provisória (28/12/2026, celular):** Android e iPhone usam o mesmo PWA, sem app de loja. O LIFE mostra como instalar em cada aparelho, uma vez no celular e sempre em Ajustes. Efeitos de passar o mouse só valem onde há mouse.
 - **Definida (28/12/2026):** publicado na Cloudflare, em https://life.tonyhento.workers.dev, usando o banco `2027-dev`, que passa a ser o de uso real, com a conta pessoal do usuário.
 - **Correção (28/12/2026):** o app instalado não abria (`ERR_FAILED`). A Cloudflare redireciona `/index.html` para `/`, e o navegador recusa página guardada a partir de redirecionamento. O service worker agora guarda uma cópia limpa e substitui sozinho a versão com defeito.
+- **Definida (pedido do usuário, 28/12/2026):** depois de entrar, se a conta ainda não tem nome no LIFE, ele pergunta como a pessoa quer ser chamada (dá para deixar para depois; pergunta de novo no próximo login). Em Ajustes, tocar no nome troca. O login continua por e-mail e senha.
 
 ## Pendências
 

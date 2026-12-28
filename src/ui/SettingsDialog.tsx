@@ -32,7 +32,7 @@ export function SettingsDialog({ accountName, onClose }: { accountName: string; 
     const typed = name.trim()
     act('Salvo', {
       t: 'settings', settings: {
-        ...s, name: typed && typed !== accountName ? typed : null, water, sleepGoal, wake, sleep, books: own ? n : s.books,
+        ...s, name: typed && (s.name || typed !== accountName) ? typed : null, water, sleepGoal, wake, sleep, books: own ? n : s.books,
         meals: [...new Set(meals.split('\n').map((m) => m.trim().slice(0, 40)).filter(Boolean))].slice(0, 10), areas: list.slice(0, 30),
       },
     }, ...(water === s.water ? [] : waterTo(state, today, state.water[today] ?? 0, water)))

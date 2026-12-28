@@ -13,6 +13,7 @@ import { formatCents } from '../raiz/financeiro/domain/money'
 import { BackupRow } from '../ui/BackupRow'
 import { InstallDialog } from '../ui/InstallDialog'
 import { Icon, Switch } from '../ui/kit'
+import { NameDialog } from '../ui/NameDialog'
 import { PasswordDialog } from '../ui/PasswordDialog'
 import { SettingsDialog } from '../ui/SettingsDialog'
 import { Header } from './Header'
@@ -28,7 +29,7 @@ export function Perfil() {
   const [theme, setTheme] = useState(savedTheme)
   const [ask, setAsk] = useState(false)
   const [error, setError] = useState('')
-  const [open, setOpen] = useState<'dados' | 'senha' | 'instalar' | null>(null)
+  const [open, setOpen] = useState<'dados' | 'nome' | 'senha' | 'instalar' | null>(null)
   const [changed, setChanged] = useState(false)
   const online = !!useMoney()
   const saving = useMoneyData(`guardar|${today}`, async ({ service }) => (await service.piggies(today)).filter((p) => !p.archived).reduce((n, p) => n + p.monthlyPlanCents, 0))
@@ -59,7 +60,7 @@ export function Perfil() {
         <section className="card">
           <h2 className="dothead">Você e as suas metas diárias</h2>
           <ul>
-            <Row label="Nome">{settings.name ?? accountName}</Row>
+            <li><button type="button" className="setrow" aria-label={`Trocar o nome: ${settings.name ?? accountName}`} onClick={() => setOpen('nome')}><span>Nome</span><b>{settings.name ?? accountName}</b></button></li>
             <From label="Ano das metas" to="/metas">{years.length ? years.join(' e ') : 'Sem metas'}</From>
             <Row label="Água por dia">{settings.water.toLocaleString('pt-BR')} ml</Row>
             <Row label="Sono por noite">{formatMinutes(settings.sleepGoal)}</Row>
@@ -94,6 +95,7 @@ export function Perfil() {
         </section>
       </div>
       {open === 'instalar' && <InstallDialog onClose={() => setOpen(null)} />}
+      {open === 'nome' && <NameDialog onClose={() => setOpen(null)} />}
       {open === 'dados' && <SettingsDialog accountName={accountName} onClose={() => setOpen(null)} />}
       {open === 'senha' && user?.email && <PasswordDialog email={user.email} onDone={() => { setOpen(null); setChanged(true) }} onClose={() => setOpen(null)} />}
     </>

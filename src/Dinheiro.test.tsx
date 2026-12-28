@@ -31,7 +31,7 @@ describe('Dinheiro com o banco de verdade', () => {
   beforeAll(async () => {
     db = await createTestDb()
     await addUser(db, A, 'ana@exemplo.com'); await addUser(db, B, 'b@exemplo.com')
-    a = new TestClient(db, A); s = new FinanceService(a.asSupabase())
+    a = new TestClient(db, A); await a.asSupabase().from('life_settings').upsert({ display_name: 'Ana' }, { onConflict: 'owner_id' }); s = new FinanceService(a.asSupabase())
     const ref = addDays(`${month}-01`, -1)
     bb = await s.createAccount({ name: 'Banco do Brasil', bank: 'BB', initialBalanceCents: 100000, referenceDate: ref })
     pic = await s.createAccount({ name: 'PicPay', bank: 'PicPay', initialBalanceCents: 0, referenceDate: ref })
@@ -56,6 +56,23 @@ describe('Dinheiro com o banco de verdade', () => {
     await u.click(d.getByRole('radio', { name: kind }))
     return d
   }
+
+  it('primeiro login pergunta o nome, guarda no banco e deixa trocar em Ajustes', async () => {
+    const b = new TestClient(db, B); const u = open('/', b)
+    const q = within(await screen.findByRole('dialog', { name: 'Como você quer ser chamado?' }))
+    expect(q.getByLabelText('Nome')).toHaveFocus()
+    await u.click(q.getByRole('button', { name: 'Salvar' })); expect(q.getByRole('alert')).toHaveTextContent('Digite um nome.')
+    await u.type(q.getByLabelText('Nome'), '  Beto   Lima '); await u.click(q.getByRole('button', { name: 'Salvar' })); expect(screen.queryByRole('dialog')).toBeNull()
+    expect(screen.getByRole('heading', { name: /, Beto$/ })).toBeInTheDocument()
+    const saved = async () => (await db.query<{ n: string }>(`select display_name n from public.life_settings where owner_id = '${B}'`)).rows[0]?.n
+    await waitFor(async () => expect(await saved()).toBe('Beto Lima'))
+    await u.click(screen.getByRole('link', { name: 'Ajustes e conta' })); await u.click(screen.getByRole('button', { name: 'Trocar o nome: Beto Lima' }))
+    const d = within(screen.getByRole('dialog', { name: 'Seu nome' })); await u.clear(d.getByLabelText('Nome')); await u.type(d.getByLabelText('Nome'), 'Beto'); await u.click(d.getByRole('button', { name: 'Salvar' }))
+    await waitFor(async () => expect(await saved()).toBe('Beto')); expect(screen.getByRole('button', { name: 'Trocar o nome: Beto' })).toBeInTheDocument()
+  })
+  it('com nome, não pergunta de novo', async () => {
+    open('/', new TestClient(db, B)); expect(await screen.findByRole('heading', { name: /, Beto$/ })).toBeInTheDocument(); await screen.findByText('Sincronizado'); expect(screen.queryByRole('dialog')).toBeNull()
+  })
 
   it('lança pela tela os sete tipos, com conferência nos que movem dinheiro', async () => {
     const u = open('/financeiro')
