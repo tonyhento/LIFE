@@ -84,7 +84,7 @@ export function Perfil() {
             <li className="setrow"><span>{user?.email ?? 'Demonstração: os dados ficam só neste navegador'}</span></li>
             <BackupRow />
             {mode === 'supabase' && user?.email && <li><button type="button" className="setrow" onClick={() => { setChanged(false); setOpen('senha') }}><span>Trocar a senha</span><Icon name="depois" size={15} stroke={2.4} /></button>
-              {changed && <p className="muted rownote" role="status">Senha trocada. Vale também no Raiz.</p>}</li>}
+              {changed && <p className="muted rownote" role="status">Senha trocada.</p>}</li>}
             <li>
               {ask && <p className="error rownote" role="alert" style={{ paddingTop: 12 }}>{pending === 1 ? 'Há 1 mudança que ainda não chegou' : `Há ${pending} mudanças que ainda não chegaram`} ao banco. Se sair agora, ela se perde. Conecte à internet antes, ou confirme.</p>}
               {error && <p className="error rownote" role="alert" style={{ paddingTop: 12 }}>{error}</p>}

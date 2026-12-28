@@ -50,7 +50,7 @@ export function Dinheiro() {
   if (!money) {
     return (
       <><Header title="Financeiro" />
-        <section className="card"><h2>O Financeiro usa os dados do Raiz</h2><p className="muted" style={{ marginTop: 6 }}>Entre com a sua conta para ver saldos e lançar. A demonstração não tem banco de dados.</p></section></>
+        <section className="card"><h2>O Financeiro precisa da sua conta</h2><p className="muted" style={{ marginTop: 6 }}>Entre com a sua conta para ver saldos e lançar. A demonstração não tem banco de dados.</p></section></>
     )
   }
   return (
@@ -84,7 +84,7 @@ export function Dinheiro() {
   )
 }
 
-/** Mês com uma seta de cada lado, como no Raiz. */
+/** Mês com uma seta de cada lado. */
 function MonthPicker({ month, onChange }: { month: string; onChange(m: string): void }) {
   return (
     <div className="monthpick" role="group" aria-label="Mês">
@@ -437,7 +437,7 @@ function Reservas({ data, open, edit }: { data: MonthData; open(l: LaunchStart):
         ))}
       </div>
       {investments.length > 0 && (
-        <section className="card"><h2>Investimentos</h2><p className="muted">Aporte, resgate e valor atual ficam no Raiz.</p>
+        <section className="card"><h2>Investimentos</h2><p className="muted">Por enquanto, só consulta: aporte, resgate e valor atual ainda não são feitos aqui.</p>
           <ul style={{ marginTop: 6 }}>{investments.map((i) => <li className="row" key={i.id}><span className="grow">{i.name}{i.institution && <small>{i.institution}</small>}</span><span className="num" style={{ fontSize: 15 }}>{formatCents(i.currentValueCents)}</span></li>)}</ul>
         </section>
       )}

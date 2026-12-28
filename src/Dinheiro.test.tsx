@@ -14,11 +14,10 @@ import { formatCents } from './raiz/financeiro/domain/money'
 import { addMonths, lastDayOfMonth } from './raiz/financeiro/domain/dates'
 import { suggestInvoiceMonth } from './raiz/financeiro/domain/card'
 import { FinanceService } from './raiz/financeiro/service'
-import { addUser, createTestDb, RAIZ, TestClient } from './test/pgSupabase'
+import { addUser, createTestDb, TestClient } from './test/pgSupabase'
 
 /**
- * Dinheiro sobre as migrações REAIS do Raiz, num Postgres em memória com RLS.
- * Roda quando a pasta do Raiz está ao lado (../2027) ou em RAIZ_MIGRATIONS.
+ * Dinheiro sobre as migrações reais, num Postgres em memória com RLS.
  */
 const A = '11111111-1111-1111-1111-111111111111'
 const B = '22222222-2222-2222-2222-222222222222'
@@ -26,7 +25,7 @@ const today = deviceToday()
 const month = today.slice(0, 7)
 const text = (s: string | null | undefined) => (s ?? '').replace(/\s/g, ' ')
 
-describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
+describe('Dinheiro com o banco de verdade', () => {
   let db: PGlite; let a: TestClient; let s: FinanceService
   let bb = ''; let pic = ''; let card = ''
   beforeAll(async () => {
@@ -161,7 +160,7 @@ describe.skipIf(!RAIZ)('Dinheiro com o banco do Raiz', () => {
     await s.deleteTransaction(id)
   })
 
-  it('Lançamentos: editar e excluir pedem o que o Raiz pede', async () => {
+  it('Lançamentos: editar e excluir pedem o que a regra pede', async () => {
     const u = open('/financeiro/lancamentos')
     await u.click(await screen.findByRole('button', { name: 'Editar Feira' }))
     const v = screen.getByLabelText('Valor'); await u.clear(v); await u.type(v, '50'); await u.click(screen.getByRole('button', { name: 'Salvar' }))

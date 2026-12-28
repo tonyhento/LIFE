@@ -1,8 +1,5 @@
 // Aplica as migrações do LIFE num Postgres em memória (PGlite), sem Docker, e
 // confere regras e isolamento entre contas. Uso: npm run db:verificar
-//
-// Por padrão usa um recorte do Raiz (scripts/base-raiz.sql). Para testar sobre as
-// migrações reais do Raiz:  RAIZ_MIGRATIONS="caminho/para/supabase/migrations" npm run db:verificar
 import { PGlite } from '@electric-sql/pglite'
 import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
@@ -23,8 +20,10 @@ async function as(role, uid, fn) {
 }
 const fails = async (sql) => { try { await db.query(sql); return null } catch (e) { return e.message } }
 const rows = async (sql) => (await db.query(sql)).rows
-const run = (dir) => readdirSync(dir).filter((f) => f.endsWith('.sql')).sort()
-  .filter((f) => dir === join(here, '..', 'supabase', 'migrations') || !f.includes('_life_'))
+const mine = join(here, '..', 'supabase', 'migrations')
+// as anteriores ao LIFE (conta, Financeiro, tarefas, estudos) vieram do Raiz, com as mesmas versões
+const files = readdirSync(mine).filter((f) => f.endsWith('.sql')).sort()
+const apply = async (list) => { for (const f of list) { await db.exec(readFileSync(join(mine, f), 'utf8')); check(`migração aplicada: ${f}`, true) } }
 
 await db.exec(`
 create role anon nologin; create role authenticated nologin;
@@ -40,23 +39,19 @@ create table storage.objects (id uuid primary key default gen_random_uuid(), buc
 alter table storage.objects enable row level security;
 create function storage.foldername(name text) returns text[] language sql immutable as $$ select (string_to_array(name, '/'))[1:cardinality(string_to_array(name, '/')) - 1] $$;
 `)
-const raiz = process.env.RAIZ_MIGRATIONS
-if (raiz) for (const f of run(raiz)) await db.exec(readFileSync(join(raiz, f), 'utf8'))
-else await db.exec(readFileSync(join(here, 'base-raiz.sql'), 'utf8'))
-check(raiz ? 'migrações reais do Raiz aplicadas' : 'recorte do Raiz aplicado', true)
+await apply(files.filter((f) => !f.includes('_life_')))
 
 await db.exec(`insert into auth.users (id, email) values ('${A}', 'a@exemplo.com'), ('${B}', 'b@exemplo.com')`)
 // tarefa criada antes do LIFE existir
-await as('authenticated', A, () => db.query(`insert into public.agenda_tasks (title, due_on) values ('Antiga do Raiz', '2027-01-04')`))
-const mine = join(here, '..', 'supabase', 'migrations')
-for (const f of run(mine)) { await db.exec(readFileSync(join(mine, f), 'utf8')); check(`migração aplicada: ${f}`, true) }
+await as('authenticated', A, () => db.query(`insert into public.agenda_tasks (title, due_on) values ('Antiga', '2027-01-04')`))
+await apply(files.filter((f) => f.includes('_life_')))
 
 const T = '33333333-3333-3333-3333-333333333333'
 const H = '44444444-4444-4444-4444-444444444444'
 await as('authenticated', A, async () => {
-  const [old] = await rows(`select focus_minutes, postponed, area from public.agenda_tasks where title = 'Antiga do Raiz'`)
-  check('tarefa antiga do Raiz continua, com padrões', old.focus_minutes === 0 && old.postponed === 0 && old.area === null)
-  check('o Raiz continua criando tarefa como antes', !(await fails(`insert into public.agenda_tasks (title, notes, due_on, due_time) values ('Do Raiz', null, '2027-01-05', '15:00')`)))
+  const [old] = await rows(`select focus_minutes, postponed, area from public.agenda_tasks where title = 'Antiga'`)
+  check('tarefa de antes do LIFE continua, com padrões', old.focus_minutes === 0 && old.postponed === 0 && old.area === null)
+  check('tarefa simples continua entrando com os padrões', !(await fails(`insert into public.agenda_tasks (title, notes, due_on, due_time) values ('Simples', null, '2027-01-05', '15:00')`)))
   const add = `insert into public.agenda_tasks (id, title, due_on, due_time, duration_minutes, area, focus_minutes, postponed) values ('${T}', 'Dentista', '2027-01-05', '15:00', 60, 'pessoal', 0, 0) on conflict (id) do nothing`
   await db.query(add); await db.query(add)
   check('reenviar a mesma tarefa não duplica', (await rows(`select 1 from public.agenda_tasks where id = '${T}'`)).length === 1)
@@ -166,7 +161,7 @@ const source = readFileSync(join(here, '..', 'src', 'data', 'backup.ts'), 'utf8'
 const owned = (await rows(`select distinct table_name t from information_schema.columns where table_schema = 'public' and column_name = 'owner_id' order by 1`)).map((r) => r.t)
 const missing = owned.filter((t) => !new RegExp(`\\b${t}: \\[`).test(source))
 check('a cópia inclui todas as tabelas com dono', missing.length === 0, missing.join(', ') || `${owned.length} tabelas`)
-if (raiz) await as('authenticated', A, async () => {
+await as('authenticated', A, async () => {
   const acc = (await rows(`insert into public.fin_accounts (name, bank, initial_balance_cents, reference_date) values ('Conta d''água; --', 'Banco', 100000, '2026-12-31') returning id`))[0].id
   const card = (await rows(`insert into public.fin_cards (name, bank, limit_cents, closing_day, due_day, account_id) values ('Cartão', 'Banco', 200000, 8, 16, '${acc}') returning id`))[0].id
   await db.query(`insert into public.fin_transactions (kind, account_id, amount_cents, occurred_on, description) values ('despesa', '${acc}', 4590, '2027-01-03', 'Mercado')`)
@@ -190,7 +185,7 @@ const after = await dump(C)
 check('restaurar em outra conta devolve os mesmos dados', same(before) === same(after), `${Object.values(before).flat().length} linhas`)
 await db.exec(sql)
 check('restaurar de novo não duplica', same(await dump(C)) === same(after))
-if (raiz) await as('authenticated', C, async () => {
+await as('authenticated', C, async () => {
   const [b] = await rows(`select saldo_bruto_cents v from public.fin_account_balances('2027-01-05')`)
   const inv = await rows(`select sum(open_cents)::int v from public.fin_invoices('2027-01-01', '2027-12-01')`)
   check('saldo e faturas batem depois de restaurar', Number(b.v) === 95410 && inv[0].v === 10000, `saldo ${b.v}, faturas ${inv[0].v}`)
@@ -200,10 +195,8 @@ await as('authenticated', C, async () => {
   await db.query(`delete from public.life_habits where id = '${H}'`)
   check('excluir hábito apaga os registros dele', (await rows('select 1 from public.life_habit_logs')).length === 0)
   check('meta e treino ligados ao hábito continuam, sem o vínculo', (await rows('select habit_id from public.life_goals union all select habit_id from public.life_workouts')).every((r) => r.habit_id === null))
-  if (raiz) {
-    const items = await rows(`select * from public.agenda_items('2027-01-04', '2027-01-06', '2027-01-05')`)
-    check('Agenda do Raiz mostra a tarefa criada no LIFE', items.some((i) => i.title === 'Dentista'))
-  }
+  const items = await rows(`select * from public.agenda_items('2027-01-04', '2027-01-06', '2027-01-05')`)
+  check('a agenda do banco mostra a tarefa', items.some((i) => i.title === 'Dentista'))
 })
 await db.exec(`delete from auth.users where id = '${C}'`)
 check('excluir a conta apaga tudo dela', (await rows(`select 1 from public.life_water`)).length === 0)

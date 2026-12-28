@@ -35,7 +35,7 @@ export function BackupRow() {
   return (
     <li>
       <button type="button" className="setrow" disabled={busy} onClick={() => void run()}><span>{busy ? 'Gerando a cópia…' : 'Baixar uma cópia dos meus dados'}</span><Icon name="baixar" size={17} stroke={2.2} /></button>
-      <p className="muted rownote">{client ? 'LIFE e Raiz, com o Financeiro. Não inclui os documentos de Arquivos.' : 'Baixa os dados desta demonstração.'}</p>
+      <p className="muted rownote">{client ? 'Tudo o que é seu, inclusive o que ficou do Raiz. Só não leva os documentos enviados.' : 'Baixa os dados desta demonstração.'}</p>
       {pending > 0 && client && <p className="muted rownote">{pending === 1 ? 'Há 1 mudança' : `Há ${pending} mudanças`} que ainda não chegou ao banco e não entra na cópia.</p>}
       {message && <p className={`${message.ok ? 'muted' : 'error'} rownote`} role={message.ok ? 'status' : 'alert'}>{message.text}</p>}
     </li>

@@ -15,7 +15,7 @@ export function SyncButton({ busy }: { busy?: string }) {
 export function SchemaNotice() {
   const { status } = useLife()
   return status === 'esquema' && (
-    <div className="notice" role="alert"><p>O banco ainda não tem todas as tabelas do LIFE. Aplique as migrações pendentes pela pasta do Raiz (passo a passo em docs/BANCOS.md). O que você anotar fica guardado aqui e sobe depois.</p></div>
+    <div className="notice" role="alert"><p>O banco ainda não tem todas as tabelas do LIFE. Aplique as migrações pendentes (passo a passo em docs/BANCOS.md). O que você anotar fica guardado aqui e sobe depois.</p></div>
   )
 }
 export function Header({ title, sub }: { title: string; sub?: ReactNode }) {

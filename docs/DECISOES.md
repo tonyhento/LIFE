@@ -105,6 +105,8 @@
 - **Definida (pedido do usuário):** Perfil virou Ajustes, no formato da imagem que ele enviou: Partes do painel, Você e as suas metas diárias, Aparência, Conta e dados. Desligar uma parte só a tira do menu e do Início (`life_settings.hidden`); o endereço continua abrindo.
 - **Provisória:** ano das metas, treinos por semana, livros e guardar por mês não são digitados ali: vêm de Metas, dos dias dos treinos, da meta de livros e do plano mensal das reservas. O nome (`life_settings.display_name`) vale só no LIFE; o do Raiz não muda.
 - **Provisória:** trocar a senha pede a atual e vale também no Raiz (mesma conta).
+- **Definida (pedido do usuário, 28/12/2026):** o LIFE é o projeto principal. O Raiz fica arquivado: arquivos guardados, sem andamento. Nada foi apagado do banco: Estudos e Arquivos continuam lá e entram na cópia de segurança.
+- **Técnica:** as 14 migrações do Raiz vieram para `supabase/migrations`, com as mesmas versões, e o LIFE passou a guardar o histórico do banco. Os testes não dependem mais da pasta `2027`. `src/raiz` manteve o nome, mas agora é código do LIFE e pode ser editado.
 
 ## Pendências
 

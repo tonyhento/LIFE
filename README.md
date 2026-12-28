@@ -3,7 +3,7 @@
 Seu dia, seus hábitos e suas metas num lugar só, no computador e no celular.
 Site em formato de aplicativo (PWA): instala na tela inicial e funciona sem internet.
 
-O LIFE usa **o mesmo banco e a mesma conta do Raiz**. A tarefa criada aqui aparece na Agenda do Raiz, e vice-versa.
+É o projeto principal. O **Raiz** (pasta `2027`), que veio antes, está arquivado desde 28/12/2026: o LIFE herdou dele a conta, o banco, as tarefas e o Financeiro, e não depende mais da pasta dele.
 
 React 19 · TypeScript · Vite 8 · Supabase
 
@@ -14,13 +14,13 @@ React 19 · TypeScript · Vite 8 · Supabase
 - **Foco:** toque no nome de uma tarefa da área Estudo (treino abre os exercícios do dia; as outras, a edição). 15, 25, 50 minutos ou o tempo que você digitar.
 - **Hábitos e rotinas:** o que você repete. Grade dos últimos 7 dias e o círculo de hoje. Rotina ocupa o dia, mas não conta nos círculos.
 - **Metas:** o que você quer alcançar. Um círculo geral e uma barra por meta; tocar na meta abre o andamento. Pode ser em número, em porcentagem, ou se atualizar sozinha: corridas, treinos, água, sono, um hábito, livros lidos ou dinheiro guardado. "Correr 5 km" já se preenche pelo nome.
-- **Financeiro:** os mesmos dados do Financeiro do Raiz, com Resumo, Lançamentos, Contas, Reservas e Projeção. Lança despesa, receita, transferência, compra no crédito, pagamento de fatura, guardar e resgatar. Precisa de internet. Contas, cartões, reservas e contas fixas são cadastrados aqui ou no Raiz. O que ainda não foi pago fica em Falta confirmar e só conta depois do "Já paguei".
+- **Financeiro:** Resumo, Lançamentos, Contas, Reservas e Projeção. Lança despesa, receita, transferência, compra no crédito, pagamento de fatura, guardar e resgatar. Precisa de internet. Contas, cartões, reservas e contas fixas são cadastrados aqui. Investimentos, por enquanto, só para consulta. O que ainda não foi pago fica em Falta confirmar e só conta depois do "Já paguei".
 - **Saúde:** água, sono (quando dormiu e quando acordou), treinos montados, corridas (distância e tempo) e refeições do dia. Uma tarefa de Saúde pode ser água, treino, corrida ou sono, e concluí-la já faz o registro. Na anotação rápida: `corrida 2km 20min`.
 - **Áreas:** além das de fábrica, você cria as suas em *+ Nova área* (lista em Ajustes).
 - **Leituras:** página atual, livros concluídos na meta e lista do que quer ler. O número vem da meta de livros lidos que está valendo ou, se não há, da próxima; sem meta, de Ajustes.
 - **Notas:** a nota ocupa a tela; as outras ficam no nome dela, com busca. `/` abre os comandos (títulos, listas, tarefas, código com cores, citação, destaque, divisor), e `#`, `-`, `1.`, `[]`, `>`, `!`, ` ``` ` e `---` valem como atalho. `>>` cria um recolhível (setinha que esconde o conteúdo na mesma página), com texto ou título, um dentro do outro; Tab e Shift+Tab mudam o nível. Qualquer nota pode ter outras dentro, como uma pasta, em quantos níveis quiser. Salva sozinha, em Markdown. Excluir fica na lixeira, na nota e na lista.
 - **Botão + do celular:** muda conforme a página (no Financeiro, lança e troca de seção). Em *Anotação rápida*: `dentista amanhã 15h`, `água 500`, `li 12`, `dormi 7h30`, `mercado 45,90`. Mostra o resultado antes de salvar; dinheiro abre o formulário para conferir.
-- **Cópia de segurança:** em Ajustes, baixa num arquivo tudo o que é seu no LIFE e no Raiz.
+- **Cópia de segurança:** em Ajustes, baixa num arquivo tudo o que é seu, inclusive o que ficou guardado do Raiz.
 - **Sem internet:** tudo continua funcionando, menos Financeiro. O que mudar sobe sozinho quando a conexão volta.
 
 ## Rodar no computador
@@ -36,7 +36,7 @@ Sem `.env.local`, aparece **Abrir demonstração local**: dá para usar tudo, co
 
 ### Ligar no banco
 
-São dois bancos, cada um com LIFE e Raiz dentro:
+São dois bancos:
 
 | Banco | Para quê | Arquivo |
 |---|---|---|
@@ -60,8 +60,8 @@ Para ver no celular antes disso, sem instalar: `npm run dev -- --host` e abra o 
 | Comando | O que faz |
 |---|---|
 | `npm run dev` | Servidor de desenvolvimento |
-| `npm test` | Testes das regras, das telas, do uso sem internet e do acesso ao banco. Os do Financeiro usam as migrações do Raiz e rodam quando a pasta `2027` está ao lado desta |
-| `npm run db:verificar` | Aplica a migração num Postgres em memória e confere o isolamento entre contas |
+| `npm test` | Testes das regras, das telas, do uso sem internet e do acesso ao banco. |
+| `npm run db:verificar` | Aplica todas as migrações num Postgres em memória e confere o isolamento entre contas |
 | `npm run build` | Gera `dist/`, com o service worker |
 | `node scripts/restaurar-copia.mjs` | Transforma a cópia baixada em SQL para recolocar os dados (docs/BANCOS.md) |
 | `npm run check` | Tudo acima, mais o lint |
@@ -82,11 +82,11 @@ src/
     remote.ts        leitura e gravação no Supabase
     LifeProvider.tsx liga tudo às telas
   pages/             uma por área do menu, mais Ajustes (Perfil.tsx) e login
-  raiz/              cópia do Financeiro do Raiz (não editar aqui)
+  raiz/              regras e serviço do Financeiro, herdados do Raiz
   ui/                círculos, linhas, janelas e formulários
-  auth/              conta (a mesma do Raiz)
+  auth/              conta
 sw-plugin.ts         gera o service worker no build
-supabase/migrations  migração do LIFE
+supabase/migrations  todas as migrações do banco, inclusive as herdadas do Raiz
 docs/BANCOS.md       bancos de testes e de produção, passo a passo
 docs/DECISOES.md     decisões e pendências
 ```

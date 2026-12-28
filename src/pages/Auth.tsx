@@ -33,7 +33,7 @@ export function Entrar() {
     <Page title="Entrar">
       {auth.configError && <p className="error" role="alert">{auth.configError}</p>}
       {auth.mode !== 'supabase' && !auth.configError && (
-        <div className="notice"><p>Supabase não configurado. Copie os valores do <code>.env.local</code> do Raiz (veja o README).</p>
+        <div className="notice"><p>Supabase não configurado. Preencha o <code>.env.development.local</code> (veja o README).</p>
           {auth.mode === 'demo' && <button type="button" className="btn pri" onClick={auth.enterDemo}>Abrir demonstração local</button>}</div>
       )}
       <form noValidate onSubmit={(e: FormEvent) => { e.preventDefault(); void run(!email.trim() || !password ? 'Informe e-mail e senha.' : null, () => auth.signIn(email, password), () => {}) }}>
@@ -44,7 +44,7 @@ export function Entrar() {
           <button className="btn pri">{busy ? 'Entrando…' : 'Entrar'}</button>
         </fieldset>
       </form>
-      <p className="muted"><Link to="/recuperar-senha">Esqueci minha senha</Link>. Use a mesma conta do Raiz.</p>
+      <p className="muted"><Link to="/recuperar-senha">Esqueci minha senha</Link></p>
     </Page>
   )
 }

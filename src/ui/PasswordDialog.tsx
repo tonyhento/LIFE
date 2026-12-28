@@ -28,7 +28,6 @@ export function PasswordDialog({ email, onDone, onClose }: { email: string; onDo
     <Dialog label="Trocar a senha" onClose={onClose}>
       <form className="sheet" onSubmit={(e) => void save(e)}>
         <div className="cardhead"><h2>Trocar a senha</h2><button type="button" className="btn quiet" onClick={onClose}>Cancelar</button></div>
-        <p className="muted">A conta é a mesma do Raiz, então a senha nova vale nos dois.</p>
         <input type="email" name="email" autoComplete="username" value={email} readOnly hidden />
         <label className="field">Senha atual<input className="input" type="password" autoComplete="current-password" value={now} onChange={(e) => setNow(e.target.value)} /></label>
         <label className="field">Senha nova<input className="input" type="password" autoComplete="new-password" value={next} onChange={(e) => setNext(e.target.value)} /></label>

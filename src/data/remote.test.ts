@@ -1,14 +1,14 @@
 // @vitest-environment node
 /// <reference types="node" />
-import { PGlite } from '@electric-sql/pglite'
+import type { PGlite } from '@electric-sql/pglite'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { readdirSync, readFileSync } from 'node:fs'
 import { beforeAll, expect, it } from 'vitest'
 import { exportAccount } from './backup'
 import { apply } from './changes'
 import { newBook, newGoal, newHabit, newRun, newTask, newWorkout } from './make'
 import { SupabaseRemote } from './remote'
 import { DEFAULT_SETTINGS, EMPTY, type Change } from './types'
+import { createTestDb } from '../test/pgSupabase'
 
 /**
  * Roda o SupabaseRemote contra a migração real, com RLS e permissões, num Postgres
@@ -61,16 +61,8 @@ function client(uid: string): SupabaseClient {
 }
 
 beforeAll(async () => {
-  db = new PGlite()
-  await db.exec(`create role anon nologin; create role authenticated nologin; create schema auth;
-    grant usage on schema public, auth to anon, authenticated;
-    alter default privileges in schema public grant all on tables to anon, authenticated;
-    create table auth.users (id uuid primary key); create table public.profiles (id uuid primary key, display_name text);
-    create function auth.uid() returns uuid language sql stable as $$ select nullif(current_setting('request.jwt.claim.sub', true), '')::uuid $$;
-    grant execute on function auth.uid() to anon, authenticated;`)
-  await db.exec(readFileSync('scripts/base-raiz.sql', 'utf8'))
-  for (const f of readdirSync('supabase/migrations').sort()) await db.exec(readFileSync(`supabase/migrations/${f}`, 'utf8'))
-  await db.exec(`insert into auth.users values ('${A}'), ('${B}')`)
+  db = await createTestDb()
+  await db.exec(`insert into auth.users (id) values ('${A}'), ('${B}')`)
 }, 60_000)
 
 it('tudo que a tela muda chega ao banco igual, e a outra conta não vê nada', async () => {
@@ -142,14 +134,15 @@ it('valor fora da regra é recusado, não fica tentando para sempre', async () =
 })
 
 it('a cópia traz só os dados da conta e avisa o que o banco não tem', async () => {
-  await db.exec(`insert into public.profiles values ('${A}', 'Ana')`)
   const a = client(A)
   await new SupabaseRemote(a).push({ t: 'water', day: '2027-01-09', ml: 500 })
   const copy = await exportAccount(a, 'ana@exemplo.com')
   expect(copy.tabelas.life_water).toContainEqual(expect.objectContaining({ day: '2027-01-09', ml: 500 }))
-  expect(copy.ausentes).toContain('fin_accounts')
-  expect(copy.tabelas).not.toHaveProperty('fin_accounts')
+  expect(copy.ausentes).toEqual([]); expect(copy.tabelas.fin_accounts).toEqual([])
   expect((await exportAccount(client(B), 'b@exemplo.com')).tabelas.life_water).toEqual([])
+  await db.exec('reset role; alter table public.life_runs rename to life_runs_x')
+  const partial = await exportAccount(a, 'ana@exemplo.com'); expect(partial.ausentes).toEqual(['life_runs']); expect(partial.tabelas).not.toHaveProperty('life_runs')
+  await db.exec('reset role; alter table public.life_runs_x rename to life_runs')
 })
 
 // Último: renomeia a tabela, como num banco que ainda não recebeu a migração.

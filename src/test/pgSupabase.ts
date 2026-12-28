@@ -13,7 +13,7 @@
  */
 import { PGlite, types } from '@electric-sql/pglite'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 export const STUBS = `
@@ -40,9 +40,6 @@ grant execute on function storage.foldername(text) to anon, authenticated;
 `
 
 /** Postgres em memória com as migrações aplicadas. Datas voltam como texto, como no supabase-js. */
-/** Migrações do Raiz: RAIZ_MIGRATIONS ou a pasta 2027 ao lado do LIFE. */
-export const RAIZ = [process.env.RAIZ_MIGRATIONS, join(process.cwd(), '..', '2027', 'supabase', 'migrations')].find((d) => d && existsSync(d))
-
 export async function createTestDb(): Promise<PGlite> {
   const db = new PGlite({
     parsers: {
@@ -56,7 +53,7 @@ export async function createTestDb(): Promise<PGlite> {
   await db.exec(STUBS)
   // os testes rodam a partir da pasta do projeto
   const own = join(process.cwd(), 'supabase', 'migrations')
-  const files = [RAIZ!, own].flatMap((dir) => readdirSync(dir).filter((f) => f.endsWith('.sql') && (dir === own || !f.includes('_life_'))).sort().map((f) => join(dir, f)))
+  const files = readdirSync(own).filter((f) => f.endsWith('.sql')).sort().map((f) => join(own, f))
   for (const f of files) await db.exec(readFileSync(f, 'utf8'))
   return db
 }

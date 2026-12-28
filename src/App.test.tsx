@@ -232,7 +232,7 @@ it('notas no celular: lista, nota, barra de formatar e volta', async () => {
   await u.click(screen.getAllByRole('link', { name: 'Notas' }).at(-1)!); expect(screen.getByRole('link', { name: /Feira.*ovos/ })).toBeInTheDocument()
   await u.click(screen.getByRole('button', { name: 'Excluir Feira' })); await u.click(screen.getByRole('button', { name: 'Confirmar: Excluir Feira' })); expect(screen.getByText('Nenhuma nota ainda.')).toBeInTheDocument()
 })
-it('Financeiro na demonstração explica que precisa da conta', () => { open('/financeiro'); expect(screen.getByRole('heading', { name: 'O Financeiro usa os dados do Raiz' })).toBeInTheDocument() })
+it('Financeiro na demonstração explica que precisa da conta', () => { open('/financeiro'); expect(screen.getByRole('heading', { name: 'O Financeiro precisa da sua conta' })).toBeInTheDocument() })
 
 it('correr 5 km: a meta se preenche pelo nome e anda quando a corrida é anotada', async () => {
   const u = open('/metas')
