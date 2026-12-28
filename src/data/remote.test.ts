@@ -100,7 +100,7 @@ it('tudo que a tela muda chega ao banco igual, e a outra conta não vê nada', a
     { t: 'add', list: 'books', item: book }, { t: 'set', list: 'books', id: book.id, patch: { page: 200, status: 'lido', finishedOn: day } },
     { t: 'add', list: 'notes', item: note }, { t: 'set', list: 'notes', id: note.id, patch: { title: 'Ideias', body: 'linha 1\nlinha 2', updatedAt: 'x' } }, { t: 'set', list: 'notes', id: note.id, patch: { updatedAt: 'y' } }, { t: 'add', list: 'notes', item: inner }, { t: 'add', list: 'notes', item: inner },
     { t: 'water', day, ml: 250 }, { t: 'water', day, ml: 750 },
-    { t: 'settings', settings: { ...DEFAULT_SETTINGS, wake: '06:00', sleep: '22:30', water: 2500 } }, { t: 'settings', settings: { wake: '06:15', sleep: '22:30', water: 2500, sleepGoal: 450, meals: ['Almoço', 'Jantar'], books: 6, areas: ['Família', 'Igreja'] } },
+    { t: 'settings', settings: { ...DEFAULT_SETTINGS, wake: '06:00', sleep: '22:30', water: 2500 } }, { t: 'settings', settings: { wake: '06:15', sleep: '22:30', water: 2500, sleepGoal: 450, meals: ['Almoço', 'Jantar'], books: 6, areas: ['Família', 'Igreja'], name: 'Hentony', hidden: ['notas'] } },
   ]
   let local = await a.pull(day)
   for (const c of changes) { await a.push(c); local = apply(local, c) }

@@ -68,7 +68,7 @@ export function HabitDialog({ habit, onClose }: { habit: Habit | null; onClose()
         {area === HEALTH_AREA && <>
           <Pills<Mark> label="Ao marcar" options={[{ value: 'so', label: 'Só marcar' }, { value: 'treino', label: 'Treino da academia' }, { value: 'corrida', label: 'Anotar km e tempo' }, { value: 'agua', label: 'Meta de água' }]} value={mark} onChange={(v) => { setArea(HEALTH_AREA); setMark(v) }} />
           {mark === 'treino' && <p className="muted">Ligado aos exercícios: marcar em Hábitos, no Início, em Hoje ou em Saúde marca em todos.</p>}
-          {mark === 'agua' && <p className="muted">Ligado aos copos: marca sozinho quando você chega em {state.settings.water.toLocaleString('pt-BR')} ml. Marcar aqui completa a água do dia. A meta fica em Perfil.</p>}
+          {mark === 'agua' && <p className="muted">Ligado aos copos: marca sozinho quando você chega em {state.settings.water.toLocaleString('pt-BR')} ml. Marcar aqui completa a água do dia. A meta fica em Ajustes.</p>}
         </>}
         {area === 'leitura' && kind === 'habito' && <p className="muted">{!pages ? 'Coloque a quantidade no nome (ex.: Ler 20 páginas) para o livro avançar sozinho ao marcar.'
           : books.length > 1 ? `Ao marcar, você escolhe qual livro leu e ele avança ${pages} páginas em Leituras.`

@@ -36,7 +36,7 @@ export function Saude() {
         <Training open={setWorkout} />
         <section className="card">
           <div className="cardhead"><h2 className="dothead">Refeições de hoje</h2>{settings.meals.length > 0 && <span className="muted">{mealsDone(state, today)} de {settings.meals.length}</span>}</div>
-          {settings.meals.length === 0 ? <p className="muted" style={{ marginTop: 6 }}>Escolha suas refeições em Perfil.</p>
+          {settings.meals.length === 0 ? <p className="muted" style={{ marginTop: 6 }}>Escolha suas refeições em Ajustes.</p>
             : <ul style={{ marginTop: 6 }}>{settings.meals.map((m) => {
               const on = log.meals.includes(m)
               return <li className="row" data-s={on ? 'feito' : undefined} key={m}><Check on={on} label={m} onToggle={() => act(null, { t: 'day', day: today, patch: { meals: on ? log.meals.filter((x) => x !== m) : [...log.meals, m] } })} /><span className="grow"><span>{m}</span></span></li>

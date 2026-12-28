@@ -15,7 +15,7 @@ const PATHS = {
   desfazer: 'M8 5L4 9l4 4M4 9h9a6 6 0 0 1 0 12h-3',
   pasta: 'M3 6h6l2 3h10v10H3z',
   lixo: 'M5 7h14M10 7V4h4v3M7 7l1 13h8l1-13',
-  editar: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', antes: 'M15 5l-7 7 7 7', depois: 'M9 5l7 7-7 7', baixo: 'M5 9l7 7 7-7', fechar: 'M6 6l12 12M18 6L6 18', calendario: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
+  editar: 'M4 20h4L19 9l-4-4L4 16zM13 7l4 4', antes: 'M15 5l-7 7 7 7', depois: 'M9 5l7 7-7 7', baixo: 'M5 9l7 7 7-7', baixar: 'M12 4v14M6 12l6 6 6-6', fechar: 'M6 6l12 12M18 6L6 18', calendario: 'M4 6h16v14H4zM4 10h16M8 3v5M16 3v5',
 }
 export function Icon({ name, size = 20, stroke = 1.8 }: { name: keyof typeof PATHS; size?: number; stroke?: number }) {
   return (
@@ -56,6 +56,11 @@ export function Check({ on, label, onToggle }: { on: boolean; label: string; onT
       <i><Icon name="ok" size={15} stroke={4} /></i>
     </button>
   )
+}
+
+/** Linha inteira que liga e desliga. */
+export function Switch({ label, on, onChange }: { label: string; on: boolean; onChange(on: boolean): void }) {
+  return <button type="button" role="switch" aria-checked={on} className="setrow" onClick={() => onChange(!on)}><span>{label}</span><i className="switch" aria-hidden="true" /></button>
 }
 
 /** Janela com foco preso e Esc, pelo <dialog> do navegador. */

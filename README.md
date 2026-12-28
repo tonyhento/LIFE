@@ -16,11 +16,11 @@ React 19 · TypeScript · Vite 8 · Supabase
 - **Metas:** o que você quer alcançar. Um círculo geral e uma barra por meta; tocar na meta abre o andamento. Pode ser em número, em porcentagem, ou se atualizar sozinha: corridas, treinos, água, sono, um hábito, livros lidos ou dinheiro guardado. "Correr 5 km" já se preenche pelo nome.
 - **Financeiro:** os mesmos dados do Financeiro do Raiz, com Resumo, Lançamentos, Contas, Reservas e Projeção. Lança despesa, receita, transferência, compra no crédito, pagamento de fatura, guardar e resgatar. Precisa de internet. Contas, cartões, reservas e contas fixas são cadastrados aqui ou no Raiz. O que ainda não foi pago fica em Falta confirmar e só conta depois do "Já paguei".
 - **Saúde:** água, sono (quando dormiu e quando acordou), treinos montados, corridas (distância e tempo) e refeições do dia. Uma tarefa de Saúde pode ser água, treino, corrida ou sono, e concluí-la já faz o registro. Na anotação rápida: `corrida 2km 20min`.
-- **Áreas:** além das de fábrica, você cria as suas em *+ Nova área* (lista em Perfil).
-- **Leituras:** página atual, livros concluídos na meta e lista do que quer ler. O número vem da meta de livros lidos que está valendo ou, se não há, da próxima; sem meta, do Perfil.
+- **Áreas:** além das de fábrica, você cria as suas em *+ Nova área* (lista em Ajustes).
+- **Leituras:** página atual, livros concluídos na meta e lista do que quer ler. O número vem da meta de livros lidos que está valendo ou, se não há, da próxima; sem meta, de Ajustes.
 - **Notas:** a nota ocupa a tela; as outras ficam no nome dela, com busca. `/` abre os comandos (títulos, listas, tarefas, código com cores, citação, destaque, divisor), e `#`, `-`, `1.`, `[]`, `>`, `!`, ` ``` ` e `---` valem como atalho. `>>` cria um recolhível (setinha que esconde o conteúdo na mesma página), com texto ou título, um dentro do outro; Tab e Shift+Tab mudam o nível. Qualquer nota pode ter outras dentro, como uma pasta, em quantos níveis quiser. Salva sozinha, em Markdown. Excluir fica na lixeira, na nota e na lista.
 - **Botão + do celular:** muda conforme a página (no Financeiro, lança e troca de seção). Em *Anotação rápida*: `dentista amanhã 15h`, `água 500`, `li 12`, `dormi 7h30`, `mercado 45,90`. Mostra o resultado antes de salvar; dinheiro abre o formulário para conferir.
-- **Cópia de segurança:** em Perfil, baixa num arquivo tudo o que é seu no LIFE e no Raiz.
+- **Cópia de segurança:** em Ajustes, baixa num arquivo tudo o que é seu no LIFE e no Raiz.
 - **Sem internet:** tudo continua funcionando, menos Financeiro. O que mudar sobe sozinho quando a conexão volta.
 
 ## Rodar no computador
@@ -49,7 +49,7 @@ O passo a passo está em [docs/BANCOS.md](docs/BANCOS.md). Com o banco de testes
 
 O navegador só instala um PWA por um endereço **https**. O destino da publicação ainda não foi decidido. Depois de publicar:
 
-- **Android (Chrome):** Perfil > *Instalar o LIFE*, ou menu ⋮ > *Adicionar à tela inicial*.
+- **Android (Chrome):** Ajustes > *Instalar o LIFE*, ou menu ⋮ > *Adicionar à tela inicial*.
 - Inclua o endereço publicado nas *Redirect URLs* do Supabase.
 - O servidor precisa devolver `index.html` para qualquer rota e não pode guardar `sw.js` em cache.
 
@@ -81,7 +81,7 @@ src/
     store.ts         cópia no aparelho, fila sem internet e sincronização
     remote.ts        leitura e gravação no Supabase
     LifeProvider.tsx liga tudo às telas
-  pages/             uma por área do menu, mais Perfil e login
+  pages/             uma por área do menu, mais Ajustes (Perfil.tsx) e login
   raiz/              cópia do Financeiro do Raiz (não editar aqui)
   ui/                círculos, linhas, janelas e formulários
   auth/              conta (a mesma do Raiz)

@@ -1,88 +1,101 @@
-import { useState } from 'react'
+import { useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 import { useAuth } from '../auth/context'
-import { waterTo } from '../data/actions'
 import { bookPlan } from '../data/areas'
 import { useLife } from '../data/LifeProvider'
-import { findArea, type Settings } from '../data/types'
+import { useMoney, useMoneyData } from '../data/MoneyProvider'
+import { PARTS, type Part } from '../data/types'
+import { useGoals } from '../data/useGoals'
 import { formatMinutes } from '../lib/dates'
 import { install, isInstalled, usePwa } from '../lib/pwa'
 import { applyTheme, savedTheme } from '../lib/theme'
-import { BackupCard } from '../ui/BackupCard'
-import { Pills } from '../ui/kit'
+import { formatCents } from '../raiz/financeiro/domain/money'
+import { BackupRow } from '../ui/BackupRow'
+import { Icon, Switch } from '../ui/kit'
+import { PasswordDialog } from '../ui/PasswordDialog'
+import { SettingsDialog } from '../ui/SettingsDialog'
 import { Header } from './Header'
+
+const Row = ({ label, children }: { label: string; children: ReactNode }) => <li className="setrow"><span>{label}</span><b>{children}</b></li>
+/** Valor que nasce em outra tela: tocar leva até ela. */
+const From = ({ label, to, children }: { label: string; to: string; children: ReactNode }) => <li><Link className="setrow" to={to}><span>{label}</span><b>{children}</b></Link></li>
 
 export function Perfil() {
   const { user, mode, signOut } = useAuth()
   const { state, today, act, pending, wipe } = useLife()
   const { canInstall } = usePwa()
+  const { settings } = state
   const [theme, setTheme] = useState(savedTheme)
   const [ask, setAsk] = useState(false)
   const [error, setError] = useState('')
-  const set = (p: Partial<Settings>) => act('Salvo', { t: 'settings', settings: { ...state.settings, ...p } })
+  const [open, setOpen] = useState<'dados' | 'senha' | null>(null)
+  const [changed, setChanged] = useState(false)
+  const online = !!useMoney()
+  const saving = useMoneyData(`guardar|${today}`, async ({ service }) => (await service.piggies(today)).filter((p) => !p.archived).reduce((n, p) => n + p.monthlyPlanCents, 0))
+  const goals = useGoals()
+  const years = [...new Set(goals.map((v) => v.goal.dueOn.slice(0, 4)))].sort()
+  const plan = bookPlan(state, today)
+  const training = new Set(state.workouts.filter((w) => !w.archived).flatMap((w) => w.days)).size
+  const accountName = user?.name ?? ''
 
+  function toggle(part: Part, on: boolean) {
+    const hidden = on ? settings.hidden.filter((p) => p !== part) : [...settings.hidden, part]
+    act(on ? 'De volta ao painel' : 'Escondido. Nada foi apagado', { t: 'settings', settings: { ...settings, hidden } })
+  }
   async function leave() {
     if (pending > 0 && !ask) return setAsk(true)
     const r = await signOut()
     if (r.ok) { if (mode === 'supabase') wipe() } else setError(r.error)
   }
-  const [meals, setMeals] = useState(state.settings.meals.join('\n'))
-  const plan = bookPlan(state, today)
-  const [books, setBooks] = useState(String(state.settings.books))
-  function saveMeals() {
-    const list = [...new Set(meals.split('\n').map((m) => m.trim().slice(0, 40)).filter(Boolean))].slice(0, 10)
-    setMeals(list.join('\n'))
-    if (list.join() !== state.settings.meals.join()) set({ meals: list })
-  }
-  const [areas, setAreas] = useState(state.settings.areas.join('\n'))
-  function saveAreas() {
-    const list: string[] = []
-    for (const line of areas.split('\n')) { const n = line.trim().replace(/\s+/g, ' ').slice(0, 24); if (n && !findArea(n, list)) list.push(n) }
-    const next = list.slice(0, 30)
-    setAreas(next.join('\n'))
-    if (next.join('\n') !== state.settings.areas.join('\n')) set({ areas: next })
-  }
-  function saveBooks() {
-    const n = Math.round(Number(books))
-    if (n >= 1 && n <= 365) { if (n !== state.settings.books) set({ books: n }) } else setBooks(String(state.settings.books))
-  }
   return (
     <>
-      <Header title="Perfil" sub={user?.email ?? 'Demonstração local'} />
-      <div className="cols">
-        <section className="card stack">
-          <h2>Seu dia</h2>
-          <div className="two">
-            <label className="field">Acordar<input className="input" type="time" value={state.settings.wake} onChange={(e) => { if (e.target.value) set({ wake: e.target.value }) }} /></label>
-            <label className="field">Dormir<input className="input" type="time" value={state.settings.sleep} onChange={(e) => { if (e.target.value) set({ sleep: e.target.value }) }} /></label>
-          </div>
-          <Pills label="Meta de água por dia" options={[1500, 2000, 2500, 3000].map((n) => ({ value: n, label: `${(n / 1000).toLocaleString('pt-BR')} L` }))} value={state.settings.water} onChange={(water) => act('Salvo', { t: 'settings', settings: { ...state.settings, water } }, ...waterTo(state, today, state.water[today] ?? 0, water))} />
-          <Pills label="Meta de sono por noite" options={[360, 420, 450, 480, 540].map((n) => ({ value: n, label: formatMinutes(n) }))} value={state.settings.sleepGoal} onChange={(sleepGoal) => set({ sleepGoal })} />
-          {plan.goal ? <p className="muted">Livros: {plan.target} {plan.when}, pela meta <Link to="/metas">{plan.goal.title}</Link>.</p> : <label className="field">Livros por ano<input className="input" type="number" inputMode="numeric" min={1} max={365} value={books} onChange={(e) => setBooks(e.target.value)} onBlur={saveBooks} /></label>}
-          <label className="field">Refeições do dia, uma por linha<textarea className="input" rows={4} value={meals} onChange={(e) => setMeals(e.target.value)} onBlur={saveMeals} /></label>
-          <label className="field">Suas áreas, uma por linha<textarea className="input" rows={3} value={areas} onChange={(e) => setAreas(e.target.value)} onBlur={saveAreas} placeholder={'Igreja\nFamília'} /></label>
-          <p className="muted" style={{ marginTop: -12 }}>Aparecem junto de Trabalho, Estudo, Saúde e das outras. Tirar da lista não muda o que já usa a área.</p>
+      <Header title="Ajustes" sub="Deixe o LIFE do seu jeito" />
+      <div className="half even settings">
+        <section className="card">
+          <h2 className="dothead">Partes do painel</h2>
+          <ul>{PARTS.map((p) => <li key={p.id}><Switch label={p.label} on={!settings.hidden.includes(p.id)} onChange={(on) => toggle(p.id, on)} /></li>)}</ul>
+          <p className="muted rownote">Desligar só esconde. Nada é apagado.</p>
         </section>
-        <div className="stack">
-          <section className="card stack">
-            <Pills label="Tema" options={[{ value: 'escuro', label: 'Escuro' }, { value: 'claro', label: 'Claro' }] as const} value={theme} onChange={(t) => { applyTheme(t); setTheme(t) }} />
-          </section>
-          <section className="card">
-            <h2>Aplicativo</h2>
-            {isInstalled() ? <p className="muted" style={{ marginTop: 6 }}>Instalado neste aparelho.</p>
-              : canInstall ? <button type="button" className="btn pri" style={{ marginTop: 12 }} onClick={() => void install()}>Instalar o LIFE</button>
-                : <p className="muted" style={{ marginTop: 6 }}>Para instalar no celular, abra pelo endereço https no Chrome e escolha “Adicionar à tela inicial” no menu.</p>}
-          </section>
-          <BackupCard />
-          <section className="card">
-            <h2>Conta</h2>
-            <p className="muted" style={{ margin: '6px 0 12px' }}>{mode === 'demo' ? 'Os dados da demonstração ficam só neste navegador.' : 'A mesma conta do Raiz. Sair apaga os dados deste aparelho; eles continuam no banco.'}</p>
-            {ask && <p className="error" role="alert" style={{ marginBottom: 12 }}>{pending === 1 ? 'Há 1 mudança que ainda não chegou' : `Há ${pending} mudanças que ainda não chegaram`} ao banco. Se sair agora, ela se perde. Conecte à internet antes, ou confirme.</p>}
-            {error && <p className="error" role="alert" style={{ marginBottom: 12 }}>{error}</p>}
-            <button type="button" className="btn danger" onClick={() => void leave()}>{ask ? 'Sair e perder' : 'Sair'}</button>
-          </section>
-        </div>
+        <section className="card">
+          <h2 className="dothead">Você e as suas metas diárias</h2>
+          <ul>
+            <Row label="Nome">{settings.name ?? accountName}</Row>
+            <From label="Ano das metas" to="/metas">{years.length ? years.join(' e ') : 'Sem metas'}</From>
+            <Row label="Água por dia">{settings.water.toLocaleString('pt-BR')} ml</Row>
+            <Row label="Sono por noite">{formatMinutes(settings.sleepGoal)}</Row>
+            <From label="Treinos por semana" to="/saude">{training || 'Nenhum'}</From>
+            {plan.goal ? <From label={`Livros ${plan.when}`} to="/metas">{plan.target}</From> : <Row label="Livros no ano">{plan.target}</Row>}
+            {online && <From label="Guardar por mês" to="/financeiro/reservas">{saving.data === undefined ? (saving.error ? 'Sem conexão' : '…') : formatCents(saving.data)}</From>}
+          </ul>
+          <button type="button" className="btn pri" onClick={() => setOpen('dados')}>Editar</button>
+        </section>
+        <section className="card">
+          <h2 className="dothead">Aparência</h2>
+          <ul>
+            <li><Switch label="Modo escuro" on={theme === 'escuro'} onChange={(on) => { const t = on ? 'escuro' : 'claro'; applyTheme(t); setTheme(t) }} /></li>
+            {isInstalled() ? <Row label="Aplicativo">Instalado</Row>
+              : canInstall ? <li><button type="button" className="setrow" onClick={() => void install()}><span>Instalar o LIFE</span><Icon name="baixar" size={17} stroke={2.2} /></button></li>
+                : <li><p className="muted rownote">Para instalar no celular, abra pelo endereço https no Chrome e escolha “Adicionar à tela inicial” no menu.</p></li>}
+          </ul>
+        </section>
+        <section className="card">
+          <h2 className="dothead">Conta e dados</h2>
+          <ul>
+            <li className="setrow"><span>{user?.email ?? 'Demonstração: os dados ficam só neste navegador'}</span></li>
+            <BackupRow />
+            {mode === 'supabase' && user?.email && <li><button type="button" className="setrow" onClick={() => { setChanged(false); setOpen('senha') }}><span>Trocar a senha</span><Icon name="depois" size={15} stroke={2.4} /></button>
+              {changed && <p className="muted rownote" role="status">Senha trocada. Vale também no Raiz.</p>}</li>}
+            <li>
+              {ask && <p className="error rownote" role="alert" style={{ paddingTop: 12 }}>{pending === 1 ? 'Há 1 mudança que ainda não chegou' : `Há ${pending} mudanças que ainda não chegaram`} ao banco. Se sair agora, ela se perde. Conecte à internet antes, ou confirme.</p>}
+              {error && <p className="error rownote" role="alert" style={{ paddingTop: 12 }}>{error}</p>}
+              <button type="button" className="setrow out" onClick={() => void leave()}><span>{ask ? 'Sair e perder' : 'Sair'}</span></button>
+              {mode === 'supabase' && <p className="muted rownote">Sair apaga os dados deste aparelho. Eles continuam no banco.</p>}
+            </li>
+          </ul>
+        </section>
       </div>
+      {open === 'dados' && <SettingsDialog accountName={accountName} onClose={() => setOpen(null)} />}
+      {open === 'senha' && user?.email && <PasswordDialog email={user.email} onDone={() => { setOpen(null); setChanged(true) }} onClose={() => setOpen(null)} />}
     </>
   )
 }

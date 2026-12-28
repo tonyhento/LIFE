@@ -75,9 +75,19 @@ export interface Settings {
   books: number
   /** Áreas criadas pela pessoa. */
   areas: string[]
+  /** Como o LIFE chama a pessoa; `null` usa o nome da conta. */
+  name: string | null
+  /** Partes escondidas do menu e do Início. */
+  hidden: Part[]
 }
+/** Partes do painel que dá para esconder. O id é o endereço da página. */
+export const PARTS = [
+  { id: 'hoje', label: 'Hoje' }, { id: 'metas', label: 'Metas' }, { id: 'financeiro', label: 'Financeiro' }, { id: 'habitos', label: 'Hábitos' },
+  { id: 'saude', label: 'Saúde' }, { id: 'leituras', label: 'Leituras' }, { id: 'notas', label: 'Notas' },
+] as const
+export type Part = (typeof PARTS)[number]['id']
 export const DEFAULT_SETTINGS: Settings = {
-  wake: '06:30', sleep: '23:00', water: 2000, sleepGoal: 480, meals: ['Café da manhã', 'Almoço', 'Lanche', 'Jantar'], books: 12, areas: [],
+  wake: '06:30', sleep: '23:00', water: 2000, sleepGoal: 480, meals: ['Café da manhã', 'Almoço', 'Lanche', 'Jantar'], books: 12, areas: [], name: null, hidden: [],
 }
 
 /** Área comum ou `dinheiro`. */

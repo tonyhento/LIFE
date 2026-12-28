@@ -102,6 +102,9 @@
 - **Correção:** guardar no mesmo dia em que a reserva foi criada não entrava no saldo dela, porque o banco só soma o que vem depois da data de referência, e a reserva nascia com a de hoje. Agora ela nasce com a de ontem ou, sem valor inicial, com a de um ano antes. Transferir, guardar e resgatar também avisam quando o saldo informado da conta já inclui o dia.
 - **Definida (pedido do usuário):** todo hábito do dia aparece na lista de atividades (Início e Hoje), inclusive o que não tem dia escolhido, que vale todos os dias. O horário pode ser mudado só naquele dia. Em Hábitos, o quadrado de um dia fora dos marcados fica apagado, e o cadastro tem o botão "Todo dia".
 - **Definida (pedido do usuário):** nos quadrados dos hábitos, verde é feito, vazio é o que falta, listrado é pulado e cinza é dia sem aquele hábito, com legenda. Hoje e o cinza marcam num toque (o que for feito fora do dia entra na lista e na conta de hoje). Pulado e dia que passou em branco abrem as opções: fiz, pulei (com motivo opcional) ou deixar em aberto. O motivo fica em `life_habit_logs.note`.
+- **Definida (pedido do usuário):** Perfil virou Ajustes, no formato da imagem que ele enviou: Partes do painel, Você e as suas metas diárias, Aparência, Conta e dados. Desligar uma parte só a tira do menu e do Início (`life_settings.hidden`); o endereço continua abrindo.
+- **Provisória:** ano das metas, treinos por semana, livros e guardar por mês não são digitados ali: vêm de Metas, dos dias dos treinos, da meta de livros e do plano mensal das reservas. O nome (`life_settings.display_name`) vale só no LIFE; o do Raiz não muda.
+- **Provisória:** trocar a senha pede a atual e vale também no Raiz (mesma conta).
 
 ## Pendências
 

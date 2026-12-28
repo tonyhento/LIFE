@@ -63,7 +63,7 @@ const LISTS: Record<ListName, { table: string; cols: Record<string, string> }> =
   notes: { table: 'life_notes', cols: { title: 'title', body: 'body', parentId: 'parent_id' } },
   runs: { table: 'life_runs', cols: { day: 'day', meters: 'meters', seconds: 'seconds', source: 'source' } },
 }
-const SETTINGS_COLS = { wake: 'wake_time', sleep: 'sleep_time', water: 'water_goal_ml', sleepGoal: 'sleep_goal_minutes', meals: 'meals', books: 'books_goal', areas: 'areas' }
+const SETTINGS_COLS = { wake: 'wake_time', sleep: 'sleep_time', water: 'water_goal_ml', sleepGoal: 'sleep_goal_minutes', meals: 'meals', books: 'books_goal', areas: 'areas', name: 'display_name', hidden: 'hidden' }
 /** Linha do banco -> objeto da tela, pelo mesmo mapa usado para gravar. */
 function fromRow<T>(cols: Record<string, string>, r: Row): T {
   return Object.fromEntries([['id', r.id], ...Object.entries(cols).map(([k, c]) => [k, r[c]])]) as T
@@ -127,7 +127,7 @@ export class SupabaseRemote implements Remote {
       times: Object.fromEntries(times.map((x) => [logKey(x.habit_id, x.day), hm(x.start_time)!])),
       water: Object.fromEntries(water.map((w) => [w.day, w.ml])),
       settings: cfg
-        ? { wake: hm(cfg.wake_time)!, sleep: hm(cfg.sleep_time)!, water: cfg.water_goal_ml, sleepGoal: cfg.sleep_goal_minutes, meals: cfg.meals, books: cfg.books_goal, areas: cfg.areas }
+        ? { wake: hm(cfg.wake_time)!, sleep: hm(cfg.sleep_time)!, water: cfg.water_goal_ml, sleepGoal: cfg.sleep_goal_minutes, meals: cfg.meals, books: cfg.books_goal, areas: cfg.areas, name: cfg.display_name, hidden: cfg.hidden }
         : DEFAULT_SETTINGS,
       goals,
       workouts: workouts.map((r) => fromRow<Workout>(LISTS.workouts.cols, r)),

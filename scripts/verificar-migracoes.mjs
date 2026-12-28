@@ -75,6 +75,9 @@ await as('authenticated', A, async () => {
   const cfg = (w) => `insert into public.life_settings (wake_time, sleep_time, water_goal_ml) values ('${w}', '23:00', 2000) on conflict (owner_id) do update set wake_time = excluded.wake_time, sleep_time = excluded.sleep_time, water_goal_ml = excluded.water_goal_ml`
   await db.query(cfg('06:30')); await db.query(cfg('07:00'))
   check('preferências atualizadas', (await rows('select wake_time from public.life_settings'))[0].wake_time.startsWith('07:00'))
+  await db.query(`update public.life_settings set display_name = 'Ana', hidden = '{notas,leituras}'`)
+  check('nome e partes escondidas', (await rows(`select 1 from public.life_settings where display_name = 'Ana' and cardinality(hidden) = 2`)).length === 1)
+  check('só esconde partes que existem', !!(await fails(`update public.life_settings set hidden = '{outra}'`)))
   check('dono não pode ser trocado', !!(await fails(`update public.life_habits set owner_id = '${B}'`)))
 })
 await as('authenticated', B, async () => {

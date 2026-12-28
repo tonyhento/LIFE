@@ -4,6 +4,8 @@ import { MemoryRouter } from 'react-router'
 import { beforeEach, expect, it, vi } from 'vitest'
 import { AppRoutes } from './App'
 import { AuthProvider } from './auth/AuthProvider'
+import { AuthContext, type Auth } from './auth/context'
+import { PasswordDialog } from './ui/PasswordDialog'
 
 beforeEach(() => {
   window.scrollTo = vi.fn() as never
@@ -368,4 +370,24 @@ it('hábitos da semana: marca fora do dia, justifica o pulado e muda depois', as
   expect(screen.getByText('pulado: Viagem')).toBeInTheDocument()
   await go('Hábitos'); await u.click(screen.getByRole('button', { name: 'Meditar, hoje, pulado: Viagem' })); expect(screen.getByLabelText(/^Motivo de ter pulado/)).toHaveValue('Viagem')
   await u.click(screen.getByRole('button', { name: 'Eu fiz' })); expect(screen.getByRole('checkbox', { name: 'Meditar, hoje' })).toBeChecked(); expect(screen.getByText('2/2')).toBeInTheDocument()
+})
+it('Ajustes: esconde e devolve uma parte, muda o nome e a água, troca o tema', async () => {
+  const u = open('/perfil'); const nav = () => within(screen.getAllByRole('navigation', { name: 'Principal' })[0])
+  expect(screen.getByRole('heading', { name: 'Ajustes' })).toBeInTheDocument(); expect(nav().getByRole('link', { name: 'Notas' })).toBeInTheDocument()
+  await u.click(screen.getByRole('switch', { name: 'Notas' })); await u.click(screen.getByRole('switch', { name: 'Hoje' })); expect(screen.getByRole('switch', { name: 'Notas' })).not.toBeChecked(); expect(nav().queryByRole('link', { name: 'Notas' })).toBeNull()
+  await u.click(screen.getByRole('button', { name: 'Editar' })); const d = within(screen.getByRole('dialog', { name: 'Você e as suas metas diárias' }))
+  await u.clear(d.getByLabelText('Nome')); await u.type(d.getByLabelText('Nome'), 'Ana Lima'); await u.click(d.getByRole('radio', { name: '2,5 L' })); await u.click(d.getByRole('button', { name: 'Salvar' }))
+  expect(screen.getByText('2.500 ml')).toBeInTheDocument(); expect(screen.getAllByText('Ana Lima').length).toBeGreaterThan(1)
+  await u.click(screen.getByRole('switch', { name: 'Modo escuro' })); expect(document.documentElement.dataset.theme).toBe('claro'); await u.click(screen.getByRole('switch', { name: 'Modo escuro' })); expect(document.documentElement.dataset.theme).toBe('escuro')
+  await u.click(nav().getByRole('link', { name: 'Início' })); expect(screen.getByRole('heading', { name: /, Ana$/ })).toBeInTheDocument()
+  expect(screen.queryByRole('heading', { name: 'Notas recentes' })).toBeNull(); expect(screen.queryByRole('region', { name: 'Seu dia' })).toBeNull(); expect(screen.getByRole('heading', { name: 'Hábitos da semana' })).toBeInTheDocument()
+  await u.click(screen.getByRole('link', { name: 'Ajustes e conta' })); await u.click(screen.getByRole('switch', { name: 'Notas' })); expect(nav().getByRole('link', { name: 'Notas' })).toBeInTheDocument()
+})
+it('trocar a senha confere a atual antes', async () => {
+  const signIn = vi.fn(async (_: string, p: string) => (p === 'Certa123' ? { ok: true as const } : { ok: false as const, error: 'E-mail ou senha incorretos.' })); const updatePassword = vi.fn(async () => ({ ok: true as const })); const done = vi.fn()
+  render(<AuthContext value={{ signIn, updatePassword } as unknown as Auth}><PasswordDialog email="a@b.c" onDone={done} onClose={() => {}} /></AuthContext>); const u = userEvent.setup()
+  const go = () => u.click(screen.getByRole('button', { name: 'Trocar a senha' })); const type = async (l: string, v: string) => { await u.clear(screen.getByLabelText(l)); await u.type(screen.getByLabelText(l), v) }
+  await type('Senha atual', 'errada'); await type('Senha nova', 'Nova12345'); await type('Repita a senha nova', 'Nova1234'); await go(); expect(screen.getByRole('alert')).toHaveTextContent('diferentes'); expect(signIn).not.toHaveBeenCalled()
+  await type('Repita a senha nova', 'Nova12345'); await go(); expect(await screen.findByText('A senha atual não confere.')).toBeInTheDocument(); expect(updatePassword).not.toHaveBeenCalled()
+  await type('Senha atual', 'Certa123'); await go(); await waitFor(() => expect(done).toHaveBeenCalled()); expect(updatePassword).toHaveBeenCalledWith('Nova12345')
 })

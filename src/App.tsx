@@ -27,11 +27,10 @@ const NAV = [
   { to: '/habitos', icon: 'habitos', label: 'Hábitos' }, { to: '/saude', icon: 'saude', label: 'Saúde' },
   { to: '/leituras', icon: 'leituras', label: 'Leituras' }, { to: '/notas', icon: 'notas', label: 'Notas' },
 ] as const
-const PERFIL = { to: '/perfil', icon: 'perfil', label: 'Perfil' } as const
+const PERFIL = { to: '/perfil', icon: 'perfil', label: 'Ajustes' } as const
 type Item = (typeof NAV)[number] | typeof PERFIL
-/** No celular cabem três áreas embaixo; as outras ficam em Mais. */
-const TABS: readonly string[] = ['/', '/hoje', '/habitos']
-const MORE: readonly Item[] = [...NAV.filter((n) => !TABS.includes(n.to)), PERFIL]
+/** No celular cabem três áreas embaixo, nesta preferência; as outras ficam em Mais. */
+const FIRST: readonly string[] = ['/', '/hoje', '/habitos']
 const COLOR: Record<string, string> = { '/metas': 'var(--rosa)', '/financeiro': 'var(--mar)', '/saude': 'var(--agua)', '/leituras': 'var(--lilas)', '/notas': 'var(--sol)' }
 
 function Shell() {
@@ -46,16 +45,21 @@ function Shell() {
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   useEffect(() => { if (params.has('anotar')) setParams({}, { replace: true }) }, [params, setParams])
   const open = dayItems(state, today).filter((i) => i.status === 'aberto').length
-  const tab = (to: string) => { const n = NAV.find((x) => x.to === to)!; return <NavLink to={to} end className="tab"><Icon name={n.icon} size={24} />{n.label}</NavLink> }
+  const { user } = useAuth()
+  const name = state.settings.name ?? user?.name ?? ''
+  const nav = NAV.filter((n) => !(state.settings.hidden as string[]).includes(n.to.slice(1)))
+  const tabs = [...nav.filter((n) => FIRST.includes(n.to)), ...nav.filter((n) => !FIRST.includes(n.to))].slice(0, 3)
+  const rest: readonly Item[] = [...nav.filter((n) => !tabs.includes(n)), PERFIL]
+  const tab = (n: Item | undefined) => { if (!n) return <span />; return <NavLink to={n.to} end className="tab"><Icon name={n.icon} size={24} />{n.label}</NavLink> }
   const side = (n: Item) => <NavLink key={n.to} to={n.to} end={n.to === '/'} className="nav"><Icon name={n.icon} /><span>{n.label}</span>{n.to === '/hoje' && open > 0 && <span className="num" style={{ fontSize: 13 }} aria-label={`${open} em aberto`}>{open}</span>}</NavLink>
   return (
     <div className="shell">
       <aside className="side">
         <Logo />
         <nav aria-label="Principal" className="stack" style={{ gap: 2 }}>
-          {NAV.map(side)}
+          {nav.map(side)}
         </nav>
-        <div className="foot">{side(PERFIL)}</div>
+        <div className="foot"><NavLink to="/perfil" className="nav me" aria-label="Ajustes e conta"><i aria-hidden="true">{([...name][0] ?? 'L').toUpperCase()}</i><span><b>{name}</b><small>Ajustes e conta</small></span></NavLink></div>
       </aside>
       <main className="main">
         <div className="wrap">
@@ -64,15 +68,15 @@ function Shell() {
         </div>
       </main>
       <nav className="tabs" aria-label="Principal">
-        {tab('/')}{tab('/hoje')}
+        {tab(tabs[0])}{tab(tabs[1])}
         <button type="button" className="tab add" aria-label="Adicionar nesta página" aria-haspopup="dialog" onClick={() => (pageMenu.current ? setPlus(pageMenu.current) : setAdding(true))}><Icon name="mais" size={26} stroke={2.6} /></button>
-        {tab('/habitos')}
-        <button type="button" className="tab" aria-haspopup="dialog" aria-current={MORE.some((n) => pathname.startsWith(n.to)) ? 'page' : undefined} onClick={() => setMore(true)}><Icon name="maisareas" size={24} stroke={3.2} />Mais</button>
+        {tab(tabs[2])}
+        <button type="button" className="tab" aria-haspopup="dialog" aria-current={rest.some((n) => pathname.startsWith(n.to)) ? 'page' : undefined} onClick={() => setMore(true)}><Icon name="maisareas" size={24} stroke={3.2} />Mais</button>
       </nav>
       {more && (
         <Dialog label="Mais áreas" onClose={() => setMore(false)}>
           <div className="sheet"><div className="cardhead"><h2>Mais áreas</h2><button type="button" className="btn quiet" onClick={() => setMore(false)}>Fechar</button></div>
-            <nav className="areas" aria-label="Mais áreas">{MORE.map((n) => <Link key={n.to} to={n.to} className="btn" onClick={() => setMore(false)}><span style={{ display: 'grid', color: COLOR[n.to] }}><Icon name={n.icon} size={22} stroke={2} /></span>{n.label}</Link>)}</nav></div>
+            <nav className="areas" aria-label="Mais áreas">{rest.map((n) => <Link key={n.to} to={n.to} className="btn" onClick={() => setMore(false)}><span style={{ display: 'grid', color: COLOR[n.to] }}><Icon name={n.icon} size={22} stroke={2} /></span>{n.label}</Link>)}</nav></div>
         </Dialog>
       )}
       {plus && (
