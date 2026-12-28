@@ -47,7 +47,7 @@ O passo a passo está em [docs/BANCOS.md](docs/BANCOS.md). Com o banco de testes
 
 ## Instalar no celular
 
-O navegador só instala um PWA por um endereço **https**. O destino ainda não foi confirmado; o passo a passo preparado está em [docs/PUBLICAR.md](docs/PUBLICAR.md). Depois de publicar:
+O navegador só instala um PWA por um endereço **https**. O LIFE está em https://life.tonyhento.workers.dev (como atualizar: [docs/PUBLICAR.md](docs/PUBLICAR.md)).
 
 - **iPhone (Safari):** *Compartilhar > Adicionar à Tela de Início*.
 - **Android (Chrome):** Ajustes > *Instalar o LIFE*, ou menu ⋮ > *Adicionar à tela inicial*.

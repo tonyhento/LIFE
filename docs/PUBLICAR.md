@@ -1,6 +1,6 @@
 # Publicar e usar no celular
 
-**Situação:** preparado, ainda não publicado. A hospedagem abaixo é uma sugestão até o dono confirmar.
+**Situação:** publicado em 28/12/2026 em https://life.tonyhento.workers.dev, com o banco `2027-dev`.
 
 O LIFE é um PWA: um endereço **https** serve para Android, iPhone e computador, sem loja de aplicativos. Só arquivos estáticos são publicados; os dados ficam no Supabase.
 

@@ -34,8 +34,27 @@ export function serviceWorker(): Plugin {
 
 const source = (version: string, files: string[]) => `const CACHE = 'life-${version}'
 const FILES = ${JSON.stringify(files)}
+// A hospedagem redireciona /index.html para /, e o navegador se recusa a abrir uma
+// página guardada a partir de um redirecionamento: pede por / e guarda uma cópia limpa.
+async function save(cache, file) {
+  const r = await fetch(new Request(file === '/index.html' ? '/' : file, { cache: 'reload' }))
+  if (!r.ok) throw new Error(file + ': ' + r.status)
+  await cache.put(file, r.redirected ? new Response(await r.blob(), { status: 200, headers: r.headers }) : r)
+}
+// Versão anterior com a página guardada desse jeito não abre, então não há onde tocar em "Atualizar".
+async function broken() {
+  for (const k of await caches.keys()) {
+    const page = k !== CACHE && k.startsWith('life-') && await (await caches.open(k)).match('/index.html')
+    if (page && page.redirected) return true
+  }
+  return false
+}
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))))
+  e.waitUntil((async () => {
+    const cache = await caches.open(CACHE)
+    await Promise.all(FILES.map((f) => save(cache, f)))
+    if (await broken()) await self.skipWaiting()
+  })())
 })
 self.addEventListener('activate', (e) => {
   e.waitUntil(
