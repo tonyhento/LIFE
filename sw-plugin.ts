@@ -36,31 +36,42 @@ const source = (version: string, files: string[]) => `const CACHE = 'life-${vers
 const FILES = ${JSON.stringify(files)}
 // A hospedagem redireciona /index.html para /, e o navegador se recusa a abrir uma
 // página guardada a partir de um redirecionamento: pede por / e guarda uma cópia limpa.
+const isPage = (r) => (r.headers.get('content-type') || '').includes('text/html')
 async function save(cache, file) {
   const r = await fetch(new Request(file === '/index.html' ? '/' : file, { cache: 'reload' }))
   if (!r.ok) throw new Error(file + ': ' + r.status)
+  // no meio de uma publicação, a hospedagem responde a página no lugar de um arquivo que ainda não tem
+  if (file !== '/index.html' && isPage(r)) throw new Error(file + ': veio a página')
   await cache.put(file, r.redirected ? new Response(await r.blob(), { status: 200, headers: r.headers }) : r)
 }
-// Versão anterior com a página guardada desse jeito não abre, então não há onde tocar em "Atualizar".
+// Versão anterior com a página guardada desse jeito, ou com a página no lugar de um arquivo, não abre, então não há onde tocar em "Atualizar".
 async function broken() {
   for (const k of await caches.keys()) {
-    const page = k !== CACHE && k.startsWith('life-') && await (await caches.open(k)).match('/index.html')
+    if (k === CACHE || !k.startsWith('life-')) continue
+    const old = await caches.open(k)
+    const page = await old.match('/index.html')
     if (page && page.redirected) return true
+    for (const q of await old.keys()) if (new URL(q.url).pathname.startsWith('/assets/') && isPage(await old.match(q))) return true
   }
   return false
 }
+let rescue = false
 self.addEventListener('install', (e) => {
   e.waitUntil((async () => {
     const cache = await caches.open(CACHE)
     await Promise.all(FILES.map((f) => save(cache, f)))
-    if (await broken()) await self.skipWaiting()
+    rescue = await broken()
+    if (rescue) await self.skipWaiting()
   })())
 })
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
       .then((keys) => Promise.all(keys.filter((k) => k.startsWith('life-') && k !== CACHE).map((k) => caches.delete(k))))
-      .then(() => self.clients.claim()),
+      .then(() => self.clients.claim())
+      // a tela em branco não tem como se recarregar sozinha; sem esperar, porque a página nova só vem depois desta ativação
+      .then(() => self.clients.matchAll({ type: 'window' }))
+      .then((all) => { if (rescue) for (const c of all) c.navigate(c.url).catch(() => {}) }),
   )
 })
 // A versão nova só assume quando a pessoa toca em "Atualizar".

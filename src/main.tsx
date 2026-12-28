@@ -5,12 +5,15 @@ import { BrowserRouter } from 'react-router'
 import { App } from './App'
 import { applyTheme, savedTheme } from './lib/theme'
 import { registerServiceWorker } from './lib/pwa'
+import { ErrorBoundary } from './ui/ErrorBoundary'
 import './styles.css'
 
 applyTheme(savedTheme())
 registerServiceWorker()
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <BrowserRouter><App /></BrowserRouter>
+    <ErrorBoundary><BrowserRouter><App /></BrowserRouter></ErrorBoundary>
   </StrictMode>,
 )
+// avisa o public/abrir.js que os arquivos carregaram
+window.dispatchEvent(new Event('life:abriu'))
