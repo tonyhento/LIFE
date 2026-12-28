@@ -1,3 +1,4 @@
+import { device } from '../lib/pwa'
 import { describe, expect, it, vi } from 'vitest'
 import { apply, undo } from './changes'
 import { capture, guessGoal, guessHealth } from './capture'
@@ -415,4 +416,8 @@ it('motivo do pulo: some ao marcar feito e volta ao desfazer', () => {
   const done = { t: 'log' as const, habitId: 'h1', day: D, status: 'feito' as const }; const s2 = apply(s1, done); expect(s2.reasons).toEqual({})
   expect(undo(s1, done).reduce(apply, s2)).toEqual(s1)
   const del = { t: 'habit.del' as const, id: 'h1' }; expect(undo(s1, del).reduce(apply, apply(s1, del))).toMatchObject({ logs: s1.logs, reasons: s1.reasons })
+})
+it('reconhece o aparelho para mostrar como instalar', () => {
+  expect(device('Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) Safari/604.1', 5)).toBe('iphone'); expect(device('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605', 5)).toBe('iphone')
+  expect(device('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605', 0)).toBe('computador'); expect(device('Mozilla/5.0 (Linux; Android 15; Pixel 8) Chrome/143', 5)).toBe('android'); expect(device('Mozilla/5.0 (Windows NT 10.0) Chrome/143', 0)).toBe('computador')
 })

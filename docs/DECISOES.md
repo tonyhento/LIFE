@@ -107,6 +107,8 @@
 - **Provisória:** trocar a senha pede a atual e vale também no Raiz (mesma conta).
 - **Definida (pedido do usuário, 28/12/2026):** o LIFE é o projeto principal. O Raiz fica arquivado: arquivos guardados, sem andamento. Nada foi apagado do banco: Estudos e Arquivos continuam lá e entram na cópia de segurança.
 - **Técnica:** as 14 migrações do Raiz vieram para `supabase/migrations`, com as mesmas versões, e o LIFE passou a guardar o histórico do banco. Os testes não dependem mais da pasta `2027`. `src/raiz` manteve o nome, mas agora é código do LIFE e pode ser editado.
+- **Provisória (28/12/2026, celular):** Android e iPhone usam o mesmo PWA, sem app de loja. O LIFE mostra como instalar em cada aparelho, uma vez no celular e sempre em Ajustes. Efeitos de passar o mouse só valem onde há mouse.
+- **Provisória, falta confirmar:** publicação no Cloudflare (`wrangler.jsonc`, `public/_headers`, docs/PUBLICAR.md). Nada foi publicado.
 
 ## Pendências
 

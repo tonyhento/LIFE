@@ -22,6 +22,8 @@ export function serviceWorker(): Plugin {
         hash.update(name).update(item.type === 'chunk' ? item.code : item.source)
       }
       for (const name of readdirSync('public')) {
+        // _headers é instrução para a hospedagem, não uma página: pedir por ele daria 404 e o app não instalaria
+        if (name.startsWith('_')) continue
         files.add('/' + name)
         hash.update(name).update(readFileSync(join('public', name)))
       }

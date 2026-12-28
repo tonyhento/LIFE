@@ -37,4 +37,20 @@ export async function install() {
   emit()
 }
 export const usePwa = () => useSyncExternalStore((fn) => { listeners.add(fn); return () => listeners.delete(fn) }, () => snapshot)
-export const isInstalled = () => window.matchMedia('(display-mode: standalone)').matches
+/** Aberto pelo ícone, e não numa aba. O iPhone também avisa por `navigator.standalone`. */
+export const isInstalled = () => window.matchMedia('(display-mode: standalone)').matches || (navigator as { standalone?: boolean }).standalone === true
+export type Device = 'iphone' | 'android' | 'computador'
+/** O iPad se apresenta como Mac; a tela de toque denuncia. */
+export function device(ua = navigator.userAgent, touch = navigator.maxTouchPoints): Device {
+  if (/iPhone|iPad|iPod/.test(ua) || (/Macintosh/.test(ua) && touch > 1)) return 'iphone'
+  return /Android/.test(ua) ? 'android' : 'computador'
+}
+/** Pede para o navegador não apagar a cópia do aparelho quando faltar espaço. */
+export const keepData = () => void navigator.storage?.persist?.().catch(() => false)
+const LATER = 'life:instalar-depois'
+/** No celular, dentro do navegador, vale oferecer a instalação uma vez. */
+export function suggestInstall(): boolean {
+  if (!import.meta.env.PROD || isInstalled() || device() === 'computador') return false
+  try { return !localStorage.getItem(LATER) } catch { return false }
+}
+export function installLater() { try { localStorage.setItem(LATER, '1') } catch { /* navegação privada */ } }

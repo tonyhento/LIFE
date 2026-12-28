@@ -1,0 +1,7 @@
+// Publicação (provisória, aguardando a sua confirmação): só arquivos estáticos,
+// sem servidor. O passo a passo está em docs/PUBLICAR.md.
+{
+  "name": "life",
+  "compatibility_date": "2026-09-10",
+  "assets": { "directory": "./dist", "not_found_handling": "single-page-application" }
+}

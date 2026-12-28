@@ -2,6 +2,7 @@ import { useState, type FormEvent, type ReactNode } from 'react'
 import { Link, Navigate, useNavigate, useSearchParams } from 'react-router'
 import { useAuth, type Result } from '../auth/context'
 import { passwordProblem } from '../auth/errors'
+import { isInstalled } from '../lib/pwa'
 import { safeRedirect } from '../lib/redirect'
 import { Logo } from '../ui/kit'
 
@@ -56,6 +57,7 @@ export function RecuperarSenha() {
   const { busy, run, alert } = useSubmit()
   return (
     <Page title="Recuperar senha">
+      {isInstalled() && <p className="muted">No aplicativo instalado, o link do e-mail abre no navegador. Para funcionar, faça este pedido por lá, no mesmo endereço, e depois volte ao aplicativo.</p>}
       {sent
         ? <p role="status">Se existir uma conta com esse e-mail, enviamos um link para criar uma nova senha. Abra o link neste mesmo navegador.</p>
         : (

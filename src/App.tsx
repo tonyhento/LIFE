@@ -5,7 +5,7 @@ import { useAuth } from './auth/context'
 import { dayItems } from './data/day'
 import { LifeProvider, useLife } from './data/LifeProvider'
 import { MoneyProvider } from './data/MoneyProvider'
-import { applyUpdate, usePwa } from './lib/pwa'
+import { applyUpdate, installLater, keepData, suggestInstall, usePwa } from './lib/pwa'
 import { Entrar, NovaSenha, RecuperarSenha } from './pages/Auth'
 import { Dinheiro } from './pages/Dinheiro'
 import { Habitos } from './pages/Habitos'
@@ -18,6 +18,7 @@ import { Perfil } from './pages/Perfil'
 import { Saude } from './pages/Saude'
 import { Capture } from './ui/Capture'
 import { HealthProvider } from './ui/Health'
+import { InstallDialog } from './ui/InstallDialog'
 import { Dialog, Icon, Logo } from './ui/kit'
 import { PageMenuContext, type PageMenu } from './ui/PageMenu'
 
@@ -42,6 +43,9 @@ function Shell() {
   const [plus, setPlus] = useState<PageMenu | null>(null)
   const { pathname } = useLocation()
   const [more, setMore] = useState(false)
+  const [offer, setOffer] = useState(suggestInstall)
+  const [installing, setInstalling] = useState(false)
+  useEffect(keepData, [])
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   useEffect(() => { if (params.has('anotar')) setParams({}, { replace: true }) }, [params, setParams])
   const open = dayItems(state, today).filter((i) => i.status === 'aberto').length
@@ -64,6 +68,7 @@ function Shell() {
       <main className="main">
         <div className="wrap">
           {hasUpdate && <div className="notice" role="status"><p>Há uma versão nova do LIFE.</p><button type="button" className="btn pri" onClick={applyUpdate}>Atualizar</button></div>}
+          {offer && !hasUpdate && <div className="notice"><p>Instale o LIFE na tela inicial: abre em tela cheia e funciona sem internet.</p><div className="actions"><button type="button" className="btn pri" onClick={() => setInstalling(true)}>Instalar</button><button type="button" className="btn quiet" onClick={() => { installLater(); setOffer(false) }}>Agora não</button></div></div>}
           {!loaded && status === 'sincronizando' ? <p className="muted" role="status">Buscando seus dados…</p> : <PageMenuContext value={pageMenu}><Outlet /></PageMenuContext>}
         </div>
       </main>
@@ -73,6 +78,7 @@ function Shell() {
         {tab(tabs[2])}
         <button type="button" className="tab" aria-haspopup="dialog" aria-current={rest.some((n) => pathname.startsWith(n.to)) ? 'page' : undefined} onClick={() => setMore(true)}><Icon name="maisareas" size={24} stroke={3.2} />Mais</button>
       </nav>
+      {installing && <InstallDialog onClose={() => setInstalling(false)} />}
       {more && (
         <Dialog label="Mais áreas" onClose={() => setMore(false)}>
           <div className="sheet"><div className="cardhead"><h2>Mais áreas</h2><button type="button" className="btn quiet" onClick={() => setMore(false)}>Fechar</button></div>

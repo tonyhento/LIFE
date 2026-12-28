@@ -7,10 +7,11 @@ import { useMoney, useMoneyData } from '../data/MoneyProvider'
 import { PARTS, type Part } from '../data/types'
 import { useGoals } from '../data/useGoals'
 import { formatMinutes } from '../lib/dates'
-import { install, isInstalled, usePwa } from '../lib/pwa'
+import { isInstalled } from '../lib/pwa'
 import { applyTheme, savedTheme } from '../lib/theme'
 import { formatCents } from '../raiz/financeiro/domain/money'
 import { BackupRow } from '../ui/BackupRow'
+import { InstallDialog } from '../ui/InstallDialog'
 import { Icon, Switch } from '../ui/kit'
 import { PasswordDialog } from '../ui/PasswordDialog'
 import { SettingsDialog } from '../ui/SettingsDialog'
@@ -23,12 +24,11 @@ const From = ({ label, to, children }: { label: string; to: string; children: Re
 export function Perfil() {
   const { user, mode, signOut } = useAuth()
   const { state, today, act, pending, wipe } = useLife()
-  const { canInstall } = usePwa()
   const { settings } = state
   const [theme, setTheme] = useState(savedTheme)
   const [ask, setAsk] = useState(false)
   const [error, setError] = useState('')
-  const [open, setOpen] = useState<'dados' | 'senha' | null>(null)
+  const [open, setOpen] = useState<'dados' | 'senha' | 'instalar' | null>(null)
   const [changed, setChanged] = useState(false)
   const online = !!useMoney()
   const saving = useMoneyData(`guardar|${today}`, async ({ service }) => (await service.piggies(today)).filter((p) => !p.archived).reduce((n, p) => n + p.monthlyPlanCents, 0))
@@ -74,8 +74,7 @@ export function Perfil() {
           <ul>
             <li><Switch label="Modo escuro" on={theme === 'escuro'} onChange={(on) => { const t = on ? 'escuro' : 'claro'; applyTheme(t); setTheme(t) }} /></li>
             {isInstalled() ? <Row label="Aplicativo">Instalado</Row>
-              : canInstall ? <li><button type="button" className="setrow" onClick={() => void install()}><span>Instalar o LIFE</span><Icon name="baixar" size={17} stroke={2.2} /></button></li>
-                : <li><p className="muted rownote">Para instalar no celular, abra pelo endereço https no Chrome e escolha “Adicionar à tela inicial” no menu.</p></li>}
+              : <li><button type="button" className="setrow" onClick={() => setOpen('instalar')}><span>Instalar o LIFE</span><Icon name="baixar" size={17} stroke={2.2} /></button></li>}
           </ul>
         </section>
         <section className="card">
@@ -94,6 +93,7 @@ export function Perfil() {
           </ul>
         </section>
       </div>
+      {open === 'instalar' && <InstallDialog onClose={() => setOpen(null)} />}
       {open === 'dados' && <SettingsDialog accountName={accountName} onClose={() => setOpen(null)} />}
       {open === 'senha' && user?.email && <PasswordDialog email={user.email} onDone={() => { setOpen(null); setChanged(true) }} onClose={() => setOpen(null)} />}
     </>
