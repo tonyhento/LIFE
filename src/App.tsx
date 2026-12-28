@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link, Navigate, NavLink, Outlet, Route, Routes, useLocation, useSearchParams } from 'react-router'
+import { Link, NavLink, Navigate, Outlet, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router'
 import { AuthProvider } from './auth/AuthProvider'
 import { useAuth } from './auth/context'
 import { dayItems } from './data/day'
 import { LifeProvider, useLife } from './data/LifeProvider'
-import { MoneyProvider } from './data/MoneyProvider'
+import { MoneyProvider, useMoney } from './data/MoneyProvider'
 import { applyUpdate, installLater, keepData, suggestInstall, usePwa } from './lib/pwa'
 import { Entrar, NovaSenha, RecuperarSenha } from './pages/Auth'
 import { Dinheiro } from './pages/Dinheiro'
@@ -21,18 +21,10 @@ import { HealthProvider } from './ui/Health'
 import { NameDialog } from './ui/NameDialog'
 import { InstallDialog } from './ui/InstallDialog'
 import { Dialog, Icon, Logo } from './ui/kit'
+import { LAUNCH, type LaunchKind } from './ui/LaunchDialog'
 import { PageMenuContext, type PageMenu } from './ui/PageMenu'
+import { currentTab, layoutTabs, type Item } from './ui/tabs'
 
-const NAV = [
-  { to: '/', icon: 'inicio', label: 'Início' }, { to: '/hoje', icon: 'hoje', label: 'Hoje' },
-  { to: '/metas', icon: 'metas', label: 'Metas' }, { to: '/financeiro', icon: 'dinheiro', label: 'Financeiro' },
-  { to: '/habitos', icon: 'habitos', label: 'Hábitos' }, { to: '/saude', icon: 'saude', label: 'Saúde' },
-  { to: '/leituras', icon: 'leituras', label: 'Leituras' }, { to: '/notas', icon: 'notas', label: 'Notas' },
-] as const
-const PERFIL = { to: '/perfil', icon: 'perfil', label: 'Ajustes' } as const
-type Item = (typeof NAV)[number] | typeof PERFIL
-/** No celular cabem três áreas embaixo, nesta preferência; as outras ficam em Mais. */
-const FIRST: readonly string[] = ['/', '/hoje', '/habitos']
 const COLOR: Record<string, string> = { '/metas': 'var(--rosa)', '/financeiro': 'var(--mar)', '/saude': 'var(--agua)', '/leituras': 'var(--lilas)', '/notas': 'var(--sol)' }
 
 /** "Agora não" vale até sair da conta: a marca é apagada junto com a cópia do aparelho. */
@@ -58,10 +50,14 @@ function Shell() {
   const open = dayItems(state, today).filter((i) => i.status === 'aberto').length
   const { user, mode } = useAuth()
   const name = state.settings.name ?? user?.name ?? ''
-  const nav = NAV.filter((n) => !(state.settings.hidden as string[]).includes(n.to.slice(1)))
-  const tabs = [...nav.filter((n) => FIRST.includes(n.to)), ...nav.filter((n) => !FIRST.includes(n.to))].slice(0, 3)
-  const rest: readonly Item[] = [...nav.filter((n) => !tabs.includes(n)), PERFIL]
-  const tab = (n: Item | undefined) => { if (!n) return <span />; return <NavLink to={n.to} end className="tab"><Icon name={n.icon} size={24} />{n.label}</NavLink> }
+  const { nav, left, right, rest } = layoutTabs(state.settings.hidden)
+  const current = currentTab([...left, ...right], pathname)
+  const tab = (n: Item) => <Link key={n.to} to={n.to} className="tab" aria-current={current === n.to ? 'page' : undefined}><Icon name={n.icon} size={24} />{n.label}</Link>
+  const navigate = useNavigate()
+  const money = useMoney()
+  // só o Financeiro ligado: o + já oferece os lançamentos em qualquer tela, não só dentro dele
+  const onlyMoney: PageMenu | null = money && nav.length === 2 && nav[1].to === '/financeiro'
+    ? { title: 'Financeiro', actions: (Object.keys(LAUNCH) as LaunchKind[]).map((kind) => ({ label: LAUNCH[kind], run: () => void navigate('/financeiro', { state: { launch: { kind } } }) })) } : null
   const side = (n: Item) => <NavLink key={n.to} to={n.to} end={n.to === '/'} className="nav"><Icon name={n.icon} /><span>{n.label}</span>{n.to === '/hoje' && open > 0 && <span className="num" style={{ fontSize: 13 }} aria-label={`${open} em aberto`}>{open}</span>}</NavLink>
   // só depois de sincronizar dá para saber se já existe um nome; aberta, a pergunta não some numa nova sincronização
   if (asking === 'ainda' && mode === 'supabase' && status === 'ok') setAsking(state.settings.name === null && !askedName(user!.id) ? 'sim' : 'fim')
@@ -82,10 +78,12 @@ function Shell() {
         </div>
       </main>
       <nav className="tabs" aria-label="Principal">
-        {tab(tabs[0])}{tab(tabs[1])}
-        <button type="button" className="tab add" aria-label="Adicionar nesta página" aria-haspopup="dialog" onClick={() => (pageMenu.current ? setPlus(pageMenu.current) : setAdding(true))}><Icon name="mais" size={26} stroke={2.6} /></button>
-        {tab(tabs[2])}
-        <button type="button" className="tab" aria-haspopup="dialog" aria-current={rest.some((n) => pathname.startsWith(n.to)) ? 'page' : undefined} onClick={() => setMore(true)}><Icon name="maisareas" size={24} stroke={3.2} />Mais</button>
+        <div className="wing">{left.map(tab)}</div>
+        <button type="button" className="tab add" aria-label="Adicionar nesta página" aria-haspopup="dialog" onClick={() => { const menu = pageMenu.current ?? onlyMoney; if (menu) setPlus(menu); else setAdding(true) }}><Icon name="mais" size={26} stroke={2.6} /></button>
+        <div className="wing">
+          {right.map(tab)}
+          {rest.length > 0 && <button type="button" className="tab" aria-haspopup="dialog" aria-current={rest.some((n) => pathname.startsWith(n.to)) ? 'page' : undefined} onClick={() => setMore(true)}><Icon name="maisareas" size={24} stroke={3.2} />Mais</button>}
+        </div>
       </nav>
       {asking === 'sim' && <NameDialog welcome onClose={() => { nameLater(user!.id); setAsking('fim') }} />}
       {installing && <InstallDialog onClose={() => setInstalling(false)} />}

@@ -414,9 +414,11 @@ dialog.focus { width: 100vw; height: 100dvh; max-width: none; max-height: none; 
   .row { padding: 6px 0; }
   .tag { padding: 3px 8px; font-size: 12px; max-width: 84px; }
   .row .btn.quiet { padding: 0 4px; font-size: 15px; }
-  .tabs { position: fixed; z-index: 5; inset: auto 0 0; display: grid; grid-template-columns: repeat(5, 1fr); align-items: center; background: var(--card); border-top: 1px solid var(--line); padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
+  .tabs { position: fixed; z-index: 5; inset: auto 0 0; display: grid; grid-template-columns: minmax(0, 1fr) 62px minmax(0, 1fr); align-items: center; background: var(--card); border-top: 1px solid var(--line); padding: 8px 8px calc(8px + env(safe-area-inset-bottom)); }
   .tab { min-height: 52px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3px; font-size: 12px; font-weight: 600; color: var(--muted); text-decoration: none; }
   .tab[aria-current='page'] { color: var(--text); }
+  /* os dois lados têm a mesma largura, então o + fica no centro com qualquer quantidade de itens */
+  .wing { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .tab.add { width: 54px; height: 54px; margin: 0 auto; border-radius: 17px; background: var(--sol); color: var(--ink); }
   .toast { bottom: calc(96px + env(safe-area-inset-bottom)); width: max-content; }
   dialog:not(.focus) { width: 100vw; max-width: none; margin: auto 0 0; border-radius: 24px 24px 0 0; }
@@ -489,3 +491,5 @@ dialog.focus { width: 100vw; height: 100dvh; max-width: none; max-height: none; 
 .bookpick small { font-weight: 450; font-size: 13px; opacity: .75; }
 .finalstep { margin-top: 12px; padding: 10px 14px; border: 0; border-radius: 12px; background: var(--raise); }
 .finalstep .btn:not(.pri) { background: var(--bg); }
+@media (max-width: 400px) { .tabs { padding-inline: 4px; } .tab { font-size: 11px; } }
+@media (max-width: 345px) { .tab { font-size: 10px; letter-spacing: -.01em; } }

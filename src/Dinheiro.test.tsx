@@ -70,6 +70,15 @@ describe('Dinheiro com o banco de verdade', () => {
     const d = within(screen.getByRole('dialog', { name: 'Seu nome' })); await u.clear(d.getByLabelText('Nome')); await u.type(d.getByLabelText('Nome'), 'Beto'); await u.click(d.getByRole('button', { name: 'Salvar' }))
     await waitFor(async () => expect(await saved()).toBe('Beto')); expect(screen.getByRole('button', { name: 'Trocar o nome: Beto' })).toBeInTheDocument()
   })
+  it('só o Financeiro ligado: o + do Início abre um lançamento e a anotação só dá exemplos de dinheiro', async () => {
+    await db.query(`update public.life_settings set hidden = '{hoje,metas,habitos,saude,leituras,notas}' where owner_id = '${A}'`)
+    const u = open('/'); await screen.findByText('Sincronizado'); const bar = () => within(screen.getAllByRole('navigation', { name: 'Principal' })[1])
+    await waitFor(() => expect(bar().getAllByRole('link').map((l) => l.textContent)).toEqual(['Início', 'Financeiro', 'Lançamentos', 'Ajustes'])); expect(bar().queryByRole('button', { name: 'Mais' })).toBeNull()
+    const plus = async () => { await u.click(bar().getByRole('button', { name: 'Adicionar nesta página' })); return within(screen.getByRole('dialog', { name: 'Financeiro' })) }
+    await u.click((await plus()).getByRole('button', { name: 'Anotação rápida' })); expect(screen.getByRole('button', { name: 'uber 23,50' })).toBeInTheDocument(); expect(screen.queryByRole('button', { name: 'água' })).toBeNull(); await u.click(screen.getByRole('button', { name: 'Fechar' }))
+    await u.click((await plus()).getByRole('button', { name: 'Receita' })); expect(await screen.findByRole('radio', { name: 'Receita' })).toBeChecked(); await u.click(screen.getByRole('button', { name: 'Cancelar' }))
+    await db.query(`update public.life_settings set hidden = '{}' where owner_id = '${A}'`)
+  }, 30_000)
   it('com nome, não pergunta de novo', async () => {
     open('/', new TestClient(db, B)); expect(await screen.findByRole('heading', { name: /, Beto$/ })).toBeInTheDocument(); await screen.findByText('Sincronizado'); expect(screen.queryByRole('dialog')).toBeNull()
   })

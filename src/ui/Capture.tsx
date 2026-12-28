@@ -5,10 +5,14 @@ import { capture } from '../data/capture'
 import { useLife } from '../data/LifeProvider'
 import { newTask } from '../data/make'
 import { logRun, waterTo } from '../data/actions'
-import { areaLabel } from '../data/types'
+import { areaLabel, type Part } from '../data/types'
 import { formatMinutes, relativeDay } from '../lib/dates'
 import { runToast } from './Health'
 import { LAUNCH, type LaunchStart } from './LaunchDialog'
+
+/** Exemplos de cada parte: os das partes desligadas não aparecem. */
+const EXAMPLES: [Part, string][] = [['saude', 'água'], ['hoje', 'treino 18h30'], ['saude', 'corrida 2km 20min'], ['financeiro', 'mercado 45,90'], ['leituras', 'li 12'], ['saude', 'dormi 7h30']]
+const MONEY = ['mercado 45,90', 'uber 23,50', 'salário 2.000,00']
 
 /** Campo único: entende uma linha e mostra para onde ela vai ANTES de salvar. */
 export function Capture({ onDone }: { onDone(): void }) {
@@ -17,6 +21,9 @@ export function Capture({ onDone }: { onDone(): void }) {
   const navigate = useNavigate()
   const got = capture(text, life.today)
   const book = reading(life.state)[0]
+  const { hidden } = life.state.settings
+  const examples = EXAMPLES.filter(([p]) => !hidden.includes(p))
+  const onlyMoney = examples.length === 1 && examples[0][0] === 'financeiro'
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -57,12 +64,12 @@ export function Capture({ onDone }: { onDone(): void }) {
     <form className="capture" onSubmit={submit}>
       <div>
         <input className="input" aria-label="Anotar" value={text} onChange={(e) => setText(e.target.value)} autoFocus enterKeyHint="done"
-          placeholder="dentista amanhã 15h" maxLength={200} autoComplete="off" />
+          placeholder={onlyMoney ? 'mercado 45,90' : 'dentista amanhã 15h'} maxLength={200} autoComplete="off" />
         <button className="btn pri" disabled={!got}>Anotar</button>
       </div>
       <p className="muted" aria-live="polite" style={{ minHeight: 20 }}>{preview}</p>
       <div className="pills">
-        {['água', 'treino 18h30', 'corrida 2km 20min', 'mercado 45,90', 'li 12', 'dormi 7h30'].map((s) => <button key={s} type="button" className="pill" onClick={() => setText(s)}>{s}</button>)}
+        {(onlyMoney ? MONEY : examples.map(([, s]) => s)).map((s) => <button key={s} type="button" className="pill" onClick={() => setText(s)}>{s}</button>)}
       </div>
     </form>
   )

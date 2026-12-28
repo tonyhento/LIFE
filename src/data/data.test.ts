@@ -1,3 +1,4 @@
+import { currentTab, layoutTabs } from '../ui/tabs'
 import { device } from '../lib/pwa'
 import { describe, expect, it, vi } from 'vitest'
 import { apply, undo } from './changes'
@@ -420,4 +421,12 @@ it('motivo do pulo: some ao marcar feito e volta ao desfazer', () => {
 it('reconhece o aparelho para mostrar como instalar', () => {
   expect(device('Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) Safari/604.1', 5)).toBe('iphone'); expect(device('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605', 5)).toBe('iphone')
   expect(device('Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) Safari/605', 0)).toBe('computador'); expect(device('Mozilla/5.0 (Linux; Android 15; Pixel 8) Chrome/143', 5)).toBe('android'); expect(device('Mozilla/5.0 (Windows NT 10.0) Chrome/143', 0)).toBe('computador')
+})
+it('barra do celular: o + no centro, sem buraco e sem Mais quando tudo cabe', () => {
+  const all = ['hoje', 'metas', 'financeiro', 'habitos', 'saude', 'leituras', 'notas']; const only = (...on: string[]) => { const l = layoutTabs(all.filter((x) => !on.includes(x))); return [l.left, l.right, l.rest].map((x) => x.map((n) => n.label).join(' ')) }
+  expect(only('financeiro')).toEqual(['Início Financeiro', 'Lançamentos Ajustes', '']); expect(only()).toEqual(['Início', 'Ajustes', '']); expect(only('hoje')).toEqual(['Início Hoje', 'Ajustes', ''])
+  expect(only('hoje', 'financeiro')).toEqual(['Início Hoje', 'Financeiro Ajustes', '']); expect(only('metas', 'financeiro', 'notas')).toEqual(['Início Metas', 'Financeiro', 'Notas Ajustes'])
+  expect(only(...all)).toEqual(['Início Hoje', 'Hábitos', 'Metas Financeiro Saúde Leituras Notas Ajustes'])
+  const l = layoutTabs(all.filter((x) => x !== 'financeiro')); const at = (p: string) => currentTab([...l.left, ...l.right], p)
+  expect(['/', '/financeiro', '/financeiro/contas', '/financeiro/lancamentos', '/perfil', '/hoje'].map(at)).toEqual(['/', '/financeiro', '/financeiro', '/financeiro/lancamentos', '/perfil', null])
 })
