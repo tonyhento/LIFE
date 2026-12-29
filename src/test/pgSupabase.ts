@@ -205,6 +205,10 @@ class Query implements PromiseLike<Result> {
   is(c: string, v: null) {
     return this.cond(c, v === null ? 'is null' : 'is not null')
   }
+  not(c: string, op: string, v: null) {
+    if (op !== 'is' || v !== null) throw new Error(`not.${op} não suportado no teste`)
+    return this.cond(c, 'is not null')
+  }
   order(c: string, opts: { ascending?: boolean; nullsFirst?: boolean } = {}) {
     const dir = opts.ascending === false ? 'desc' : 'asc'
     const nulls = opts.nullsFirst === undefined ? '' : opts.nullsFirst ? ' nulls first' : ' nulls last'

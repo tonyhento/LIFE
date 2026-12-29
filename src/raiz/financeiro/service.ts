@@ -57,6 +57,9 @@ const MESSAGES: Record<string, string> = {
   edicao_restrita: 'Este lançamento não pode ter valor, data ou tipo alterados. Exclua e lance de novo.',
   exclusao_deixa_fatura_paga_a_mais:
     'A fatura desta compra já tem pagamento maior que o total que sobraria sem ela. Exclua ou reduza o pagamento da fatura antes de excluir a compra.',
+  escolha_a_conta: 'Escolha para qual conta o dinheiro volta.',
+  reserva_nao_encontrada: 'Esta reserva já foi excluída.',
+  reserva_excluida: 'Este lançamento é de uma reserva excluída. Ele fica no histórico para o saldo continuar certo.',
   exclusao_deixa_cofrinho_negativo: 'O cofrinho ficaria negativo: esse valor já foi resgatado. Exclua o resgate antes.',
 }
 
@@ -303,7 +306,11 @@ export class FinanceService {
   }
 
   async piggies(today: string): Promise<PiggyBalance[]> {
-    const rows = await this.rows(this.client.rpc('fin_piggy_balances', { p_today: today }))
+    const [rows, gone] = await Promise.all([
+      this.rows(this.client.rpc('fin_piggy_balances', { p_today: today })),
+      this.rows(this.client.from('fin_piggy_banks').select('id').not('deleted_at', 'is', null)),
+    ])
+    const deleted = new Set(gone.map((r) => r.id))
     return rows
       .map((r) => ({
         id: r.piggy_bank_id,
@@ -313,6 +320,7 @@ export class FinanceService {
         goalDate: iso(r.goal_date),
         monthlyPlanCents: num(r.monthly_plan_cents),
         archived: r.archived,
+        deleted: deleted.has(r.piggy_bank_id),
         balanceCents: num(r.balance_cents),
       }))
       .sort((a, b) => a.name.localeCompare(b.name, 'pt-BR'))
@@ -708,6 +716,17 @@ export class FinanceService {
 
   setPiggyArchived(id: string, archived: boolean) {
     return this.write(this.client.from('fin_piggy_banks').update({ archived }).eq('id', id))
+  }
+
+  /** Conta de onde saiu o último valor guardado: a sugestão para devolver o dinheiro. */
+  async piggyOrigin(id: string): Promise<string | null> {
+    const rows = await this.rows(this.client.from('fin_transactions').select('account_id').eq('piggy_bank_id', id).eq('kind', 'guardar').order('occurred_on', { ascending: false }).limit(1))
+    return rows[0]?.account_id ?? null
+  }
+
+  /** Exclui a reserva e devolve o que há nela: para a conta em que ela fica ou, se fica fora das contas, para `accountId`. */
+  deletePiggy(id: string, accountId: string | null, today: string) {
+    return this.write(this.client.rpc('fin_delete_piggy', { p_piggy_id: id, p_account_id: accountId, p_today: today }), 'excluir')
   }
 
   async createInvestment(i: { name: string; institution: string | null; valueCents: number | null; valueDate: string }) {

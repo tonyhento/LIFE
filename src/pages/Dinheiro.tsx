@@ -307,7 +307,7 @@ function Lancamentos({ data }: { data: MonthData }) {
               <span className="num" style={{ fontSize: 15, color: r.income ? 'var(--verde)' : undefined }}>{r.value}</span>
               {editable && isOpen(editable, today) ? <button type="button" className="btn" disabled={busy} aria-label={`${editable.kind === 'despesa' ? 'Já paguei' : 'Já recebi'}: ${r.title}`} onClick={() => void run(editable.kind === 'despesa' ? 'Marcada como paga' : 'Marcada como recebida', () => settle(service, editable, today))}>{editable.kind === 'despesa' ? 'Já paguei' : 'Já recebi'}</button>
                 : r.tx?.status === 'pendente' && r.date <= today && <button type="button" className="btn quiet" disabled={busy} onClick={() => void run('Efetivado', () => service.setTransactionStatus(r.id, 'efetivado'))}>Efetivar</button>}
-              {(r.tx || r.bought) && <button type="button" className={ask === r.id ? 'btn danger' : 'btn quiet'} disabled={busy} aria-label={`${ask === r.id ? 'Confirmar exclusão' : 'Excluir'}: ${r.title}`} onBlur={() => setAsk((a) => (a === r.id ? null : a))}
+              {(r.tx || r.bought) && !data.piggies.some((p) => p.deleted && p.id === r.tx?.piggyBankId) && <button type="button" className={ask === r.id ? 'btn danger' : 'btn quiet'} disabled={busy} aria-label={`${ask === r.id ? 'Confirmar exclusão' : 'Excluir'}: ${r.title}`} onBlur={() => setAsk((a) => (a === r.id ? null : a))}
                 onClick={() => (ask === r.id ? void run('Lançamento excluído', () => (r.bought ? (r.bought.monthly ? deleteMonthly(service, r.bought.id, r.bought.monthly) : service.deletePurchase(r.bought.id)) : service.deleteTransaction(r.id))) : setAsk(r.id))}>{ask === r.id ? 'Confirmar' : 'Excluir'}</button>}
             </li>
           )
@@ -421,6 +421,7 @@ function MonthlyList({ title, items }: { title: string; items: Recurrence[] }) {
 
 function Reservas({ data, open, edit }: { data: MonthData; open(l: LaunchStart): void; edit(p: PiggyBalance): void }) {
   const piggies = data.piggies.filter((p) => !p.archived)
+  const archived = data.piggies.filter((p) => p.archived && !p.deleted)
   const investments = data.investments.filter((i) => !i.archived)
   return (
     <>
@@ -437,6 +438,11 @@ function Reservas({ data, open, edit }: { data: MonthData; open(l: LaunchStart):
           </section>
         ))}
       </div>
+      {archived.length > 0 && (
+        <section className="card"><h2>Arquivadas</h2><p className="muted">Fora dos totais. Abra para desarquivar ou excluir e devolver o dinheiro.</p>
+          <ul style={{ marginTop: 6 }}>{archived.map((p) => <li className="row" key={p.id}><span className="grow">{p.name}</span><span className="num" style={{ fontSize: 15 }}>{formatCents(p.balanceCents)}</span><button type="button" className="btn quiet" aria-label={`Abrir ${p.name}`} onClick={() => edit(p)}>Abrir</button></li>)}</ul>
+        </section>
+      )}
       {investments.length > 0 && (
         <section className="card"><h2>Investimentos</h2><p className="muted">Por enquanto, só consulta: aporte, resgate e valor atual ainda não são feitos aqui.</p>
           <ul style={{ marginTop: 6 }}>{investments.map((i) => <li className="row" key={i.id}><span className="grow">{i.name}{i.institution && <small>{i.institution}</small>}</span><span className="num" style={{ fontSize: 15 }}>{formatCents(i.currentValueCents)}</span></li>)}</ul>

@@ -117,6 +117,21 @@ export function ReserveDialog({ piggy, accounts, onClose }: { piggy: PiggyBalanc
   const [until, setUntil] = useState(piggy?.goalDate ?? '')
   const [monthly, setMonthly] = useState(piggy?.monthlyPlanCents ? centsToInput(piggy.monthlyPlanCents) : '')
   const [place, setPlace] = useState('')
+  const active = accounts.filter((a) => !a.archived)
+  const home = accounts.find((a) => a.id === piggy?.accountId)
+  const [removing, setRemoving] = useState(false)
+  // reserva fora das contas: sugere a conta de onde saiu o último valor guardado
+  const [back, setBack] = useState(active.length === 1 ? active[0].id : '')
+  async function askRemove() {
+    setRemoving(true); setError('')
+    if (home || !piggy?.balanceCents) return
+    const origin = await service.piggyOrigin(piggy.id).catch(() => null)
+    if (active.some((a) => a.id === origin)) setBack((b) => b || origin!)
+  }
+  function remove() {
+    if (!home && piggy!.balanceCents > 0 && !back) return setError(active.length ? 'Escolha para qual conta o dinheiro volta.' : 'Crie uma conta em Contas para receber o dinheiro.')
+    void save(piggy!.balanceCents > 0 ? `Reserva excluída. ${formatCents(piggy!.balanceCents)} voltou para ${home?.name ?? accounts.find((a) => a.id === back)?.name}` : 'Reserva excluída', () => service.deletePiggy(piggy!.id, home ? null : back || null, today))
+  }
 
   function submit(e: FormEvent) {
     e.preventDefault()
@@ -133,6 +148,18 @@ export function ReserveDialog({ piggy, accounts, onClose }: { piggy: PiggyBalanc
       : service.createPiggy({ ...fields, name, accountId: place || null, initialBalanceCents: initial, referenceDate })))
   }
   const title = piggy ? `Editar ${piggy.name}` : 'Nova reserva'
+  if (removing && piggy) return (
+    <Dialog label={`Excluir ${piggy.name}`} onClose={onClose}>
+      <div className="sheet">
+        <div className="cardhead"><h2 style={{ minWidth: 0, overflowWrap: 'anywhere' }}>Excluir {piggy.name}?</h2><button type="button" className="btn quiet" disabled={busy} onClick={() => { setRemoving(false); setError('') }}>Voltar</button></div>
+        {piggy.balanceCents > 0 ? <p><b>{formatCents(piggy.balanceCents)}</b> {home ? <>volta para o saldo de <b>{home.name}</b>, onde a reserva fica.</> : 'volta para a conta que você escolher.'}</p> : <p>Ela está vazia, então nenhum saldo muda.</p>}
+        {!home && piggy.balanceCents > 0 && active.length > 0 && <Tiles label="Para onde o dinheiro volta" options={active.map((a) => ({ value: a.id, label: a.name }))} value={back} onChange={setBack} />}
+        <p className="muted">Não dá para desfazer. A meta e o plano dela somem. O que já foi guardado e resgatado continua em Lançamentos, e a devolução não conta como receita.</p>
+        {error && <p className="error" role="alert">{error}</p>}
+        <button type="button" className="btn danger" disabled={busy} onClick={remove}>{busy ? 'Excluindo…' : piggy.balanceCents > 0 ? 'Excluir e devolver' : 'Excluir reserva'}</button>
+      </div>
+    </Dialog>
+  )
   return (
     <Dialog label={title} onClose={onClose}>
       <form className="sheet" onSubmit={submit} noValidate>
@@ -140,7 +167,7 @@ export function ReserveDialog({ piggy, accounts, onClose }: { piggy: PiggyBalanc
         {!piggy && <>
           <label className="field">Nome da reserva<input className="input" value={name} onChange={(e) => setName(e.target.value)} maxLength={60} placeholder="Apartamento" autoComplete="off" autoFocus /></label>
           <label className="field">Quanto já tem guardado<MoneyInput value={start} onChange={setStart} /></label>
-          <Tiles label="Onde fica o dinheiro" options={[{ value: '', label: 'Fora das contas' }, ...accounts.filter((a) => !a.archived).map((a) => ({ value: a.id, label: a.name }))]} value={place} onChange={setPlace} />
+          <Tiles label="Onde fica o dinheiro" options={[{ value: '', label: 'Fora das contas' }, ...active.map((a) => ({ value: a.id, label: a.name }))]} value={place} onChange={setPlace} />
           <p className="muted">{place ? 'O valor guardado continua nesta conta, mas sai do disponível dela.' : 'Você pode guardar a partir de qualquer conta.'}</p>
         </>}
         <div className="two">
@@ -151,7 +178,11 @@ export function ReserveDialog({ piggy, accounts, onClose }: { piggy: PiggyBalanc
         <p className="muted">O valor por mês entra na Projeção. Ele não move dinheiro sozinho.</p>
         {error && <p className="error" role="alert">{error}</p>}
         <button className="btn pri" disabled={busy}>{busy ? 'Gravando…' : piggy ? 'Salvar' : 'Criar reserva'}</button>
-        {piggy && <button type="button" className="btn" disabled={busy} onClick={() => void save('Reserva arquivada', () => service.setPiggyArchived(piggy.id, true))}>Arquivar</button>}
+        {piggy && <><div className="pairbtn">
+          <button type="button" className="btn" disabled={busy} onClick={() => void save(piggy.archived ? 'Reserva de volta' : 'Reserva arquivada', () => service.setPiggyArchived(piggy.id, !piggy.archived))}>{piggy.archived ? 'Desarquivar' : 'Arquivar'}</button>
+          <button type="button" className="btn danger" disabled={busy} onClick={() => void askRemove()}>Excluir</button>
+        </div>
+        <p className="muted">Arquivar só esconde a reserva. Excluir devolve o dinheiro para a conta.</p></>}
       </form>
     </Dialog>
   )

@@ -156,6 +156,38 @@ await as('authenticated', A, async () => {
 })
 await as('authenticated', B, async () => check('B não põe nota dentro da nota de A', !!(await fails(`insert into public.life_notes (title, parent_id) values ('x', '${N}')`))))
 
+// --- Etapa 10: excluir reserva devolve o dinheiro
+const today = (await rows('select current_date::text d'))[0].d
+const day = async (n) => (await rows(`select (current_date + ${n})::text d`))[0].d
+const [past, soon] = [await day(-20), await day(3)]
+const conta = async (nome, ref) => (await rows(`insert into public.fin_accounts (name, bank, initial_balance_cents, reference_date) values ('${nome}', 'x', 100000, '${ref}') returning id`))[0].id
+const saldo = async (id) => { const [r] = await rows(`select saldo_bruto_cents g, disponivel_cents d from public.fin_account_balances('${today}') where account_id = '${id}'`); return [Number(r.g), Number(r.d)].join('/') }
+const reserva = async (nome, acc, ini) => (await rows(`insert into public.fin_piggy_banks (name, account_id, initial_balance_cents, reference_date) values ('${nome}', ${acc ? `'${acc}'` : 'null'}, ${ini}, '${past}') returning id`))[0].id
+const mov = (kind, acc, p, cents, on = today, status = 'efetivado') => db.query(`insert into public.fin_transactions (kind, account_id, piggy_bank_id, amount_cents, occurred_on, status) values ('${kind}', '${acc}', '${p}', ${cents}, '${on}', '${status}')`)
+const excluir = (p, acc) => `select public.fin_delete_piggy('${p}', ${acc ? `'${acc}'` : 'null'}, '${today}') v`
+await as('authenticated', A, async () => {
+  const x = await conta('X', past); const y = await conta('Y', past); const z = await conta('Z', today)
+  const dentro = await reserva('Dentro', x, 5000); await mov('guardar', x, dentro, 20000); await mov('resgatar', x, dentro, 4000); await mov('guardar', x, dentro, 900, soon, 'pendente')
+  check('guardar numa reserva da conta tira do disponível', await saldo(x) === '100000/79000', await saldo(x))
+  check('excluir devolve tudo ao disponível da conta', Number((await rows(excluir(dentro)))[0].v) === 21000 && await saldo(x) === '100000/100000', await saldo(x))
+  check('excluir de novo é recusado e não devolve duas vezes', !!(await fails(excluir(dentro))) && await saldo(x) === '100000/100000')
+  check('o que estava pendente nela some', (await rows(`select 1 from public.fin_transactions where piggy_bank_id = '${dentro}' and status = 'pendente'`)).length === 0)
+  const fora = await reserva('Fora', null, 3000); await mov('guardar', y, fora, 10000)
+  check('fora das contas, exige escolher a conta', /escolha_a_conta/.test(await fails(excluir(fora))) && await saldo(y) === '90000/90000')
+  await rows(excluir(fora, y)); check('fora das contas, volta para a conta escolhida, com o valor inicial', await saldo(y) === '103000/103000', await saldo(y))
+  const hoje = await reserva('Hoje', null, 0); await mov('guardar', y, hoje, 2500); await rows(excluir(hoje, z))
+  check('conta criada hoje também recebe o valor', await saldo(z) === '102500/102500' && await saldo(y) === '100500/100500', await saldo(z))
+  const vazia = await reserva('Vazia', x, 7000); await rows(excluir(vazia))
+  check('sem lançamentos, a linha some e o valor inicial volta', (await rows(`select 1 from public.fin_piggy_banks where id = '${vazia}'`)).length === 0 && await saldo(x) === '100000/100000')
+  check('lançamento de reserva excluída não sai nem entra', /reserva_excluida/.test(await fails(`delete from public.fin_transactions where piggy_bank_id = '${fora}' and kind = 'resgatar'`)) && /reserva_excluida/.test(await fails(`insert into public.fin_transactions (kind, account_id, piggy_bank_id, amount_cents, occurred_on) values ('guardar', '${y}', '${fora}', 100, '${today}')`)))
+  check('a exclusão não volta atrás por fora', !!(await fails(`update public.fin_piggy_banks set deleted_at = null where id = '${fora}'`)))
+  check('o nome fica livre', !(await fails(`insert into public.fin_piggy_banks (name, initial_balance_cents, reference_date) values ('Fora', 0, '${past}')`)))
+})
+await as('authenticated', B, async () => check('B não exclui reserva de A', !!(await fails(`select public.fin_delete_piggy((select id from public.fin_piggy_banks limit 1), null, '${today}')`))))
+await as('authenticated', A, async () => { globalThis.viva = (await rows(`select id from public.fin_piggy_banks where name = 'Fora' and deleted_at is null`))[0].id })
+await as('authenticated', B, async () => check('B, sabendo o id, também não', /reserva_nao_encontrada/.test(await fails(excluir(globalThis.viva)))))
+await as('anon', null, async () => check('visitante não exclui reserva', !!(await fails(excluir(globalThis.viva)))))
+
 // --- Cópia de segurança: toda tabela de conta está na lista, e restaurar devolve os mesmos dados
 const source = readFileSync(join(here, '..', 'src', 'data', 'backup.ts'), 'utf8')
 const owned = (await rows(`select distinct table_name t from information_schema.columns where table_schema = 'public' and column_name = 'owner_id' order by 1`)).map((r) => r.t)
@@ -186,7 +218,7 @@ check('restaurar em outra conta devolve os mesmos dados', same(before) === same(
 await db.exec(sql)
 check('restaurar de novo não duplica', same(await dump(C)) === same(after))
 await as('authenticated', C, async () => {
-  const [b] = await rows(`select saldo_bruto_cents v from public.fin_account_balances('2027-01-05')`)
+  const [b] = await rows(`select saldo_bruto_cents v from public.fin_account_balances('2027-01-05') where name like 'Conta d%'`)
   const inv = await rows(`select sum(open_cents)::int v from public.fin_invoices('2027-01-01', '2027-12-01')`)
   check('saldo e faturas batem depois de restaurar', Number(b.v) === 95410 && inv[0].v === 10000, `saldo ${b.v}, faturas ${inv[0].v}`)
 })

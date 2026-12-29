@@ -119,6 +119,8 @@
 - **Provisória:** compra parcelada entra na categoria pelo valor total no mês da compra, e cada parcela aparece de novo no mês da fatura, igual à lista de Lançamentos. Por isso não se soma a categoria de um mês com a do outro.
 - **Correção (28/12/2026):** abrir o app no meio de uma publicação podia guardar a página no lugar do JavaScript, e a tela ficava vazia para sempre naquele aparelho. Agora o `sw.js` recusa esse arquivo, conserta sozinho quem já está assim, e `public/abrir.js` busca a versão certa quando um arquivo não carrega. Erro dentro de uma tela mostra uma mensagem com Recarregar. Nenhum desses caminhos apaga dados da pessoa.
 - **Definida (pedido do usuário, 28/12/2026):** tocar no treino do dia também oferece Pular treino, com motivo opcional (a tarefa de treino vai para amanhã). Os exemplos da anotação rápida ficam em grade de três por linha, todos do mesmo tamanho. O Mais do celular usa uma grade de nove pontos no lugar dos três pontinhos. No celular, as opções dos formulários ficam em colunas iguais.
+- **Definida (pedido do usuário, 29/12/2026):** reserva pode ser excluída, e o que há nela volta para a conta em que ela fica. Reserva fora das contas pergunta para qual conta volta e sugere a última que guardou. A devolução é um resgate, não uma receita. Os lançamentos antigos ficam, sem opção de excluir, para o saldo não mudar depois. Migração `20261229120000_life_excluir_reserva.sql`.
+- **Definida:** reservas arquivadas aparecem no fim de Reservas, com Abrir.
 
 ## Pendências
 

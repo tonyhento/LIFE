@@ -267,6 +267,31 @@ describe('Dinheiro com o banco de verdade', () => {
     expect((await s.piggies(today)).find((p) => p.name === 'Apartamento')).toMatchObject({ balanceCents: 10000, goalCents: 500000, monthlyPlanCents: 5000 })
   }, 30_000)
 
+  it('Reservas: excluir devolve o dinheiro para a conta, e a arquivada também pode ser excluída', async () => {
+    const free = async (id: string) => (await s.balances(today)).find((b) => b.accountId === id)!.availableCents
+    const start = { bb: await free(bb), pic: await free(pic) }; const base = { goalCents: null, goalDate: null, monthlyPlanCents: 0, initialBalanceCents: 0, referenceDate: addDays(today, -365) }
+    await s.createPiggy({ ...base, name: 'Caixinha', accountId: null }); await s.createPiggy({ ...base, name: 'No BB', accountId: bb, initialBalanceCents: 4000 })
+    const id = async (n: string) => (await s.piggies(today)).find((p) => p.name === n && !p.deleted)!.id
+    await s.createTransaction({ id: crypto.randomUUID(), kind: 'guardar', accountId: bb, amountCents: 15000, occurredOn: today, piggyBankId: await id('Caixinha'), description: 'Guardado em Caixinha' })
+    expect(await free(bb)).toBe(start.bb - 19000); const income = monthTotals(await loadMonth(s, a.asSupabase(), month, today), today).inCents
+    const u = open('/financeiro/reservas')
+    // fora das contas: sugere de onde saiu e deixa escolher outra
+    await u.click(await screen.findByRole('button', { name: 'Editar Caixinha' })); await u.click(screen.getByRole('button', { name: 'Excluir' }))
+    let d = within(screen.getByRole('dialog', { name: 'Excluir Caixinha' })); await waitFor(() => expect(d.getByRole('radio', { name: 'Banco do Brasil' })).toBeChecked())
+    await u.click(d.getByRole('radio', { name: 'PicPay' })); await u.click(d.getByRole('button', { name: 'Excluir e devolver' })); await gone()
+    expect(text(screen.getByText(/voltou para PicPay/).textContent)).toContain('R$ 150,00'); await waitFor(() => expect(screen.queryByRole('heading', { name: 'Caixinha' })).toBeNull())
+    expect([await free(bb), await free(pic)]).toEqual([start.bb - 19000, start.pic + 15000]); expect(monthTotals(await loadMonth(s, a.asSupabase(), month, today), today).inCents).toBe(income)
+    // dentro da conta: arquiva, abre pela lista de arquivadas e exclui
+    await u.click(screen.getByRole('button', { name: 'Editar No BB' })); await u.click(screen.getByRole('button', { name: 'Arquivar' })); await gone()
+    await u.click(await screen.findByRole('button', { name: 'Abrir No BB' })); expect(screen.getByRole('button', { name: 'Desarquivar' })).toBeInTheDocument(); await u.click(screen.getByRole('button', { name: 'Excluir' }))
+    d = within(screen.getByRole('dialog', { name: 'Excluir No BB' })); expect(d.queryByRole('radio')).toBeNull(); await u.click(d.getByRole('button', { name: 'Excluir e devolver' })); await gone()
+    await waitFor(() => expect(screen.queryByRole('heading', { name: 'Arquivadas' })).toBeNull()); expect(await free(bb)).toBe(start.bb - 15000)
+    // no histórico, os lançamentos dela não têm Excluir
+    await u.click(screen.getByRole('link', { name: 'Lançamentos' })); expect(await screen.findByText('Reserva excluída: Caixinha')).toBeInTheDocument(); expect(screen.queryByRole('button', { name: /Excluir: (Guardado em|Reserva excluída: )Caixinha/ })).toBeNull()
+    // volta ao que era para os outros testes
+    await s.createTransaction({ id: crypto.randomUUID(), kind: 'transferencia', accountId: pic, toAccountId: bb, amountCents: 15000, occurredOn: today }); expect([await free(bb), await free(pic)]).toEqual([start.bb, start.pic])
+  }, 40_000)
+
   it('guardar no mesmo dia em que a reserva foi criada entra no saldo dela', async () => {
     const u = open('/financeiro/reservas')
     for (const [n, start] of [['Do zero', ''], ['Com valor', '100']]) {

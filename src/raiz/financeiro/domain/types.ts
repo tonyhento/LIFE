@@ -170,6 +170,8 @@ export interface PiggyBalance {
   goalDate: string | null
   monthlyPlanCents: number
   archived: boolean
+  /** Excluída: sempre arquivada, existe só pelo histórico. */
+  deleted: boolean
   balanceCents: number
 }
 
