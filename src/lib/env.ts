@@ -37,4 +37,11 @@ export function readSupabaseEnv(raw: { VITE_SUPABASE_URL?: string; VITE_SUPABASE
 export const isTestDatabase = import.meta.env.VITE_AMBIENTE === 'testes'
 /** Mostra "Criar conta". Quem decide de verdade é o Supabase (Allow new users to sign up). */
 export const signupOpen = () => import.meta.env.VITE_CADASTRO === 'aberto'
+/** O banco próprio não tem o serviço de arquivos do Supabase (só o Raiz enviava arquivos). */
+export const hasUploads = () => import.meta.env.VITE_ARQUIVOS !== 'nao'
+/** Endereço novo do LIFE: com ele, esta publicação só avisa da mudança e não abre mais o app. */
+export function newAddress(raw = import.meta.env.VITE_NOVO_ENDERECO): string | null {
+  const url = raw?.trim() ?? ''
+  return URL.canParse(url) && new URL(url).protocol === 'https:' ? new URL(url).href : null
+}
 export const supabaseEnv = readSupabaseEnv(import.meta.env)

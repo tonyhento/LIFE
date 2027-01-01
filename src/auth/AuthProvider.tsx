@@ -1,6 +1,6 @@
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
 import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
-import { supabaseEnv } from '../lib/env'
+import { hasUploads, supabaseEnv } from '../lib/env'
 import { supabase } from '../lib/supabase'
 import { AuthContext, type Auth, type Result, type User } from './context'
 import { authError } from './errors'
@@ -37,6 +37,7 @@ function lastUser(): User | null {
 
 /** O banco não apaga os arquivos enviados pelo Raiz; eles saem antes, com a permissão da própria pessoa. */
 async function removeUploads(c: SupabaseClient, uid: string): Promise<{ error: { message: string } } | null> {
+  if (!hasUploads()) return null
   for (const bucket of ['arquivos', 'avatares', 'vitrines']) {
     for (;;) {
       const { data, error } = await c.storage.from(bucket).list(uid, { limit: 100 })
