@@ -26,6 +26,22 @@ function lastUser(): User | null {
   try { return JSON.parse(read(LAST_USER) ?? 'null') as User | null } catch { return null }
 }
 
+/** O banco não apaga os arquivos enviados pelo Raiz; eles saem antes, com a permissão da própria pessoa. */
+async function removeUploads(c: SupabaseClient, uid: string): Promise<{ error: { message: string } } | null> {
+  for (const bucket of ['arquivos', 'avatares', 'vitrines']) {
+    for (;;) {
+      const { data, error } = await c.storage.from(bucket).list(uid, { limit: 100 })
+      if (error) return { error }
+      if (!data.length) break
+      const r = await c.storage.from(bucket).remove(data.map((f) => `${uid}/${f.name}`))
+      if (r.error) return { error: r.error }
+      // nada saiu: parar é melhor que repetir para sempre
+      if (!r.data.length) return { error: { message: 'uploads' } }
+    }
+  }
+  return null
+}
+
 export function AuthProvider({ children, client = supabase }: { children: ReactNode; client?: SupabaseClient | null }) {
   const mode: Auth['mode'] = client ? 'supabase' : import.meta.env.DEV && supabaseEnv.status === 'missing' ? 'demo' : 'sem-config'
   const [user, setUser] = useState<User | null>(() => (mode === 'supabase' ? lastUser() : mode === 'demo' && read(DEMO) ? DEMO_USER : null))
@@ -68,6 +84,22 @@ export function AuthProvider({ children, client = supabase }: { children: ReactN
       configError: supabaseEnv.status === 'invalid' ? supabaseEnv.reason : null,
       client,
       signIn: (email, password) => call((c) => c.auth.signInWithPassword({ email: email.trim(), password })),
+      signUp: (email, password) => call(async (c) => {
+        const r = await c.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: `${location.origin}/entrar?confirmado=1` } })
+        return r.error && /already registered/i.test(r.error.message) ? { error: null } : r
+      }),
+      deleteAccount: async (password) => {
+        const email = user?.email
+        if (!client || !user || !email) return { ok: false, error: 'Entre na conta para excluir.' }
+        const check = await call((c) => c.auth.signInWithPassword({ email, password }))
+        if (!check.ok) return check.error.startsWith('E-mail ou senha') ? { ok: false, error: 'A senha não confere.' } : check
+        const gone = await call(async (c) => await removeUploads(c, user.id) ?? await c.rpc('life_delete_account'))
+        if (!gone.ok) return gone
+        // a conta já não existe: sair limpa a sessão guardada neste aparelho
+        await client.auth.signOut({ scope: 'local' }).catch(() => {})
+        write(LAST_USER, null); setUser(null)
+        return { ok: true }
+      },
       // a resposta é a mesma exista ou não a conta
       requestReset: (email) => call(async (c) => {
         const r = await c.auth.resetPasswordForEmail(email.trim(), { redirectTo: `${location.origin}/nova-senha` })

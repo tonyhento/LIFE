@@ -230,7 +230,11 @@ await as('authenticated', C, async () => {
   const items = await rows(`select * from public.agenda_items('2027-01-04', '2027-01-06', '2027-01-05')`)
   check('a agenda do banco mostra a tarefa', items.some((i) => i.title === 'Dentista'))
 })
-await db.exec(`delete from auth.users where id = '${C}'`)
+await as('anon', null, async () => check('visitante não exclui conta', !!(await fails('select public.life_delete_account()'))))
+const others = async () => (await rows(`select count(*)::int n from auth.users where id <> '${C}'`))[0].n
+const othersBefore = await others()
+await as('authenticated', C, () => db.query('select public.life_delete_account()'))
+check('excluir a própria conta não toca nas outras', (await rows(`select 1 from auth.users where id = '${C}'`)).length === 0 && othersBefore > 0 && (await others()) === othersBefore)
 check('excluir a conta apaga tudo dela', (await rows(`select 1 from public.life_water`)).length === 0)
 console.log(failures ? `\n${failures} falha(s)` : '\nTudo certo')
 process.exit(failures ? 1 : 0)

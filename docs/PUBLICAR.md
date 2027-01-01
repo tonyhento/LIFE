@@ -27,7 +27,7 @@ Em *Authentication > URL Configuration*:
 - *Redirect URLs*: `https://ENDERECO/**` e `http://localhost:5174/**`.
 
 Antes de abrir para a internet, confira também:
-- *Allow new users to sign up* desligado;
+- *Allow new users to sign up* desligado, até concluir a seção 5;
 - contas de teste com senha forte, ou removidas.
 
 ## 4. Instalar
@@ -36,6 +36,18 @@ Antes de abrir para a internet, confira também:
 - **iPhone:** abra no Safari, *Compartilhar > Adicionar à Tela de Início*. O app instalado guarda os dados separado do Safari, então pede o login uma vez.
 
 Os passos aparecem no próprio LIFE, em Ajustes > *Instalar o LIFE*.
+
+## 5. Abrir o cadastro
+
+O cadastro está pronto, mas desligado. Para abrir, nesta ordem:
+
+1. Aplique a migração `20270101120000_life_excluir_conta.sql` (docs/BANCOS.md).
+2. *Authentication > SMTP*: configure um serviço de e-mail. O padrão do Supabase só envia para a equipe do projeto, então ninguém de fora receberia a confirmação.
+3. *Authentication > Sign In / Providers > Email*: **Confirm email** ligado, com a mesma regra de senha (8 ou mais, minúscula, maiúscula e número).
+4. *URL Configuration*: o endereço publicado em *Site URL* e em *Redirect URLs* (`https://ENDERECO/**`).
+5. Publique a política de privacidade.
+6. Ligue *Allow new users to sign up*, ponha `VITE_CADASTRO=aberto` no `.env.production.local` e publique.
+7. Teste com um e-mail que não seja seu: criar, confirmar, entrar e excluir a conta.
 
 ## O que muda no iPhone
 

@@ -35,4 +35,6 @@ export function readSupabaseEnv(raw: { VITE_SUPABASE_URL?: string; VITE_SUPABASE
 
 /** Aviso permanente na tela, para nunca confundir o banco de testes com o de verdade. */
 export const isTestDatabase = import.meta.env.VITE_AMBIENTE === 'testes'
+/** Mostra "Criar conta". Quem decide de verdade é o Supabase (Allow new users to sign up). */
+export const signupOpen = () => import.meta.env.VITE_CADASTRO === 'aberto'
 export const supabaseEnv = readSupabaseEnv(import.meta.env)

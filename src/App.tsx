@@ -6,7 +6,7 @@ import { dayItems } from './data/day'
 import { LifeProvider, useLife } from './data/LifeProvider'
 import { MoneyProvider, useMoney } from './data/MoneyProvider'
 import { applyUpdate, installLater, keepData, suggestInstall, usePwa } from './lib/pwa'
-import { Entrar, NovaSenha, RecuperarSenha } from './pages/Auth'
+import { CriarConta, Entrar, NovaSenha, RecuperarSenha } from './pages/Auth'
 import { Dinheiro } from './pages/Dinheiro'
 import { Habitos } from './pages/Habitos'
 import { Hoje } from './pages/Hoje'
@@ -128,6 +128,7 @@ export function AppRoutes() {
   return (
     <Routes>
       <Route path="/entrar" element={<Entrar />} />
+      <Route path="/criar-conta" element={<CriarConta />} />
       <Route path="/recuperar-senha" element={<RecuperarSenha />} />
       <Route path="/nova-senha" element={<NovaSenha />} />
       <Route element={<Private />}>

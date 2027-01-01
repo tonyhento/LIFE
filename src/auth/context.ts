@@ -12,6 +12,10 @@ export interface Auth {
   configError: string | null
   client: SupabaseClient | null
   signIn(email: string, password: string): Promise<Result>
+  /** A resposta é a mesma se o e-mail já tiver conta. */
+  signUp(email: string, password: string): Promise<Result>
+  /** Apaga a conta e tudo dela no banco. Confere a senha antes. */
+  deleteAccount(password: string): Promise<Result>
   requestReset(email: string): Promise<Result>
   updatePassword(password: string): Promise<Result>
   enterDemo(): void

@@ -121,6 +121,9 @@
 - **Definida (pedido do usuário, 28/12/2026):** tocar no treino do dia também oferece Pular treino, com motivo opcional (a tarefa de treino vai para amanhã). Os exemplos da anotação rápida ficam em grade de três por linha, todos do mesmo tamanho. O Mais do celular usa uma grade de nove pontos no lugar dos três pontinhos. No celular, as opções dos formulários ficam em colunas iguais.
 - **Definida (pedido do usuário, 29/12/2026):** reserva pode ser excluída, e o que há nela volta para a conta em que ela fica. Reserva fora das contas pergunta para qual conta volta e sugere a última que guardou. A devolução é um resgate, não uma receita. Os lançamentos antigos ficam, sem opção de excluir, para o saldo não mudar depois. Migração `20261229120000_life_excluir_reserva.sql`.
 - **Definida:** reservas arquivadas aparecem no fim de Reservas, com Abrir.
+- **Definida (pedido do usuário, 01/01/2027):** qualquer pessoa pode criar a própria conta, com confirmação por e-mail. Substitui o cadastro fechado. Fica desligado (`VITE_CADASTRO`) até os passos de docs/PUBLICAR.md.
+- **Definida (01/01/2027):** continua no Supabase por enquanto; depois passa para um PostgreSQL próprio, junto com o app de treino.
+- **Técnica:** excluir a conta fica em Ajustes, pede a senha e a palavra EXCLUIR e apaga tudo no banco, em cascata.
 
 ## Pendências
 

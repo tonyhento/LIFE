@@ -11,6 +11,7 @@ import { isInstalled } from '../lib/pwa'
 import { applyTheme, savedTheme } from '../lib/theme'
 import { formatCents } from '../raiz/financeiro/domain/money'
 import { BackupRow } from '../ui/BackupRow'
+import { DeleteAccountDialog } from '../ui/DeleteAccountDialog'
 import { InstallDialog } from '../ui/InstallDialog'
 import { Icon, Switch } from '../ui/kit'
 import { NameDialog } from '../ui/NameDialog'
@@ -29,7 +30,7 @@ export function Perfil() {
   const [theme, setTheme] = useState(savedTheme)
   const [ask, setAsk] = useState(false)
   const [error, setError] = useState('')
-  const [open, setOpen] = useState<'dados' | 'nome' | 'senha' | 'instalar' | null>(null)
+  const [open, setOpen] = useState<'dados' | 'nome' | 'senha' | 'instalar' | 'excluir' | null>(null)
   const [changed, setChanged] = useState(false)
   const online = !!useMoney()
   const saving = useMoneyData(`guardar|${today}`, async ({ service }) => (await service.piggies(today)).filter((p) => !p.archived).reduce((n, p) => n + p.monthlyPlanCents, 0))
@@ -91,12 +92,14 @@ export function Perfil() {
               <button type="button" className="setrow out" onClick={() => void leave()}><span>{ask ? 'Sair e perder' : 'Sair'}</span></button>
               {mode === 'supabase' && <p className="muted rownote">Sair apaga os dados deste aparelho. Eles continuam no banco.</p>}
             </li>
+            {mode === 'supabase' && user?.email && <li><button type="button" className="setrow out" onClick={() => setOpen('excluir')}><span>Excluir minha conta</span></button></li>}
           </ul>
         </section>
       </div>
       {open === 'instalar' && <InstallDialog onClose={() => setOpen(null)} />}
       {open === 'nome' && <NameDialog onClose={() => setOpen(null)} />}
       {open === 'dados' && <SettingsDialog accountName={accountName} onClose={() => setOpen(null)} />}
+      {open === 'excluir' && user?.email && <DeleteAccountDialog email={user.email} onDone={wipe} onClose={() => setOpen(null)} />}
       {open === 'senha' && user?.email && <PasswordDialog email={user.email} onDone={() => { setOpen(null); setChanged(true) }} onClose={() => setOpen(null)} />}
     </>
   )
