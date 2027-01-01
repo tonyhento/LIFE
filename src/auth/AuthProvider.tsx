@@ -1,5 +1,5 @@
 import type { Session, SupabaseClient } from '@supabase/supabase-js'
-import { useEffect, useMemo, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { supabaseEnv } from '../lib/env'
 import { supabase } from '../lib/supabase'
 import { AuthContext, type Auth, type Result, type User } from './context'
@@ -8,6 +8,8 @@ import { authError } from './errors'
 /** Quem entrou por último neste aparelho: permite abrir sem internet, quando o token não renova. */
 const LAST_USER = 'life:conta'
 const DEMO = 'life:demo'
+/** Demonstração aberta nesta aba: recarregar a página abre outra, do começo. */
+const SHOWCASE = 'life:demonstracao'
 const DEMO_USER: User = { id: 'demo', email: null, name: 'Visitante' }
 
 function toUser(session: Session | null): User | null {
@@ -21,6 +23,13 @@ function read(key: string): string | null {
 }
 function write(key: string, value: string | null) {
   try { if (value === null) localStorage.removeItem(key); else localStorage.setItem(key, value) } catch { /* navegação privada */ }
+}
+function showcase(on?: boolean): boolean {
+  try {
+    if (on === undefined) return sessionStorage.getItem(SHOWCASE) === '1'
+    if (on) sessionStorage.setItem(SHOWCASE, '1'); else sessionStorage.removeItem(SHOWCASE)
+  } catch { /* navegação privada */ }
+  return !!on
 }
 function lastUser(): User | null {
   try { return JSON.parse(read(LAST_USER) ?? 'null') as User | null } catch { return null }
@@ -47,6 +56,29 @@ export function AuthProvider({ children, client = supabase }: { children: ReactN
   const [user, setUser] = useState<User | null>(() => (mode === 'supabase' ? lastUser() : mode === 'demo' && read(DEMO) ? DEMO_USER : null))
   // com conta lembrada, abre na hora e confere a sessão em seguida
   const [ready, setReady] = useState(() => mode !== 'supabase' || !!lastUser())
+
+  const [demo, setDemo] = useState<{ client: SupabaseClient; user: User; close(): void } | null>(null)
+  const [opening, setOpening] = useState(() => showcase() && !lastUser())
+  const launch = useCallback(async (): Promise<Result> => {
+    try {
+      // só quem abre a demonstração baixa o banco dela
+      const d = await (await import('../demo/start')).startDemo()
+      showcase(true)
+      setDemo({ ...d, user: { id: d.uid, email: null, name: 'Ana' } })
+      return { ok: true }
+    } catch {
+      showcase(false)
+      return { ok: false, error: 'Não foi possível abrir a demonstração. Confira a internet e tente de novo.' }
+    } finally { setOpening(false) }
+  }, [])
+  // a página foi recarregada no meio da demonstração
+  const [resume] = useState(opening)
+  useEffect(() => {
+    if (!resume) return
+    const t = setTimeout(() => void launch())
+    return () => clearTimeout(t)
+  }, [resume, launch])
+  const openDemo = useCallback(() => { setOpening(true); return launch() }, [launch])
 
   useEffect(() => {
     if (!client) return
@@ -78,11 +110,13 @@ export function AuthProvider({ children, client = supabase }: { children: ReactN
       return error ? { ok: false, error: authError(error.message) } : { ok: true }
     }
     return {
-      mode,
-      status: !ready ? 'carregando' : user ? 'dentro' : 'fora',
-      user,
+      mode: demo ? 'supabase' : mode,
+      status: demo ? 'dentro' : opening || !ready ? 'carregando' : user ? 'dentro' : 'fora',
+      user: demo?.user ?? user,
+      showcase: !!demo,
+      openDemo,
       configError: supabaseEnv.status === 'invalid' ? supabaseEnv.reason : null,
-      client,
+      client: demo?.client ?? client,
       signIn: (email, password) => call((c) => c.auth.signInWithPassword({ email: email.trim(), password })),
       signUp: (email, password) => call(async (c) => {
         const r = await c.auth.signUp({ email: email.trim(), password, options: { emailRedirectTo: `${location.origin}/entrar?confirmado=1` } })
@@ -108,6 +142,7 @@ export function AuthProvider({ children, client = supabase }: { children: ReactN
       updatePassword: (password) => call((c) => c.auth.updateUser({ password })),
       enterDemo: () => { if (mode === 'demo') { write(DEMO, '1'); setUser(DEMO_USER) } },
       signOut: async () => {
+        if (demo) { showcase(false); setDemo(null); demo.close(); return { ok: true } }
         if (mode === 'demo') { write(DEMO, null); setUser(null); return { ok: true } }
         // `local`: sai só deste aparelho; Raiz e celular continuam conectados
         const r = await call((c) => c.auth.signOut({ scope: 'local' }))
@@ -115,7 +150,7 @@ export function AuthProvider({ children, client = supabase }: { children: ReactN
         return r
       },
     }
-  }, [client, mode, ready, user])
+  }, [client, mode, ready, user, demo, opening, openDemo])
 
   return <AuthContext value={value}>{children}</AuthContext>
 }

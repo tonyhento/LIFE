@@ -48,7 +48,7 @@ function Shell() {
   useEffect(() => { window.scrollTo(0, 0) }, [pathname])
   useEffect(() => { if (params.has('anotar')) setParams({}, { replace: true }) }, [params, setParams])
   const open = dayItems(state, today).filter((i) => i.status === 'aberto').length
-  const { user, mode } = useAuth()
+  const { user, mode, showcase, signOut } = useAuth()
   const name = state.settings.name ?? user?.name ?? ''
   const { nav, left, right, rest } = layoutTabs(state.settings.hidden)
   const current = currentTab([...left, ...right], pathname)
@@ -73,7 +73,8 @@ function Shell() {
       <main className="main">
         <div className="wrap">
           {hasUpdate && <div className="notice" role="status"><p>Há uma versão nova do LIFE.</p><button type="button" className="btn pri" onClick={applyUpdate}>Atualizar</button></div>}
-          {offer && !hasUpdate && <div className="notice"><p>Instale o LIFE na tela inicial: abre em tela cheia e funciona sem internet.</p><div className="actions"><button type="button" className="btn pri" onClick={() => setInstalling(true)}>Instalar</button><button type="button" className="btn quiet" onClick={() => { installLater(); setOffer(false) }}>Agora não</button></div></div>}
+          {showcase && <div className="notice slim" role="note"><p><b>Demonstração</b> com dados inventados. Mexa à vontade: nada é salvo.</p><button type="button" className="btn quiet" onClick={() => void signOut()}>Sair</button></div>}
+          {offer && !showcase && !hasUpdate && <div className="notice"><p>Instale o LIFE na tela inicial: abre em tela cheia e funciona sem internet.</p><div className="actions"><button type="button" className="btn pri" onClick={() => setInstalling(true)}>Instalar</button><button type="button" className="btn quiet" onClick={() => { installLater(); setOffer(false) }}>Agora não</button></div></div>}
           {!loaded && status === 'sincronizando' ? <p className="muted" role="status">Buscando seus dados…</p> : <PageMenuContext value={pageMenu}><Outlet /></PageMenuContext>}
         </div>
       </main>
@@ -115,10 +116,12 @@ function Shell() {
   )
 }
 
+const demoOpening = () => { try { return sessionStorage.getItem('life:demonstracao') === '1' } catch { return false } }
+
 function Private() {
   const { status, user } = useAuth()
   const { pathname } = useLocation()
-  if (status === 'carregando') return <div className="auth"><p className="muted" role="status">Abrindo…</p></div>
+  if (status === 'carregando') return <div className="auth"><p className="muted" role="status">{demoOpening() ? 'Preparando a demonstração…' : 'Abrindo…'}</p></div>
   if (!user) return <Navigate to={pathname === '/' ? '/entrar' : `/entrar?voltar=${encodeURIComponent(pathname)}`} replace />
   // a chave refaz tudo quando muda a conta: nada de uma aparece na outra
   return <LifeProvider key={user.id}><MoneyProvider><HealthProvider><Shell /></HealthProvider></MoneyProvider></LifeProvider>

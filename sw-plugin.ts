@@ -18,7 +18,8 @@ export function serviceWorker(): Plugin {
       const files = new Set<string>(['/index.html'])
       for (const [name, item] of Object.entries(bundle)) {
         if (name.endsWith('.map')) continue
-        files.add('/' + name)
+        // o banco da demonstração é grande e precisa de internet só para quem a abre: não entra na instalação
+        if (!/^assets\/demo-/.test(name)) files.add('/' + name)
         hash.update(name).update(item.type === 'chunk' ? item.code : item.source)
       }
       for (const name of readdirSync('public')) {

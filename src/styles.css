@@ -385,6 +385,9 @@ dialog.focus { width: 100vw; height: 100dvh; max-width: none; max-height: none; 
 .auth { min-height: 100dvh; display: grid; place-items: center; padding: 24px 16px; }
 .auth main { width: min(420px, 100%); display: grid; gap: 20px; }
 .auth form, .auth fieldset { display: grid; gap: 16px; }
+.showcase { border-top: 1px solid var(--line); padding-top: 20px; display: grid; gap: 12px; }
+.showcase .btn { width: 100%; }
+.notice.slim { padding: 8px 8px 8px 16px; border-radius: 12px; flex-wrap: nowrap; }
 
 @media (max-width: 1100px) { .rings { gap: 12px; } .ringcard { flex-direction: column; text-align: center; } }
 @media (max-width: 899px) {

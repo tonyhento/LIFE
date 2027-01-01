@@ -37,6 +37,14 @@ Antes de abrir para a internet, confira também:
 
 Os passos aparecem no próprio LIFE, em Ajustes > *Instalar o LIFE*.
 
+## Demonstração
+
+O botão **Ver demonstração**, na tela de entrada, abre o LIFE com dados inventados, sem conta. Ele baixa um Postgres que roda no próprio navegador (PGlite, uns 16 MB, só para quem clica), aplica as migrações do projeto e preenche com a "Ana" (`src/demo/seed.ts`). Não fala com o Supabase e some ao recarregar a página.
+
+Se a publicação não for na Cloudflare, o servidor precisa de:
+- `'wasm-unsafe-eval'` no `script-src` da Content-Security-Policy, como em `public/_headers`;
+- o tipo `application/wasm` para arquivos `.wasm`.
+
 ## 5. Abrir o cadastro
 
 O cadastro está pronto, mas desligado. Para abrir, nesta ordem:

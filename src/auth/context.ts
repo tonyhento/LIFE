@@ -19,6 +19,9 @@ export interface Auth {
   requestReset(email: string): Promise<Result>
   updatePassword(password: string): Promise<Result>
   enterDemo(): void
+  /** Demonstração pública: dados inventados, num banco que só existe nesta aba. */
+  showcase: boolean
+  openDemo(): Promise<Result>
   signOut(): Promise<Result>
 }
 export const AuthContext = createContext<Auth | null>(null)

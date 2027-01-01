@@ -52,6 +52,7 @@ export function Entrar() {
         </fieldset>
       </form>
       <p className="muted"><Link to="/recuperar-senha">Esqueci minha senha</Link></p>
+      <div className="showcase"><p>Só quer conhecer? Abra o LIFE com dados inventados, sem criar conta.</p><button type="button" className="btn" disabled={busy} onClick={() => void run(null, auth.openDemo, () => {})}>Ver demonstração</button></div>
       {signupOpen() && <p className="muted">Ainda não tem conta? <Link to="/criar-conta">Criar conta</Link></p>}
     </Page>
   )
